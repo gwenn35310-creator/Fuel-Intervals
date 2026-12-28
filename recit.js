@@ -1,0 +1,212 @@
+/* recit.js : « Raconte ta journée ». L'athlète dit tout d'un trait, à la voix, au clavier ou en photo. La page range par repas,
+   pose des questions courtes, une à la fois, puis enregistre tout d'un coup quand il a vérifié.
+   Une phrase claire est comprise sur place (journee.js, saisie.js, nage.js) ; Claude lit le reste. */
+(function (racine) {
+'use strict';
+const S = racine.Saisie, J = racine.Journee, D = racine.Donnees, M = racine.Moteur, V = racine.Vues, C = racine.Coros, Nage = racine.Nage, N = racine.Noter, { esc } = racine.Graphes, { enMin, hhmm, heure, NOMS, ORDRE } = racine.Calcul, { puce, croix } = N;
+const neuf = date => ({ date, dit: '', texte: '', ecrire: true, repas: [], q: [], ressentis: {}, nages: {}, passees: [], complet: false, n: 0, c: 0 });
+const MIENS = { velo: 'ton vélo', course: 'ta course', natation: 'ta natation', muscu: 'ta muscu', elliptique: 'ton elliptique' };
+const SEC = i => (V.nb(i.g) + ' g de ' + i.nom.replace(/\s*(?:blanc\s+)?cuite?s?\b.*$/i, '').toLowerCase());
+
+/* o : { $, etat, ui, alim, lecteur, K, ecrire, completer, bulle, idNeuf, nu, stock, fermer, local } */
+function creer(o) {
+  const { $, etat, alim, lecteur } = o, K = () => o.K(), E = () => o.ui().recit, L = N.editeur(alim, etat);
+  let claude = null, dictee = null, voix = null, parle = false, stop = null, photos = [], message = '', dit = '', dite = '', fini = false;
+  const usuels = () => { const R = etat.reglages, u = c => c && (alim.un('produit', c) || alim.un('perso', c, etat.mesProduits)); return { gel: u(R.gel), bidon: u(R.bidon) }; };
+  const jour = () => K().jour(E().date), faites = () => jour().seances.filter(s => s.statut === 'faite'), passe = () => E().date < etat.auj;
+  const mienne = s => { const j = jour().seances.filter(x => x.sport === s.sport), n = MIENS[s.sport]; return (n || 'ta séance') + ' de ' + V.duree(s.min) + (j.length > 1 ? ', à ' + heure(s.debut) : ''); };
+  const id = () => 'a' + (++E().n), marquer = i => (i.id ? i : { ...i, id: id() });
+
+  /* ───────── Les repas rangés ───────── */
+  const heureDe = c => { if (c.hm) return enMin(c.hm); const j = K().jour(c.date); if (c.type === 'pendant') { const s = j.seances.find(x => x.id === c.seance); return s ? s.debut + s.min / 2 : 720; } const x = j.creneaux.find(y => y.id === c.type); return x ? x.h : K().H[c.type] || 720; };
+  const deja = c => etat.repas.filter(r => r.date === c.date && r.type === c.type && (c.type !== 'pendant' || r.seance === c.seance) && (r.items || []).length);
+  const trier = () => E().repas.sort((a, b) => (a.date === b.date ? heureDe(a) - heureDe(b) : a.date < b.date ? -1 : 1));
+  /* Un moment déjà noté : si un même aliment y est, le récit le remplace ; sinon il s'ajoute. */
+  const choisirMode = c => { const x = deja(c), k = new Set(x.flatMap(r => r.items.map(i => i.code || i.nom))); c.mode = x.length && c.items.some(i => k.has(i.code || i.nom)) ? 'remplace' : 'ajoute'; return c; };
+  function poser(x, lignes, choix = []) { // une suite rejoint le repas déjà là
+    const e = E(), date = x.jour ? C.decaler(e.date, x.jour) : e.date, c = e.repas.find(y => y.date === date && y.type === x.type && x.type && (y.type !== 'pendant' || y.seance === x.seance) && (!x.hm || !y.hm || y.hm === x.hm)), ch = choix.map(y => ({ texte: y.texte, n: y.n, options: y.options.map(([a, q]) => [a.src, a.code, q]) }));
+    if (c) { if (lignes.length || ch.length) c.saute = false; c.items.push(...lignes.map(marquer)); c.choix.push(...ch); if (x.hm && !c.dite) { c.hm = x.hm; c.dite = x.dite; } return choisirMode(c); }
+    const n = { id: 'c' + (++e.c), date, type: x.type, hm: x.hm || null, dite: !!x.dite, seance: x.seance || null, saute: !!x.saute, items: lignes.map(marquer), choix: ch }; e.repas.push(choisirMode(n)); return n;
+  }
+
+  /* ───────── Comprendre ───────── */
+  const minutes = () => K().H, seances = () => jour().seances.map(s => ({ id: s.id, sport: s.sport, debut: s.debut, fin: s.fin, faite: s.statut === 'faite' }));
+  const info = t => { message = t || ''; rDire(); };
+  /* Ce que la page comprend seule entre tout de suite. Rend les mots restés sans réponse. */
+  function ranger(r) {
+    const e = E(), reste = [];
+    for (const x of r.repas) { const c = x.texte ? S.comprendre(x.texte, alim, etat.mesProduits, usuels()) : { lignes: [], choix: [], inconnus: [] }; reste.push(...c.inconnus.map(t => ({ t, x }))); if (c.lignes.length || c.choix.length || x.saute) poser(x, c.lignes, c.choix); }
+    for (const x of r.ressentis) e.ressentis[x.seance] = x.note; for (const x of r.nages) if (Nage.lire(x.texte)) e.nages[x.seance] = x.texte; trier(); return reste;
+  }
+  const AVANT = { petitdej: 'Au petit-déjeuner', collation: 'En collation', dejeuner: 'Au déjeuner', gouter: 'Au goûter', diner: 'Au dîner' };
+  function rendreAuChamp(reste) {
+    const G = new Map(); for (const { t, x } of reste) G.set(x, (G.get(x) || []).concat(t));
+    E().texte = dit = [...G].map(([x, l]) => { const s = x.type === 'pendant' && jour().seances.find(y => y.id === x.seance), a = (x.jour ? 'Hier, ' : '') + (s ? 'Pendant ' + (MIENS[s.sport] || 'la séance').replace(/^ton /, 'le ').replace(/^ta /, 'la ').replace(/^le elli/, 'l\'elli') : AVANT[x.type] || '') + (x.hm && !s ? ' à ' + x.hm.replace(':', ' h ') : ''); return (a.trim() ? a.replace(/, (?=[A-Z])/, m => m) + ', ' : '') + l.join(', '); }).join('. '); $('dr-texte').value = dit;
+  }
+  async function envoyer() {
+    if (stop) { stop.abort(); return; } const e = E(), t = e.texte.trim(); if (dictee && dictee.active()) dictee.stop();
+    if (!t && !photos.length) { info('Dis ce que tu as mangé, même en vrac.'); $('dr-texte').focus(); return; }
+    const r = t ? J.lire(t, { H: minutes(), seances: seances() }) : { repas: [], ressentis: [], nages: [], sur: false }, peut = claude && claude.texte, sur = r.sur && !photos.length;
+    if (!peut) { // sans Claude : ce qui est compris entre, le reste retourne dans le champ
+      const reste = ranger(r); e.dit = t; rendreAuChamp(reste); e.ecrire = !!reste.length || !e.repas.length;
+      info(reste.length ? 'Pas trouvé : ' + reste.map(x => x.t).join(', ') + '. Dis-le autrement, ou cherche-le dans « Un repas ».' : e.repas.length || r.ressentis.length ? '' : 'Je n\'ai pas trouvé de repas. Donne le moment et les aliments, comme dans l\'exemple.'); return rendre();
+    }
+    const reste = sur ? ranger(r) : []; if (sur && !reste.length) { e.dit = t; vider(); return rendre(); }
+    /* Le message entier part chez Claude, avec ce qui est déjà rangé. S'il ne répond pas, il ne reste dans le champ que ce qui manque. */
+    if (sur) rendreAuChamp(reste);
+    const parties = photos.slice(), quoi = 'Claude lit ' + (t ? 'ton récit' : parties.length > 1 ? 'tes photos' : 'ta photo'), l = jour().seances, num = l.map((s, i) => ({ n: 's' + (i + 1), id: s.id, sport: s.sport, nom: s.nom, debut: hhmm(s.debut), fin: hhmm(s.fin) }));
+    const avant = e.repas.map(c => ({ type: c.type, ...(c.hm ? { hm: c.hm } : {}), ...(c.date < e.date ? { jour: -1 } : {}), ...(c.seance ? { seance: (num.find(s => s.id === c.seance) || {}).n } : {}), ...(c.saute ? { saute: true } : {}), aliments: c.items.map(i => ({ id: i.id, nom: N.nomDe(i), ...(N.parUnite(i) ? { unites: i.qte } : { grammes: i.g }) })) }));
+    stop = new AbortController(); e.ecrire = true; e.avis = ''; message = quoi + '. Compte 10 à 40 secondes.'; rendre(); let dire = '';
+    try {
+      const x = await lecteur.raconter({ jour: V.jourLong(e.date), maintenant: e.date === etat.auj ? hhmm(etat.now) : null, heures: Object.fromEntries(ORDRE.map(k => [k, hhmm(minutes()[k])])), seances: num, avant, dit: avant.length && !sur ? e.dit : '', texte: t, images: parties.map(p => p.blob),
+        garder: (cle, v) => { for (const c of e.repas) { const n = c.items.findIndex(i => i.id === cle); if (n < 0) continue; if (v && v !== (N.parUnite(c.items[n]) ? c.items[n].qte : c.items[n].g)) L.refaire(c.items, n, v); return c.items[n]; } return null; } }, alim, etat.mesProduits, stop.signal, noms => { if (stop) { message = quoi + ' : ' + noms.slice(-6).join(', ') + '…'; $('dr-info').textContent = message; } });
+      if (E() !== e) return; if (!x.repas.length && !x.ressentis.length && !x.nages.length) dire = 'Claude n\'a rien reconnu. Précise un peu ce que tu as mangé.';
+      else {
+        const anciens = e.repas; e.repas = []; const cartes = x.repas.map(y => { const d = y.jour ? C.decaler(e.date, -1) : e.date, a = anciens.find(c => c.date === d && c.type === y.type && (c.type !== 'pendant' || c.seance === y.seance)), c = poser({ ...y, hm: a && a.dite && a.hm || y.hm, dite: !!(y.hm || (a && a.dite)) }, y.lignes); if (a && a.items.length) c.mode = a.mode; return c; });
+        e.q = x.questions.map(q => ({ ...q, i: (x.repas[q.r].lignes[q.n] || {}).id || (cartes[q.r].items.find(i => i.nom === x.repas[q.r].lignes[q.n].nom) || {}).id, v0: x.repas[q.r].lignes[q.n] ? (x.repas[q.r].lignes[q.n].qte ?? x.repas[q.r].lignes[q.n].g) : null })).filter(q => q.i);
+        for (const y of x.ressentis) e.ressentis[y.seance] = y.note; for (const y of x.nages) if (Nage.lire(y.texte)) e.nages[y.seance] = y.texte; trier(); e.dit = t; photos = photos.filter(p => !parties.includes(p)); vider();
+        const reste = new Set(e.repas.flatMap(c => c.items.map(i => i.id))), otes = anciens.flatMap(c => c.items).filter(i => !reste.has(i.id) && !e.repas.some(c => c.items.some(y => (i.code && y.code === i.code) || y.nom === i.nom))); if (otes.length) e.avis = 'Retiré : ' + otes.map(i => i.nom).join(', ') + '.';
+      }
+    } catch (x) { const p = N.panne(x, 'Dis-le autrement, ou note repas par repas.'); if (p.ferme) claude = null; if (p.sansPhoto) claude = { ...claude, images: false }; dire = p.texte; } finally { stop = null; if (E() === e) { message = dire; rendre(); } }
+  }
+  const vider = () => { const e = E(); e.texte = dit = ''; $('dr-texte').value = ''; e.ecrire = false; message = ''; haut(); }, haut = () => { $('d-recit').querySelector('.d-corps').scrollTop = 0; };
+
+  /* ───────── Les questions, une à la fois ───────── */
+  const nomDuJour = d => d === etat.auj ? 'aujourd\'hui' : d === C.decaler(etat.auj, -1) ? 'hier' : 'ce jour-là';
+  function questions() {
+    const e = E(), j = jour(), Q = [], add = (cle, texte, reponses, x = {}) => { if (!e.passees.includes(cle)) Q.push({ cle, texte, reponses, ...x }); }, raconte = e.repas.length > 0, courant = m => passe() || etat.now > m;
+    for (const c of e.repas) for (const [k, x] of c.choix.entries()) add('choix-' + c.id + '-' + k, 'Quel produit pour « ' + x.texte + ' » ?', x.options.map(([s, code, q], n) => { const a = alim.un(s, code, etat.mesProduits); return a && [n, N.nomDe(a) + ', ' + V.nb(alim.ligne(a, q).G) + ' g']; }).filter(Boolean), { c: c.id, k, oblige: true });
+    for (const c of e.repas) if (!c.type) add('type-' + c.id, 'C\'était à quel moment ? ' + V.maj(resume(c)), ORDRE.map(t => [t, NOMS[t]]), { c: c.id, oblige: true });
+    for (const c of e.repas) if (c.type === 'pendant' && !c.seance && j.seances.length) add('seance-' + c.id, 'C\'était pendant quelle séance ? ' + V.maj(resume(c)), j.seances.map(s => [s.id, V.maj(mienne(s).replace(/^t(?:on|a) /, ''))]), { c: c.id });
+    for (const q of e.q) { const i = e.repas.flatMap(c => c.items).find(y => y.id === q.i); if (i && (i.qte ?? i.g) === q.v0) add('q-' + q.i, q.texte, q.reponses.map((r, n) => [n, r.texte]), { q }); }
+    const flous = e.repas.flatMap(c => c.items.filter(i => i.flou)); if (flous.length) add('cuit-' + flous.map(i => i.id).join('-'), V.maj(flous.map(SEC).join(', ')) + ' : ' + (flous.length > 1 ? 'pesés cuits ou crus ?' : 'pesé cuit ou cru ?'), [['cuit', 'Cuit'], ['cru', 'Cru']]);
+    for (const c of e.repas) if (c.type && c.type !== 'pendant' && !c.dite && !c.saute && c.date === e.date) { const t = heureDe(c); if (j.seances.some(s => s.debut - t > -20 && s.debut - t < 200 || t - s.fin > -20 && t - s.fin < 120)) { const b = Math.round(t / 30) * 30; add('heure-' + c.id, 'Ton ' + NOMS[c.type].toLowerCase().replace(/^collation/, 'en-cas') + ', vers quelle heure ?', [b - 30, b, b + 30, b + 60].map(m => [hhmm(m), heure(m)]), { c: c.id }); } }
+    if (raconte) for (const t of ['petitdej', 'dejeuner', 'diner']) { const x = j.creneaux.find(y => y.id === t); if (x && !x.note && x.etat !== 'saute' && courant(x.h + 60) && !e.repas.some(c => c.type === t && c.date === e.date)) add('manque-' + t, 'Tu n\'as rien dit pour le ' + NOMS[t].toLowerCase() + '. Tu as mangé quelque chose ?', [['rien', 'Non, rien'], ['dire', 'Oui, je le dis']], { t }); }
+    const F = faites(); for (const s of F) if (s.min >= 60 && s.pendant.cible >= 10 && !s.pendant.repas.length && !e.repas.some(c => c.type === 'pendant' && (c.seance === s.id || !c.seance))) add('pendant-' + s.id, 'Pendant ' + mienne(s) + ', tu as pris quelque chose ?', [['rien', 'Rien'], ['gel1', '1 gel'], ['gel2', '2 gels'], ['bidon', '1 bidon sucré'], ['dire', 'Autre chose']], { s: s.id });
+    for (const s of F) if (s.min >= 20 && !s.ressenti && !e.ressentis[s.id]) add('ressenti-' + s.id, V.maj(mienne(s)) + ', c\'était dur comment ?', null, { s: s.id, genre: 'dix' });
+    for (const s of F) if (s.sport === 'natation' && (!s.series || s.series.de === 'plan') && !e.nages[s.id]) add('nage-' + s.id, V.maj(mienne(s)) + (s.km ? ', ' + V.nb(s.km, 2) + ' km' : '') + ' : c\'était quoi, les séries ?', null, { s: s.id, genre: 'nage' });
+    if (raconte && !j.complet && !e.complet && courant(1260)) add('fin', 'C\'est tout ce que tu as mangé ' + nomDuJour(e.date) + ' ?', [['oui', 'Oui, c\'est tout'], ['non', 'Non, il en manque']]);
+    return Q;
+  }
+  const resume = c => c.items.concat(c.choix.map(x => ({ nom: x.texte }))).map(i => i.nom.toLowerCase()).slice(0, 4).join(', ');
+  const carte = i => E().repas.find(c => c.id === i), reprendre = t => { const e = E(); e.ecrire = true; e.texte = dit = t; rendre(); const z = $('dr-texte'); z.value = t; z.focus(); z.setSelectionRange(t.length, t.length); z.scrollIntoView({ block: 'center' }); };
+  async function repondre(v) {
+    const e = E(), q = questions()[0]; if (!q) return; const suite = () => e.passees.push(q.cle), g = q.cle.split('-')[0];
+    if (v === '') suite();
+    else if (g === 'choix') { const c = carte(q.c), x = c.choix[q.k], [s, code, n] = x.options[+v]; c.choix.splice(q.k, 1); c.items.push(marquer(alim.ligne(alim.un(s, code, etat.mesProduits), Math.round(x.n * n * 100) / 100))); choisirMode(c); }
+    else if (g === 'type') { const c = carte(q.c), d = e.repas.find(y => y !== c && y.type === v && y.date === c.date); if (d) { d.items.push(...c.items); d.choix.push(...c.choix); e.repas = e.repas.filter(y => y !== c); choisirMode(d); } else { c.type = v; choisirMode(c); } trier(); }
+    else if (g === 'seance') { const c = carte(q.c); c.seance = v; choisirMode(c); trier(); }
+    else if (g === 'q') { for (const c of e.repas) { const n = c.items.findIndex(i => i.id === q.q.i); if (n >= 0) L.repondre(c.items, n, q.q.reponses[+v]); } suite(); }
+    else if (g === 'cuit') { suite(); for (const c of e.repas) for (let n = 0; n < c.items.length; n++) if (c.items[n].flou) { await L.peser(c.items, n, v); delete c.items[n].flou; } if (E() !== e) return; }
+    else if (g === 'heure') { const c = carte(q.c); c.hm = v; c.dite = true; trier(); }
+    else if (g === 'manque') { if (v === 'dire') { suite(); return reprendre(({ petitdej: 'Au petit-déjeuner, ', dejeuner: 'Au déjeuner, ', diner: 'Au dîner, ' })[q.t]); } poser({ type: q.t, saute: true, dite: true }, []); trier(); }
+    else if (g === 'pendant') {
+      const s = faites().find(x => x.id === q.s), u = usuels(); if (v === 'dire') { suite(); return reprendre('Pendant ' + MIENS[s.sport]?.replace(/^ton /, 'le ').replace(/^ta /, 'la ') + ', '); }
+      poser({ type: 'pendant', seance: q.s, dite: true, saute: v === 'rien' }, v === 'rien' ? [] : [v === 'bidon' ? alim.ligne(u.bidon || alim.un('produit', 'xx-boisson'), 1) : alim.ligne(u.gel || alim.un('produit', 'xx-gel'), +v.slice(3))]); trier();
+    }
+    else if (g === 'ressenti') e.ressentis[q.s] = +v;
+    else if (g === 'fin') { suite(); if (v === 'oui') e.complet = true; else return reprendre(''); }
+    rendre();
+  }
+  async function validerNage() {
+    const e = E(), q = questions()[0], t = $('dr-nage').value.trim(); if (!q || !t) return; if (Nage.lire(t)) { e.nages[q.s] = t; return rendre(); }
+    if (!claude || !claude.texte || stop) { $('dr-nage-info').textContent = 'Je ne trouve pas de distance. Dis par exemple « 10 fois 100 seuil repos 20 secondes ».'; return; }
+    const s = faites().find(x => x.id === q.s); $('dr-nage-info').textContent = 'Claude lit tes séries…'; stop = new AbortController();
+    try { const r = await lecteur.natation({ texte: t, m: s && s.km ? Math.round(s.km * 1000) : null, min: s && s.min }, stop.signal); if (E() !== e) return; if (r && Nage.lire(r)) { e.nages[q.s] = r; stop = null; return rendre(); } $('dr-nage-info').textContent = 'Claude n\'a pas trouvé de séries dans ce texte.'; } catch (x) { const p = N.panne(x, ''); if (p.ferme) claude = null; $('dr-nage-info').textContent = 'Claude n\'a pas répondu. Donne au moins une distance, comme « 10 fois 100 seuil ».'; } finally { stop = null; }
+  }
+
+  /* ───────── Affichage ───────── */
+  function rendre() { if (!E() || !$('d-recit').open) return; rDire(); rQuestion(); rRepas(); rTotal(); }
+  function rDire() {
+    const e = E(), plein = e.repas.length || Object.keys(e.ressentis).length || Object.keys(e.nages).length; $('dr-jour').textContent = V.maj([V.relatif(e.date, etat.auj), V.jourLong(e.date)].filter(Boolean).join(', '));
+    $('dr-veille').hidden = !!plein || !!stop || e.date < C.decaler(etat.auj, -1); $('dr-veille').textContent = e.date === etat.auj ? 'Plutôt hier' : 'Plutôt aujourd\'hui'; $('dr-dire').hidden = !e.ecrire; $('dr-plus').hidden = e.ecrire; $('dr-label').textContent = plein ? 'Qu\'est-ce que tu ajoutes ou corriges ?' : 'Qu\'est-ce que tu as mangé ' + nomDuJour(e.date) + ', et à quelle heure ?';
+    $('dr-texte').placeholder = plein ? 'Et une pomme à 16 h. En fait, 200 g de riz, pas 250.' : 'À 8 h, 80 g de flocons d\'avoine et une banane. À midi, 250 g de pâtes cuites avec du poulet. Pendant le vélo, 2 gels.'; $('dr-texte').disabled = !!stop;
+    $('dr-envoyer').textContent = stop ? 'Arrêter' : 'Envoyer'; $('dr-envoyer').className = 'btn' + (stop ? ' creux' : ''); $('dr-photo-l').hidden = !(claude && claude.images || D.SRC.photoPrise) || !!stop; if (D.SRC.memo) D.SRC.memo($('dr-memo'), e.date); if (claude && claude.types) $('dr-photo').accept = claude.types; $('dr-micro').hidden = !dictee || !!stop; $('dr-voix-l').hidden = !voix;
+    $('dr-info').textContent = message || (plein ? '' : dictee ? 'Parle ou écris, dans l\'ordre que tu veux. À peu près suffit.' : 'Écris, ou touche le micro de ton clavier et parle. À peu près suffit.'); $('dr-info').hidden = !$('dr-info').textContent; N.galerie($('dr-photos'), photos, 'dr-oter-photo'); $('dr-recommencer').hidden = !plein || !!stop;
+    $('dr-sauter').hidden = !!plein || !!stop || !questions().length;
+  }
+  function rQuestion() {
+    const e = E(), plein = e.repas.length || e.direct, Q = plein && !stop ? questions() : [], q = Q[0], z = $('dr-question'), b = (v, t) => puce('dr-repondre', 'data-v="' + esc(String(v)) + '"', esc(t)); if (!q) { z.innerHTML = plein && !stop ? '<p class="fini">C\'est tout bon. Vérifie les quantités, puis enregistre.</p>' : ''; dite = ''; return; }
+    if (q.genre === 'nage' && $('dr-nage') && $('dr-nage').dataset.s === q.s) return; // une réponse est en train d'être écrite
+    z.innerHTML = '<div class="question demande"><p>' + esc(q.texte) + '</p>' + (q.genre === 'dix' ? V.dix('dr-repondre', 0) : q.genre === 'nage' ? '<textarea id="dr-nage" rows="2" data-s="' + esc(q.s) + '" aria-label="Tes séries" placeholder="400 souple, 8 fois 50 éducatif repos 15 secondes, 10 fois 100 seuil repos 20 secondes"></textarea><p class="info" id="dr-nage-info" role="status"></p>' : '<div class="puces">' + q.reponses.map(([v, t]) => b(v, t)).join('') + '</div>') +
+      '<div class="rang"><span class="info">' + (Q.length > 1 ? 'Encore ' + Q.length + ' questions' : 'Dernière question') + '</span>' + (q.genre === 'nage' ? '<button class="btn" type="button" data-a="dr-nage-ok">Valider</button>' : '') + (q.oblige ? '' : '<button class="btn fin" type="button" data-a="dr-repondre" data-v="">Passer</button>') + '</div></div>';
+    if (dite !== q.cle) { dite = q.cle; if (parle) parler(q.texte + (q.genre === 'dix' ? ' De 1, très facile, à 10, maximal.' : q.reponses ? ' ' + q.reponses.map(r => r[1]).join(', ') + ' ?' : '')); }
+  }
+  function rRepas() {
+    const e = E(), S0 = jour().seances;
+    $('dr-repas').innerHTML = (e.avis ? '<p class="info" role="status">' + esc(e.avis) + '</p>' : '') + e.repas.map((c, r) => {
+      const t = M.total(c.items), d = deja(c), opt = ORDRE.map(k => '<option value="' + k + '"' + (c.type === k ? ' selected' : '') + '>' + NOMS[k] + '</option>').join('') + S0.map(s => '<option value="' + esc(s.id) + '"' + (c.type === 'pendant' && c.seance === s.id ? ' selected' : '') + '>Pendant : ' + esc(s.nom.slice(0, 28)) + '</option>').join('') + (!c.type || (c.type === 'pendant' && !c.seance) ? '<option value="" selected>À préciser</option>' : '');
+      return '<section class="carte"><div class="carte-t"><select data-moment="' + r + '" aria-label="Moment">' + opt + '</select>' + (c.type === 'pendant' || c.saute ? '<span></span>' : '<input type="time" data-heure="' + r + '" aria-label="Heure" value="' + hhmm(heureDe(c)) + '">') + '<button class="ote" type="button" data-a="dr-oter" data-v="' + r + '" aria-label="Retirer ce repas">' + croix + '</button></div>' + (c.date !== e.date ? '<p class="info">' + V.maj(V.jourLong(c.date)) + '</p>' : '') +
+        (c.saute ? '<p class="doux">' + (c.type === 'pendant' ? 'Rien pris' : 'Rien mangé') + '</p>' : L.html(c.items, { r, court: true }) + '<p class="carte-g"><b id="dr-g-' + r + '">' + V.nb(t.G) + ' g</b> de glucides</p>') +
+        (d.length && !c.saute ? '<div class="rang"><span class="info">Déjà noté : ' + V.nb(M.total(d.flatMap(x => x.items)).G) + ' g.</span><span class="bascule" role="group" aria-label="Que faire de ce qui est déjà noté">' + [['ajoute', 'J\'ajoute'], ['remplace', 'Je remplace']].map(([v, m]) => puce('dr-mode', 'data-r="' + r + '" data-v="' + v + '"', m, ' aria-pressed="' + (c.mode === v) + '"')).join('') + '</span></div>' : '') + '</section>';
+    }).join('') + bilan();
+  }
+  /* Ce qui n'est pas un repas, mais qui sera enregistré aussi. */
+  function bilan() {
+    const e = E(), S0 = jour().seances, x = S0.filter(s => e.ressentis[s.id] || e.nages[s.id]).map((s) => '<div class="ligne"><div><b>' + esc(s.nom) + '</b><p>' + [e.ressentis[s.id] ? 'ressenti ' + e.ressentis[s.id] + ' sur 10, ' + V.CR10[e.ressentis[s.id]] : '', e.nages[s.id] ? esc(Nage.dire(Nage.lire(e.nages[s.id]).series).join(' ; ')) : ''].filter(Boolean).join('<br>') + '</p></div><span></span><button class="ote" type="button" data-a="dr-oter-seance" data-id="' + esc(s.id) + '" aria-label="Refaire ' + esc(s.nom) + '">' + croix + '</button></div>').join('');
+    return (x ? '<section class="carte"><p class="petit-titre">Tes séances</p>' + x + '</section>' : '') + (e.complet ? '<p class="info">Journée complète : elle comptera dans ton bilan.</p>' : '');
+  }
+  function rTotal() {
+    const e = E(), l = e.repas.filter(c => c.items.length), t = M.total(l.flatMap(c => c.items)), j = jour(), enleve = M.total(l.filter(c => c.mode === 'remplace' && c.date === e.date).flatMap(c => deja(c)).flatMap(r => r.items)).G, total = j.mange.G - enleve + M.total(l.filter(c => c.date === e.date).flatMap(c => c.items)).G, n = l.length, s = Object.keys(e.ressentis).length + Object.keys(e.nages).length;
+    $('dr-total').textContent = n ? V.nb(t.G) + ' g de glucides' : ''; $('dr-reste').textContent = n ? n + (n > 1 ? ' repas' : ' repas') + '. Total du jour : ' + V.nb(total) + ' g sur ' + V.nb(j.cible.G) + '.' : ''; $('dr-ok').hidden = !(n || e.repas.length || s); $('dr-ok').disabled = !!stop;
+    for (const [r, c] of e.repas.entries()) { const b = $('dr-g-' + r); if (b) b.textContent = V.nb(M.total(c.items).G) + ' g'; }
+  }
+
+  /* ───────── Voix ───────── */
+  const parler = t => { if (voix && !(dictee && dictee.active())) voix.speak(t, { language: 'fr' }).catch(x => { if (x && ['not_granted', 'unavailable'].includes(x.code)) { voix = null; parle = false; $('dr-voix-l').hidden = true; } }); };
+  const taire = () => { if (voix) voix.stop().catch(() => {}); };
+
+  /* ───────── Enregistrer ───────── */
+  async function enregistrer() {
+    const e = E(); if (stop) return o.bulle('Claude lit encore. Attends un instant.'); if (e.texte.trim() || photos.length) { info('Touche d\'abord « Envoyer » pour ' + (photos.length ? 'la photo' : 'ce que tu viens d\'écrire') + ', ou efface-' + (photos.length ? 'la' : 'le') + '.'); $('dr-info').scrollIntoView({ block: 'nearest' }); return; }
+    const attend = questions().find(q => q.oblige); if (attend) { $('dr-question').scrollIntoView({ block: 'center' }); return o.bulle('Il reste une réponse à donner : ' + attend.texte); }
+    const F = [], maintenant = new Date().toISOString(), W = (g, i, d) => F.push([g, i, d]), avant = (g, i) => { const l = { repas: etat.repas, jours: etat.joursDoc }[g], x = l.find(y => y.id === i); return x ? o.nu(x) : null; }; let total = 0, n = 0;
+    for (const c of e.repas) {
+      const items = c.items.filter(i => i.g > 0 || i.qte > 0).map(N.propre); if (!items.length && !c.saute) continue; if (c.mode === 'remplace' && !c.saute) for (const r of deja(c)) W('repas', r.id, null);
+      let seance = c.seance; if (c.type === 'pendant' && !seance) { const s = K().jour(c.date).seances.slice().sort((a, b) => b.min - a.min)[0]; seance = s ? s.id : null; } c.doc ||= o.idNeuf('r'); total += M.total(items).G; n++;
+      W('repas', c.doc, { date: c.date, type: c.type, seance: c.type === 'pendant' ? seance : null, hm: c.hm || hhmm(heureDe(c)), items, ...(c.saute ? (c.type === 'pendant' ? { rien: true } : { saute: true }) : {}), cree: maintenant, maj: maintenant });
+    }
+    if (e.complet) W('jours', e.date, { ...(avant('jours', e.date) || {}), date: e.date, complet: true });
+    const dates = [...new Set(Object.keys(e.ressentis).concat(Object.keys(e.nages)))]; if (!F.length && !dates.length) return; $('dr-ok').disabled = true; const D0 = F.map(([g, i]) => [g, i, avant(g, i)]), defaire = [];
+    for (const [k, [g, i, d]] of F.entries()) { if (!await o.ecrire(g, i, d)) { $('dr-ok').disabled = false; return; } defaire.push(() => o.ecrire(g, i, D0[k][2])); }
+    for (const i of dates) { const x = await o.completer(i, { ...(e.ressentis[i] ? { ressenti: e.ressentis[i] } : {}), ...(e.nages[i] ? { nage: e.nages[i] } : {}) }, e.date); if (!x) { $('dr-ok').disabled = false; return; } defaire.push(x); }
+    o.ui().recit = null; taire(); o.fermer(); o.bulle(n ? 'Journée notée : ' + n + ' repas, ' + V.nb(total) + ' g de glucides' : 'Séances mises à jour', async () => { for (const f of defaire.reverse()) await f(); });
+  }
+
+  /* ───────── Ouvrir ───────── */
+  function ouvrir(g = {}) {
+    const ui = o.ui(), date = g.date || (ui.vue === 'jour' && ui.date <= etat.auj ? ui.date : etat.auj); if (!ui.recit || ui.recit.date !== date) ui.recit = neuf(date); const e = ui.recit;
+    photos = []; message = ''; dite = ''; dit = e.texte; $('dr-texte').value = e.texte; $('dr-question').innerHTML = ''; if (!$('d-recit').open) $('d-recit').showModal(); rendre(); $('d-recit').querySelector('.d-corps').scrollTop = 0;
+  }
+  async function choisir(fichiers) {
+    if (D.SRC.photoPrise) { const dire = await D.SRC.photoPrise(fichiers, { date: E().date }); if (!(claude && claude.images)) { E().ecrire = true; message = dire; rDire(); return $('dr-envoyer').scrollIntoView({ block: 'nearest' }); } }
+    const max = (claude && claude.nb) || 1, l = fichiers.slice(0, Math.max(0, max - photos.length)); for (const b of l) photos.push({ blob: b, vue: await N.vignette(b) }); message = fichiers.length > l.length ? max + ' photos au plus à la fois.' : 'Ajoute un mot si tu veux, comme l\'heure ou les quantités, puis envoie.'; rDire(); }
+  const cible = b => { const c = E().repas[+b.dataset.r]; return c && c.items; };
+  return {
+    ouvrir, rendre, photos: choisir,
+    actions: {
+      recit: () => { o.fermer(); ouvrir(); }, 'dr-envoyer': envoyer, 'dr-repondre': b => repondre(b.dataset.v), 'dr-nage-ok': validerNage, 'dr-enregistrer': enregistrer,
+      'dr-veille': () => { const e = E(), t = e.texte, p = photos; o.ui().recit = { ...neuf(e.date === etat.auj ? C.decaler(etat.auj, -1) : etat.auj), texte: t }; ouvrir({ date: E().date }); photos = p; rDire(); },
+      'dr-plus': () => { E().ecrire = true; message = ''; rDire(); $('dr-texte').focus(); }, 'dr-sauter': () => { E().direct = true; E().ecrire = false; rendre(); }, 'dr-recommencer': () => { const a = E(); o.ui().recit = neuf(a.date); ouvrir({ date: a.date }); o.bulle('Récit effacé', () => { o.ui().recit = a; if ($('d-recit').open) ouvrir({ date: a.date }); }); },
+      'dr-oter': b => { const e = E(), [c] = e.repas.splice(+b.dataset.v, 1); if (c && !c.saute) for (const t of ['manque-' + c.type]) e.passees.push(t); rendre(); }, 'dr-oter-photo': b => { photos.splice(+b.dataset.v, 1); message = ''; rDire(); }, 'dr-oter-seance': b => { const e = E(); delete e.ressentis[b.dataset.id]; delete e.nages[b.dataset.id]; rendre(); },
+      'dr-mode': b => { E().repas[+b.dataset.r].mode = b.dataset.v; rRepas(); rTotal(); }, 'r-oter': b => { cible(b).splice(+b.dataset.v, 1); const e = E(); e.repas = e.repas.filter(c => c.items.length || c.choix.length || c.saute); rendre(); }, 'r-portion': b => { const l = cible(b), n = +b.dataset.n; L.refaire(l, n, +b.dataset.v); if (!N.parUnite(l[n])) l[n].defaut = true; rendre(); }, 'r-peser': async b => { const e = E(); if (await L.peser(cible(b), +b.dataset.n, b.dataset.v) && E() === e) rendre(); },
+      'dr-micro': () => { if (dictee.active()) { fini = D.SRC.mobile; dictee.stop(); return; } fini = false; taire(); dictee.start().catch(x => { if (x.code !== 'stopped') info(D.sourd(x)); }); }
+    },
+    taper(e) { if (e.id === 'dr-texte') { E().texte = dit = e.value; if (message) { message = ''; $('dr-info').textContent = ''; } return true; } if (e.id === 'dr-nage') return true; if (/^r\d+q-\d+$/.test(e.id || '')) { L.taper(cible(e), e); rTotal(); return true; } return false; },
+    changer(e) {
+      if (e.id === 'dr-photo') { const l = [...e.files]; e.value = ''; if (l.length) choisir(l); return true; } if (e.id === 'dr-voix') { parle = e.checked; o.local('voix', parle ? '1' : ''); dite = ''; if (parle) { rQuestion(); if (!$('dr-question').firstElementChild) parler($('dr-label').textContent); } else taire(); return true; }
+      if (e.dataset.heure != null) { const c = E().repas[+e.dataset.heure]; if (e.value) { c.hm = e.value; c.dite = true; } e.blur(); trier(); rendre(); return true; }
+      if (e.dataset.moment != null) { const c = E().repas[+e.dataset.moment], s = jour().seances.find(x => x.id === e.value); if (s) { c.type = 'pendant'; c.seance = s.id; } else if (e.value) { c.type = e.value; c.seance = null; if (!c.dite) c.hm = null; } choisirMode(c); e.blur(); trier(); rendre(); return true; }
+      if (/^r\d+q-\d+$/.test(e.id || '')) { rQuestion(); return true; } return e.id === 'dr-texte' || e.id === 'dr-nage';
+    },
+    claude(r) { claude = r; if ($('d-recit').open) rDire(); }, voix(v) { voix = v; parle = o.local('voix') === '1'; $('dr-voix').checked = parle; if ($('d-recit').open) rDire(); },
+    dictee(d) {
+      dictee = d; if (!d) return; const joindre = t => (dit + (dit && t && !/\s$/.test(dit) ? ' ' : '') + t).replace(/^\s+/, '');
+      d.onFinal(({ text }) => { if (!E()) return; E().texte = dit = $('dr-texte').value = joindre(text); message = ''; }); d.onPartial(({ text }) => { $('dr-texte').value = joindre(text || ''); });
+      d.onState(({ state }) => { D.boutonDictee($('dr-micro'), state); if (state === 'idle' && fini) { fini = false; if (E() && $('d-recit').open && dit.trim()) envoyer(); } }); if ($('d-recit').open) rDire();
+    },
+    arreter() { if (dictee && dictee.active()) dictee.stop(); if (stop) stop.abort(); taire(); }
+  };
+}
+racine.Recit = { creer };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

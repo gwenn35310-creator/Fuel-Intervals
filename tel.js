@@ -1,0 +1,216 @@
+/* tel.js : ce que l'appli du téléphone a en plus. L'accueil, les clés, les photos gardées, l'envoi à Intervals,
+   la sauvegarde, l'installation et les mises à jour. app.js prête ses outils par SRC.brancher. */
+(function (racine) {
+'use strict';
+const S = racine.Socle, I = racine.Intervals, IA = racine.IA, D = racine.Donnees, SRC = D.SRC, V = racine.Vues, C = racine.Coros, T = racine.Transfert, { esc } = racine.Graphes, { hhmm, heure, enMin, NOMS, ORDRE } = racine.Calcul;
+const VERSION = (document.querySelector('meta[name=version]') || {}).content || '', $ = id => document.getElementById(id), BASE = 'data/users/moi/';
+let L = null; // outils d'app.js
+const dessin = d => '<svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">' + d + '</svg>';
+const MICRO = dessin('<path d="M12 3.2a2.9 2.9 0 0 0-2.9 2.9v5.2a2.9 2.9 0 0 0 5.8 0V6.1A2.9 2.9 0 0 0 12 3.2zM6.3 11.2a5.7 5.7 0 0 0 11.4 0M12 16.9v3.6M9 20.5h6"/>'), CAMERA = dessin('<path d="M3.5 8.2h3.6l1.7-2.7h6.4l1.7 2.7h3.6v10.9h-17z"/><circle cx="12" cy="13.3" r="3.5"/>');
+const PARTAGE = dessin('<path d="M12 14.5v-11M8.2 7L12 3.2 15.8 7M7 10.5H5.2v10h13.6v-10H17"/>'), PLUS = dessin('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>'), POINTS = dessin('<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3"/>');
+const btn = (a, t, c = '', d = '') => '<button class="btn' + (c ? ' ' + c : '') + '" type="button" data-a="' + a + '"' + (d ? ' ' + d : '') + '>' + t + '</button>', carte = (t, b = '') => '<div class="question"><p>' + t + '</p>' + b + '</div>';
+const octets = n => n > 1e6 ? V.nb(n / 1e6, 1) + ' Mo' : Math.max(1, Math.round(n / 1000)) + ' Ko', jourSeul = j => { const r = V.relatif(j, L.etat.auj); return r ? r.toLowerCase() : 'le ' + V.jourCourt(j); };
+const Android = /Android/i.test(navigator.userAgent), mobile = Android || S.APPLE;
+
+/* ───────── Messages de la page ───────── */
+SRC.statut = e => {
+  const t = I.frais(), x = e.erreurs.recentes; if (!I.relie()) return { classe: 'err', texte: 'Relier Intervals' }; if (x && x.code === 'cle_refusee') return { classe: 'err', texte: 'Clé refusée' };
+  if (x) return { classe: t ? '' : 'err', texte: x.code === 'hors_ligne' ? 'Hors ligne' : 'Intervals ne répond pas' }; return t ? { classe: 'ok', texte: 'Intervals, ' + V.ilya(t) } : { classe: '', texte: 'Intervals…' };
+};
+SRC.mur = (e, sansPoids) => {
+  if (!sansPoids) return null; const r = I.relie(), refus = r && [e.erreurs.athlete, e.erreurs.recentes].some(x => x && x.code === 'cle_refusee');
+  if (refus) return { titre: 'Intervals refuse ta clé', texte: 'Refais-la dans ses réglages, puis colle la nouvelle ici. En attendant, tu peux écrire ton poids et noter tes repas.', boutons: btn('t-cle', 'Changer la clé', 'jaune') + '<a class="btn creux" href="#profil">Écrire mon poids</a>' };
+  if (r && !e.lus.athlete && !e.erreurs.athlete) return { titre: 'Je lis tes séances', texte: 'Intervals répond en général en quelques secondes.', boutons: '' };
+  return { titre: 'Indique ton poids pour commencer', texte: r ? 'Intervals ne le connaît pas, et toutes les cibles en dépendent.' : 'Toutes les cibles en dépendent. Relie Intervals et il arrive tout seul.', boutons: (r ? '' : btn('t-cle', 'Relier Intervals', 'jaune')) + '<a class="btn creux" href="#profil">Écrire mon poids</a>' };
+};
+SRC.murMuscu = e => e.strava.muscu.length ? null : { titre: 'Ta muscu arrivera ici', texte: I.relie() ? 'Je n\'ai pas encore vu de séance de muscu dans Intervals. Tu peux aussi reprendre l\'historique de la version Claude.' : 'Relie Intervals pour voir tes séances, ou reprends l\'historique de la version Claude.', actions: (I.relie() ? '' : btn('t-cle', 'Relier Intervals', 'jaune')) + btn('t-donnees', 'Reprendre mes données', 'creux') };
+/* Strava interdit à Intervals de montrer ses séances : il n'en reste que l'heure. L'athlète dit laquelle c'était. */
+SRC.muettes = d => L ? (L.etat.muettes || []).filter(m => m.date === d && !L.etat.reglagesSeances.some(s => s.date === d && s.debut != null && Math.abs(s.debut - m.debut) <= 40)) : [];
+function questionMuette(m) {
+  const J = L.K().jour(m.date), prevues = J.ecartees.concat(J.seances.filter(s => s.statut === 'aconfirmer')).filter(s => s.statut !== 'pasfaite').sort((a, b) => (b.sport === 'natation') - (a.sport === 'natation')).slice(0, 3), p = (v, t) => '<button class="puce" type="button" data-a="t-muette" data-id="' + esc(m.id) + '" data-v="' + esc(v) + '">' + esc(t) + '</button>';
+  return '<div class="question demande"><p>Strava a envoyé une séance à ' + heure(m.debut) + ', sans me laisser la lire. C\'était quoi ?</p><div class="puces">' + prevues.map(s => p('plan:' + s.id, s.nom)).join('') + [['natation', 'Natation'], ['course', 'Course'], ['velo', 'Vélo'], ['muscu', 'Muscu'], ['autre', 'Autre']].filter(([k]) => !prevues.some(s => s.sport === k)).map(([k, t]) => p(k, t)).join('') + p('', 'Ignorer') + '</div></div>';
+}
+SRC.avis = e => {
+  if (!L) return ''; const d = L.ui().date, l = [], x = e.erreurs.recentes, t = I.frais();
+  if (!I.relie()) l.push(carte('Relie Intervals pour voir tes séances et ton plan.', btn('t-cle', 'Relier', 'creux')));
+  else if (x && x.code === 'cle_refusee') l.push(carte(I.TEXTES.cle_refusee, btn('t-cle', 'Changer la clé', 'creux')));
+  else if (x) l.push(carte((x.code === 'hors_ligne' ? 'Pas de réseau.' : esc(x.message)) + (t ? ' Ces séances ont été lues ' + V.ilya(t) + '.' : ''), btn('actualiser', 'Réessayer', 'creux')));
+  else if (e.erreurs.calendrier) l.push(carte('Ton plan n\'a pas pu être lu : des séances prévues peuvent manquer.', btn('actualiser', 'Réessayer', 'creux')));
+  l.push(...SRC.muettes(d).map(questionMuette));
+  return l.join('');
+};
+SRC.boutonsJour = btn('t-parler', MICRO + 'Parler', 'jaune') + '<label class="btn creux" for="t-camera">' + CAMERA + 'Photo</label>' + btn('noter', 'Chercher un aliment', 'fin');
+SRC.relire = async () => { if (!I.relie()) return ouvrirCle(); $('etat-coros').lastElementChild.textContent = 'Lecture…'; const ok = await I.relire(true), x = L.etat.erreurs.recentes || L.etat.erreurs.calendrier; L.bulle(ok ? 'Séances et plan à jour' : x ? x.message : 'Une partie d\'Intervals n\'a pas répondu.'); envoyer(); };
+
+/* ───────── Photos gardées sur le téléphone ───────── */
+/* Une photo prise à midi sert le soir : elle rappelle ce qu'il y avait dans l'assiette. Gardées 90 jours. */
+let photos = []; const adresses = new Map(), url = p => { if (!adresses.has(p.id)) adresses.set(p.id, URL.createObjectURL(p.blob)); return adresses.get(p.id); };
+const duJour = (d, type) => photos.filter(p => p.date === d && (type === undefined || p.type === type)).sort((a, b) => a.hm < b.hm ? -1 : 1);
+async function ouvrirPhotos() {
+  try { const vieux = C.decaler(L.etat.auj, -90); for (const k of await S.cles('photos')) if (String(k) < vieux) await S.effacer('photos', k); photos = await S.plage('photos', C.decaler(L.etat.auj, -21), '9'); L.demander(); } catch { photos = []; }
+}
+function momentDe(m, date) { const J = L.K().jour(date), l = J.creneaux.map(c => [c.id, Math.abs(c.h - m)]).sort((a, b) => a[1] - b[1]); return l.length ? l[0][0] : 'dejeuner'; }
+/* L'heure de la photo : maintenant si elle vient d'être prise, celle du fichier si elle sort de la galerie. */
+const heurePhoto = (f, date) => { const d = new Date(f.lastModified || Date.now()), j = C.jourLocal(d), m = d.getHours() * 60 + d.getMinutes(); return j === date ? m : date === L.etat.auj ? L.etat.now : null; };
+SRC.photoPrise = async (fichiers, { date, type, hm } = {}) => {
+  let n = 0, der = null; for (const f of fichiers) {
+    try { const m = enMin(hm) ?? heurePhoto(f, date), t = type && type !== 'pendant' ? type : m == null ? 'diner' : momentDe(m, date), blob = await IA.reduire(f, 1280, 0.8), h = m ?? L.K().H[t], p = { id: date + '/' + Date.now().toString(36) + (n++), date, hm: hhmm(h), type: t, blob, cree: Date.now() }; await S.ecrire('photos', p.id, p); photos.push(p); der = p; } catch (x) { if (x && x.name === 'QuotaExceededError') return 'Il n\'y a plus de place sur ton téléphone pour garder la photo.'; }
+  }
+  L.demander(); return der ? 'Photo gardée avec ton ' + NOMS[der.type].toLowerCase().replace(/^collation/, 'en-cas') + '. Dis ce qu\'il y a dedans, maintenant ou ce soir.' : 'Cette image n\'est pas lisible. Essaie une photo JPEG.';
+};
+const vignette = p => '<button class="photo" type="button" data-a="t-photo" data-id="' + esc(p.id) + '" aria-label="Photo de ' + heure(enMin(p.hm)) + ', ' + NOMS[p.type].toLowerCase() + '. Agrandir."><img src="' + url(p) + '" alt="" width="84" height="84"><span>' + heure(enMin(p.hm)) + '</span></button>';
+SRC.photosDe = (d, type) => { const l = duJour(d, type); return l.length ? '<div class="photos">' + l.map(vignette).join('') + '</div>' : ''; };
+SRC.memo = (el, d) => { const l = duJour(d); el.hidden = !l.length; const h = l.length ? '<p class="petit-titre">Tes photos du jour</p><div class="photos">' + l.map(vignette).join('') + '</div>' : ''; if (el.dataset.h !== String(l.map(p => p.id + p.type))) { el.dataset.h = String(l.map(p => p.id + p.type)); el.innerHTML = h; } };
+let vue = null; // photo ouverte en grand
+function ouvrirPhoto(id) {
+  vue = photos.find(p => p.id === id); if (!vue) return; $('tp-image').src = url(vue); $('tp-titre').textContent = NOMS[vue.type] + ', ' + heure(enMin(vue.hm));
+  $('tp-type').innerHTML = ORDRE.map(t => '<option value="' + t + '"' + (t === vue.type ? ' selected' : '') + '>' + NOMS[t] + '</option>').join(''); if (!$('d-photo').open) $('d-photo').showModal();
+}
+async function retirerPhoto() { const p = vue; if (!p) return; $('d-photo').close(); photos = photos.filter(x => x !== p); await S.effacer('photos', p.id); L.demander(); const m = $('dr-memo'); if ($('d-recit').open) SRC.memo(m, L.ui().recit.date); L.bulle('Photo supprimée', async () => { await S.ecrire('photos', p.id, p); photos.push(p); L.demander(); }); }
+const AVANT = { petitdej: 'Au petit-déjeuner, ', collation: 'En collation, ', dejeuner: 'Au déjeuner, ', gouter: 'Au goûter, ', diner: 'Au dîner, ' };
+function decrirePhoto() { const p = vue; if (!p) return; $('d-photo').close(); if (!$('d-recit').open) L.recit({ date: p.date }); const e = L.ui().recit, z = $('dr-texte'), t = (e.texte.trim() ? e.texte.trim() + ' ' : '') + AVANT[p.type]; e.ecrire = true; L.recitRendre(); z.value = t; z.dispatchEvent(new Event('input', { bubbles: true })); parler(); }
+
+/* ───────── Parler ───────── */
+/* Le micro ne démarre que sur un geste de l'athlète : le bouton de la feuille est touché dans la foulée. */
+const parler = () => { const b = $('dr-micro'); if (!b.hidden && !b.classList.contains('ecoute')) b.click(); else if (b.hidden) $('dr-texte').focus(); };
+const jourRacontable = () => { const u = L.ui(); return u.vue === 'jour' && u.date <= L.etat.auj ? u.date : L.etat.auj; };
+racine.addEventListener('sourd', ev => { const t = ev.detail; for (const [d, i] of [['d-recit', 'dr-info'], ['d-nage', 'dn-info'], ['feuille', 'f-info'], ['d-muscu', 'dm-info']]) if ($(d) && $(d).open && $(i)) { $(i).hidden = false; $(i).textContent = t; return; } if (L) L.bulle(t); });
+
+/* ───────── Envoi automatique à Intervals ───────── */
+/* Totaux de repas dans le bien-être du jour ; ressenti et glucides pris pendant, dans l'activité. Un envoi raté repart plus tard. */
+let envois = {}, minuterie = null, occupe = false, dernier = null; const RIEN = '0|0|0|0', permis = () => I.relie() && L.etat.reglages.envoi !== false;
+const programmer = (ms = 3500) => { clearTimeout(minuterie); minuterie = setTimeout(envoyer, ms); };
+SRC.ecrit = genre => { if (['repas', 'seances'].includes(genre)) programmer(); };
+const somme4 = J => J.note ? [J.mange.k, J.mange.G, J.mange.P, J.mange.L].map(Math.round).join('|') : RIEN;
+function champsActivite(s) { const a = L.etat.reglagesSeances.find(x => x.id === s.id), c = {}; if (a && a.ressenti > 0) c.icu_rpe = a.ressenti; if (s.pendant.repas.length) c.carbs_ingested = Math.round(s.pendant.mange); return c; }
+function aEnvoyer() {
+  const l = []; if (!L || !L.K() || !permis()) return l;
+  for (let i = 0; i <= 14; i++) { const d = C.decaler(L.etat.auj, -i), J = L.K().jour(d), s = somme4(J), k = 'j' + d; if (J.note ? envois[k] !== s : envois[k] && envois[k] !== s) l.push({ k, s, d, m: J.note ? J.mange : { k: 0, G: 0, P: 0, L: 0 } }); for (const x of J.seances) if (x.icu && !x.fermee && x.statut === 'faite') { const c = champsActivite(x), t = JSON.stringify(c); if (t !== '{}' && envois['a' + x.icu] !== t) l.push({ k: 'a' + x.icu, s: t, d, icu: x.icu, c }); } }
+  return l;
+}
+async function envoyer() {
+  if (occupe || !L) return; const l = aEnvoyer(); if (!l.length) return; occupe = true; dernier = null;
+  try { for (const x of l) { try { x.icu ? await I.activite(x.icu, x.c) : await I.totaux(x.d, x.m); envois[x.k] = x.s; envois.t = Date.now(); } catch (e) { dernier = e; if (['erreur', 'introuvable'].includes(e.code)) envois[x.k] = x.s; else break; } } await S.ecrire('divers', 'envois', envois).catch(() => {}); } finally { occupe = false; L.demander(); }
+  if (dernier && ['reseau', 'trop'].includes(dernier.code)) programmer(90000);
+}
+SRC.envoi = J => {
+  const copie = btn('copier', 'Copier', 'fin'); if (!I.relie()) return '<div class="rang">' + btn('t-cle', 'Relier Intervals') + copie + '</div>'; if (L && L.etat.reglages.envoi === false) return '<div class="rang"><p class="info">L\'envoi à Intervals est coupé dans ton profil.</p>' + copie + '</div>'; if (!J.note) return '';
+  const fait = envois['j' + J.date] === somme4(J); return '<div class="rang"><p class="info etat-envoi">' + V.icone(fait ? 'ok' : 'avenir') + (fait ? 'Tes totaux du jour sont dans Intervals.' : occupe ? 'Envoi à Intervals…' : dernier ? esc(dernier.message) + ' L\'envoi repartira tout seul.' : 'Envoi à Intervals dans un instant.') + '</p>' + copie + '</div>';
+};
+/* Une natation racontée devient une vraie activité dans Intervals, avec ses longueurs et ses repos. */
+SRC.envoyerNage = async ({ fit, zip, nom, seance }) => {
+  if (!I.relie()) { try { await S.donner({ filename: nom + '.zip', data: new Blob([zip()], { type: 'application/zip' }) }); return { ok: true, texte: 'Fichier prêt : importe-le dans Intervals, page Activités' }; } catch { return { ok: false, texte: 'Relie d\'abord Intervals dans ton profil.' }; } }
+  const k = 'n' + seance.id; if (envois[k] && !racine.confirm('Cette natation est déjà partie dans Intervals. L\'envoyer à nouveau ? Il faudra supprimer l\'ancienne là-bas.')) return { ok: true, texte: 'Déjà dans Intervals' }; L.bulle('Envoi de ta natation…');
+  try { const id = await I.deposer(fit, nom + '.fit', seance.nom && seance.nom !== 'Natation' ? seance.nom : 'Natation'); envois[k] = id || '1'; await S.ecrire('divers', 'envois', envois).catch(() => {}); I.relire(true); return { ok: true, texte: 'Natation envoyée. Vérifie-la dans Intervals.' }; } catch (e) { return { ok: false, texte: e.message + (e.code === 'erreur' && e.detail ? ' ' + e.detail.slice(0, 120) : '') }; }
+};
+
+/* ───────── Clé Intervals ───────── */
+const INFO_CLE = 'Elle reste sur ce téléphone. L\'appli s\'en sert pour lire tes séances, ton plan et ton poids, et pour y ranger tes repas.';
+function ouvrirCle() { $('tc-cle').value = ''; $('tc-info').textContent = INFO_CLE; $('tc-delier').hidden = !I.relie(); double('tc-cle'); if (!$('d-cle').open) $('d-cle').showModal(); }
+async function validerCle(champ, info, bouton) {
+  if (!await rempli(champ, info)) return false; const k = $(champ).value.trim(), b = $(bouton); b.disabled = true; b.textContent = 'Essai…';
+  try { const r = await I.relier(k); if (!r.ok) { $(info).textContent = r.texte; return false; } $(champ).value = ''; return r; } finally { b.disabled = false; if ($(champ)) double(champ); }
+}
+/* Coller sans viser le champ. Le téléphone peut demander la permission. */
+async function coller(champ, info) { try { const t = (await navigator.clipboard.readText()).trim(); if (t) { $(champ).value = t; return true; } } catch {} $(champ).focus(); $(info).textContent = 'Appuie longuement dans le champ, puis choisis Coller.'; return false; }
+const DOUBLES = { 'ta-cle': ['ta-ok', 'Relier'], 'ta-texte': ['ta-ok', 'Reprendre'], 'tc-cle': ['tc-ok', 'Relier'], 'ti-cle': ['ti-ok', 'Enregistrer'], 'td-texte': ['td-ok', 'Reprendre'] }, double = c => { const [b, t] = DOUBLES[c]; if ($(b) && !$(b).disabled) $(b).textContent = $(c).value.trim() ? t : 'Coller'; };
+const rempli = async (champ, info) => !!$(champ).value.trim() || await coller(champ, info);
+document.addEventListener('input', ev => { if (DOUBLES[ev.target.id]) double(ev.target.id); });
+
+/* ───────── Clé Claude ───────── */
+function ouvrirIA() { $('ti-cle').value = ''; $('ti-info').textContent = 'Elle reste sur ce téléphone et ne part que chez Anthropic, avec la photo ou la phrase à lire.'; double('ti-cle'); if (!$('d-ia').open) $('d-ia').showModal(); }
+async function validerIA() {
+  if (!await rempli('ti-cle', 'ti-info')) return; const b = $('ti-ok'), m = document.querySelector('[name=ti-modele]:checked'); b.disabled = true; b.textContent = 'Essai…'; try { const r = await IA.relier($('ti-cle').value.trim(), m && m.value); if (!r.ok) { $('ti-info').textContent = r.texte; return; } $('ti-cle').value = ''; $('d-ia').close(); await L.ouvrirIA(); L.demander(); L.bulle('Claude lira tes photos'); } finally { b.disabled = false; double('ti-cle'); }
+}
+racine.addEventListener('ia-compte', () => L && L.demander());
+
+/* ───────── Données : reprendre, sauvegarder, effacer ───────── */
+function ouvrirDonnees() { $('td-texte').value = ''; $('td-info').textContent = 'Dans la version Claude : Profil, puis « Copier mes données ». Reviens ici et colle.'; double('td-texte'); if (!$('d-donnees').open) $('d-donnees').showModal(); }
+async function importer(texte) {
+  const x = await T.deballer(texte), n = { repas: 0, garde: 0 }; for (const k in x.docs) {
+    const p = BASE + (k === 'profil' ? 'profil' : 'listes/' + k), a = (await S.db.doc(p).get()), d = a.exists ? a.data() : null; if (k === 'profil') { await S.mettre(p, { ...x.docs[k], ...(d || {}) }); continue; }
+    if (d && String(d.maj || '') >= String(x.docs[k].maj || '')) { n.garde++; continue; } await S.mettre(p, x.docs[k]); if (k.startsWith('repas/')) n.repas++;
+  }
+  if (x.importees) await I.reprendre(x.importees); const h = x.importees || { seances: [], muscu: [] }, m = (q, s, p) => q ? V.nb(q) + ' ' + (q > 1 ? p : s) : ''; programmer(6000);
+  return 'Repris : ' + ([m(n.repas, 'repas', 'repas'), m(h.seances.length, 'séance', 'séances'), m(h.muscu.length, 'séance de muscu', 'séances de muscu')].filter(Boolean).join(', ') || 'tes réglages') + '.';
+}
+async function reprendre(texte, info) { $(info).textContent = 'Lecture…'; try { const t = await importer(texte); L.bulle(t); return true; } catch (x) { $(info).textContent = x.message || 'Ces données n\'ont pas pu être lues.'; return false; } }
+async function sauver() { const o = T.rassembler(L.etat, I.importees()); try { await S.donner({ filename: 'fuel-intervals-' + L.etat.auj + '.txt', data: new Blob([await T.emballer(o)], { type: 'text/plain' }) }); await S.ecrire('divers', 'sauvegarde', Date.now()); L.demander(); } catch (x) { if (!x || x.code !== 'declined') L.bulle('La sauvegarde n\'a pas pu partir. Réessaie.'); } }
+async function toutEffacer() { if (!racine.confirm('Effacer tes repas, tes photos, tes réglages et tes clés de ce téléphone ? Ce qui est déjà dans Intervals y reste.')) return; for (const m of ['docs', 'photos', 'divers']) await S.vider(m); location.reload(); }
+
+/* ───────── Profil : ton appli ───────── */
+let place = '', sauvegarde = 0;
+SRC.connexions = el => {
+  const e = L.etat, q = I.qui(), t = I.frais(), prev = e.calendrier.filter(x => x.date >= e.auj).length, c = IA.compte(), l = [], coche = (id, v, t) => '<label class="coche petite"><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '> ' + t + '</label>';
+  l.push('<section class="bloc"><h3>Intervals.icu</h3>' + (I.relie() ? '<p>' + (q && q.nom ? 'Relié au compte de ' + esc(q.nom) + '. ' : 'Relié. ') + (t ? 'Relu ' + V.ilya(t) + ' : ' + e.seances.length + ' séances sur 10 jours, ' + prev + ' prévues.' : 'Lecture en cours…') + '</p>' + coche('t-envoi', e.reglages.envoi !== false, 'Y envoyer mes repas et mes ressentis') + '<div class="rang">' + btn('actualiser', 'Relire', 'creux') + btn('t-cle', 'Changer la clé', 'fin') + '</div>' : '<p>Pas encore relié. Avec ta clé, tes séances, ton plan et ton poids arrivent tout seuls.</p><div class="rang">' + btn('t-cle', 'Relier Intervals') + '</div>') + '</section>');
+  l.push('<section class="bloc"><h3>Photos lues par Claude</h3>' + (IA.reliee() ? '<p>Claude reconnaît ce qu\'il y a sur tes photos. ' + (c.n ? 'Ce mois-ci : ' + c.n + ' lecture' + (c.n > 1 ? 's' : '') + ', environ ' + V.nb(c.d, c.d < 1 ? 3 : 2) + ' $.' : 'Pas encore de lecture ce mois-ci.') + '</p><div class="puces" role="group" aria-label="Modèle">' + Object.entries(IA.MODELES).map(([k, m]) => '<button class="puce" type="button" data-a="t-modele" data-v="' + k + '" aria-pressed="' + (IA.modele() === k) + '">' + m.nom + '</button>').join('') + '</div><div class="rang">' + btn('t-ia-oter', 'Retirer la clé', 'fin') + '</div>' : '<p>Sans rien faire, tes photos restent un pense-bête : elles t\'aident à dire ce que tu as mangé. Pour que Claude les lise, il faut une clé payante, à l\'usage.</p><div class="rang">' + btn('t-ia', 'Voir comment', 'creux') + '</div>') + '</section>');
+  l.push('<section class="bloc"><h3>Tes données</h3><p>Repas, photos et réglages sont sur ce téléphone, nulle part ailleurs' + (place ? ' (' + place + ')' : '') + '. ' + (sauvegarde ? 'Dernière sauvegarde ' + V.ilya(sauvegarde) + '.' : 'Fais une sauvegarde de temps en temps : si tu perds le téléphone, elles partent avec.') + '</p><div class="rang">' + btn('t-sauver', 'Sauvegarder', 'creux') + btn('t-donnees', 'Reprendre des données', 'fin') + btn('t-effacer', 'Tout effacer', 'fin') + '</div></section>');
+  if (!S.installee()) l.push('<section class="bloc"><h3>Installer l\'appli</h3><p>Avec son icône, elle s\'ouvre en plein écran, même sans réseau.</p><div class="rang">' + btn('t-installer', 'Installer') + '</div></section>');
+  l.push('<p class="info">Version ' + VERSION + '. ' + btn('t-version', 'Chercher une mise à jour', 'fin') + '</p>'); const h = l.join(''); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+};
+
+/* ───────── Accueil : installer, relier, reprendre ───────── */
+let invite = null, etape = ''; racine.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); invite = ev; if (etape === 'installer') rAccueil(); }); racine.addEventListener('appinstalled', () => { invite = null; if (L) L.bulle('Installée : ouvre-la depuis son icône'); });
+const CHEMIN = S.APPLE ? '<ol class="etapes-i"><li>' + PARTAGE + '<span>Touche <b>Partager</b>, en bas de Safari.</span></li><li>' + PLUS + '<span>Choisis <b>Sur l\'écran d\'accueil</b>, puis Ajouter.</span></li><li>' + dessin('<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '<span>Ouvre l\'appli depuis sa nouvelle icône et règle-la là-bas : ce que tu fais ici n\'y passe pas.</span></li></ol>' :
+  '<ol class="etapes-i"><li>' + POINTS + '<span>Ouvre le menu du navigateur, les trois points.</span></li><li>' + PLUS + '<span>Choisis <b>Installer l\'application</b> ou <b>Ajouter à l\'écran d\'accueil</b>.</span></li><li>' + dessin('<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '<span>Ouvre l\'appli depuis sa nouvelle icône.</span></li></ol>';
+const CHAMP_CLE = 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"';
+const ETAPES = {
+  installer: () => ({ titre: 'Mets l\'appli sur ton téléphone', html: '<p>Elle aura son icône et s\'ouvrira en plein écran, sans passer par le navigateur.</p>' + (invite ? '' : CHEMIN), bouton: invite ? btn('t-installer', 'Installer') : '', suite: 'Continuer sans installer' }),
+  cle: () => ({ titre: 'Relie Intervals', html: '<p>Tes séances, ton plan et ton poids arrivent tout seuls. Tes repas repartent là-bas.</p><ol class="etapes-i"><li><b class="num">1</b><span>Ouvre les <a href="https://intervals.icu/settings" target="_blank" rel="noopener">réglages d\'Intervals</a>.</span></li><li><b class="num">2</b><span>Descends jusqu\'à <b>Paramètres développeur</b>, et copie ta <b>clé API</b>.</span></li><li><b class="num">3</b><span>Reviens ici et colle-la.</span></li></ol><div class="champ"><label for="ta-cle">Ta clé</label><input id="ta-cle" ' + CHAMP_CLE + '></div><p class="info" id="ta-info" role="status">' + INFO_CLE + '</p>', bouton: btn('t-acc-cle', 'Coller', '', 'id="ta-ok"'), suite: 'Plus tard' }),
+  donnees: () => ({ titre: 'Tu notais déjà dans Claude ?', html: '<p>Reprends tes repas, tes réglages et ton historique de muscu.</p><ol class="etapes-i"><li><b class="num">1</b><span>Dans la version Claude, ouvre le Profil et touche <b>Copier mes données</b>.</span></li><li><b class="num">2</b><span>Reviens ici et colle.</span></li></ol><div class="champ"><label for="ta-texte">Le texte copié</label><textarea id="ta-texte" rows="2" ' + CHAMP_CLE + '></textarea></div><p class="info" id="ta-info" role="status"></p>', bouton: btn('t-acc-donnees', 'Coller', '', 'id="ta-ok"'), suite: 'Non, je commence' }),
+  corps: () => ({ titre: 'Trois chiffres, et c\'est prêt', html: '<p>Les cibles en dépendent. Tu pourras tout changer dans le Profil.</p><div class="champs deux"><div class="champ"><label for="ta-poids">Poids, en kg</label><input id="ta-poids" inputmode="decimal" autocomplete="off"></div><div class="champ"><label for="ta-sexe">Sexe</label><select id="ta-sexe"><option value="h">Homme</option><option value="f">Femme</option></select></div><div class="champ"><label for="ta-age">Âge</label><input id="ta-age" inputmode="numeric" autocomplete="off"></div><div class="champ"><label for="ta-taille">Taille, en cm</label><input id="ta-taille" inputmode="numeric" autocomplete="off"></div></div><p class="info" id="ta-info" role="status"></p>', bouton: btn('t-acc-corps', 'Valider'), suite: 'Plus tard' })
+};
+function rAccueil() { const x = ETAPES[etape](), tenu = { cle: 'ta-cle', donnees: 'ta-texte' }[etape], v = tenu && $(tenu) ? $(tenu).value : ''; $('ta-titre').textContent = x.titre; $('ta-corps').innerHTML = x.html; $('ta-suite').textContent = x.suite; $('ta-bouton').innerHTML = x.bouton; if (v) $(tenu).value = v; if (tenu) double(tenu); $('d-accueil').querySelector('.d-corps').scrollTop = 0; }
+const sansCorps = () => { const a = L.K() ? L.K().auto : {}, R = L.etat.reglages; return !(a.poids || R.poids); };
+async function suite(depuis) {
+  const ordre = ['installer', 'cle', 'donnees', 'corps']; let i = ordre.indexOf(depuis) + 1;
+  for (; i < ordre.length; i++) { const n = ordre[i]; if (n === 'installer' && (S.installee() || !mobile)) continue; if (n === 'cle' && I.relie()) continue; if (n === 'donnees' && L.etat.repas.length) continue; if (n === 'corps') { for (let k = 0; k < 40 && I.relie() && !L.etat.lus.athlete && !L.etat.erreurs.athlete; k++) await new Promise(r => setTimeout(r, 200)); if (!sansCorps()) continue; } etape = n; rAccueil(); if (!$('d-accueil').open) $('d-accueil').showModal(); return; }
+  etape = ''; if ($('d-accueil').open) $('d-accueil').close(); await S.ecrire('divers', 'accueil', Date.now()).catch(() => {}); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); L.demander();
+}
+async function installer() { if (invite) { const x = invite; invite = null; x.prompt(); await x.userChoice.catch(() => {}); return; } etape = 'installer'; rAccueil(); $('ta-suite').textContent = 'Fermer'; if (!$('d-accueil').open) $('d-accueil').showModal(); }
+const nombre = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) && x > 0 ? x : null; };
+async function validerCorps() {
+  const p = nombre($('ta-poids').value), a = nombre($('ta-age').value), t = nombre($('ta-taille').value); if (!p || p < 30 || p > 200) { $('ta-info').textContent = 'Il me faut au moins ton poids, en kilos.'; return; }
+  const R = { ...L.etat.reglages, poids: p, sexe: $('ta-sexe').value, ...(a && a >= 10 && a <= 100 ? { age: Math.round(a) } : {}), ...(t && t >= 120 && t <= 230 ? { taille: Math.round(t) } : {}) }; await L.ecrire('profil', '', R); suite('corps');
+}
+
+/* ───────── Mises à jour ───────── */
+let neuve = null; // version prête, en attente
+async function veiller() {
+  if (!('serviceWorker' in navigator)) return; let recharge = false; const avait = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (avait && !recharge) { recharge = true; location.reload(); } });
+  try { const r = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }), pret = w => { neuve = w; $('t-maj').hidden = false; }; if (r.waiting && avait) pret(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && avait) pret(w); }); }); setInterval(() => { if (!document.hidden) r.update().catch(() => {}); }, 3600000); } catch { /* sans lui, l'appli marche tant qu'il y a du réseau */ }
+}
+async function chercherVersion() { const r = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(); if (!r) return L.bulle('Les mises à jour arrivent toutes seules, avec le réseau.'); try { await r.update(); } catch { return L.bulle('Pas de réseau pour vérifier.'); } setTimeout(() => { if (!neuve && !r.installing) L.bulle('Tu as déjà la dernière version'); }, 1500); }
+
+/* ───────── Clavier : la feuille reste au-dessus ───────── */
+if (racine.visualViewport) { const v = racine.visualViewport, r = () => document.documentElement.style.setProperty('--clavier', Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) + 'px'); v.addEventListener('resize', r); v.addEventListener('scroll', r); }
+
+/* ───────── Actions et branchement ───────── */
+SRC.actions = {
+  't-parler': () => { L.fermer(); L.recit({ date: jourRacontable() }); parler(); }, 't-cle': ouvrirCle, 't-cle-ok': async () => { const r = await validerCle('tc-cle', 'tc-info', 'tc-ok'); if (r) { $('d-cle').close(); L.bulle(r.nom ? 'Relié au compte de ' + r.nom : 'Intervals est relié'); programmer(8000); } },
+  't-cle-delier': async () => { $('d-cle').close(); await I.delier(); L.bulle('Intervals n\'est plus relié'); }, 't-ia': ouvrirIA, 't-ia-ok': validerIA, 't-ia-oter': async () => { await IA.delier(); await L.ouvrirIA(); L.demander(); L.bulle('Clé retirée'); }, 't-modele': async b => { await IA.choisir(b.dataset.v); L.demander(); },
+  't-donnees': ouvrirDonnees, 't-donnees-ok': async () => { if (await rempli('td-texte', 'td-info') && await reprendre($('td-texte').value, 'td-info')) $('d-donnees').close(); }, 't-sauver': sauver, 't-effacer': toutEffacer, 't-installer': installer, 't-version': chercherVersion, 't-maj': () => { if (neuve) neuve.postMessage('prendre'); $('t-maj').hidden = true; },
+  't-photo': b => ouvrirPhoto(b.dataset.id), 't-photo-oter': retirerPhoto, 't-photo-dire': decrirePhoto, 't-photo-fermer': () => $('d-photo').close(),
+  't-suite': () => { if ($('ta-suite').textContent === 'Fermer') { etape = ''; $('d-accueil').close(); } else suite(etape); }, 't-acc-cle': async () => { const r = await validerCle('ta-cle', 'ta-info', 'ta-ok'); if (r) { L.bulle(r.nom ? 'Bonjour ' + r.nom + ', Intervals est relié' : 'Intervals est relié'); suite('cle'); } }, 't-acc-donnees': async () => { if (await rempli('ta-texte', 'ta-info') && await reprendre($('ta-texte').value, 'ta-info')) suite('donnees'); }, 't-acc-corps': validerCorps,
+  't-muette': async b => {
+    const id = b.dataset.id, v = b.dataset.v, m = L.etat.muettes.find(x => x.id === id); if (!m) return; if (!v) return I.ignorer(id);
+    if (v.startsWith('plan:')) { const p = v.slice(5), a = L.etat.reglagesSeances.find(x => x.id === p); if (await L.ecrire('seances', p, { ...(a ? L.nu(a) : {}), genre: 'ajust', date: m.date, statut: 'faite', debut: m.debut })) { L.bulle('Séance comptée', () => L.ecrire('seances', p, a ? L.nu(a) : null)); } return; }
+    L.actions['ajouter-seance'](); $('fs-sport').value = v; $('fs-debut').value = hhmm(m.debut); $('fs-min').focus();
+  }
+};
+document.addEventListener('change', ev => {
+  const e = ev.target; if (e.id === 't-camera') { const l = [...e.files]; e.value = ''; if (l.length) { L.fermer(); L.recit({ date: jourRacontable() }); L.photos(l); } } else if (e.id === 't-envoi') { L.regler('envoi', e.checked ? '' : false); if (e.checked) programmer(1500); } else if (e.id === 'tp-type' && vue) { vue.type = e.value; S.ecrire('photos', vue.id, vue).catch(() => {}); ouvrirPhoto(vue.id); L.demander(); if ($('d-recit').open) SRC.memo($('dr-memo'), L.ui().recit.date); }
+  else if (e.id === 'td-fichier') { const f = e.files[0]; e.value = ''; if (f) f.text().then(async t => { if (await reprendre(t, 'td-info')) $('d-donnees').close(); }); }
+});
+racine.addEventListener('online', () => { if (L) { I.relire(); programmer(2500); } }); document.addEventListener('visibilitychange', () => { if (!document.hidden && L) { I.relire(); programmer(4000); } });
+SRC.brancher = o => {
+  L = o; veiller(); (async () => {
+    try { envois = await S.lire('divers', 'envois') || {}; sauvegarde = await S.lire('divers', 'sauvegarde') || 0; } catch {}
+    const vu = await S.lire('divers', 'accueil').catch(() => 1); for (let k = 0; k < 50 && (!L.K() || L.etat.stock === 'attente' || L.etat.coros === 'attente'); k++) await new Promise(r => setTimeout(r, 100)); await ouvrirPhotos();
+    const a = new URLSearchParams(location.search).get('a'); if (a) history.replaceState(null, '', location.pathname + location.hash); if (!vu) suite(''); else if (a === 'parler') SRC.actions['t-parler'](); programmer(6000); setInterval(() => { if (!document.hidden) I.relire(); }, 300000);
+    if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(x => { place = x.usage ? octets(x.usage) : ''; }).catch(() => {});
+  })();
+};
+racine.Tel = { VERSION, importer, sauver, aEnvoyer, envoyer, suite, photos: () => photos };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

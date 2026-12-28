@@ -1,0 +1,16 @@
+/* sw.js : garde l'appli sur le téléphone pour qu'elle s'ouvre sans réseau. Fabriqué par outils/construire.py.
+   Une version entière est téléchargée d'un coup, puis remplace l'ancienne quand l'athlète l'accepte ou rouvre l'appli.
+   Les appels à Intervals et à Claude ne passent jamais par ici : rien de personnel n'est gardé dans cette réserve. */
+const VERSION = '__VERSION__', NOM = 'fuel-' + VERSION, FICHIERS = __FICHIERS__, PLUS_TARD = ['claude-sdk.js'];
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const c = await caches.open(NOM); await Promise.all(FICHIERS.map(async f => { const r = await fetch(new Request(f + '?v=' + VERSION, { cache: 'reload' })); if (!r.ok) throw new Error(f + ' ' + r.status); await c.put(f, r); }));
+})()));
+self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('fuel-') && k !== NOM) await caches.delete(k); await self.clients.claim(); })()));
+self.addEventListener('message', e => { if (e.data === 'prendre') self.skipWaiting(); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(new URL('./', location).pathname)) return;
+  e.respondWith((async () => {
+    const c = await caches.open(NOM), chemin = u.pathname.slice(new URL('./', location).pathname.length) || './', r = await c.match(e.request.mode === 'navigate' && ['./', 'index.html'].includes(chemin) ? './' : chemin); if (r) return r;
+    const n = await fetch(e.request); if (n.ok && PLUS_TARD.includes(chemin)) await c.put(chemin, n.clone()); return n;
+  })());
+});

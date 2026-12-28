@@ -1,0 +1,23 @@
+{
+  "id": "fuel-intervals",
+  "name": "Fuel Intervals",
+  "short_name": "Fuel",
+  "description": "Tes repas et ta muscu, reliés à Intervals.icu.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#8A1745",
+  "theme_color": "#8A1745",
+  "categories": ["health", "sports", "food"],
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/pleine-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Dire ce que j'ai mangé", "short_name": "Parler", "url": "./?a=parler", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Ma semaine", "url": "./#semaine", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192" }] }
+  ]
+}
