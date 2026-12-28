@@ -54,10 +54,10 @@ const MOTS_S = new RegExp('\\b(?:' + S_MOTS + '|couru|roule|marche|zone|z[1-5]|f
 const relance = x => { MOTS_S.lastIndex = 0; const r = MOTS_S.test(x); MOTS_S.lastIndex = 0; return r && vide(x.replace(MOTS_S, ' ')); }, SEANCE = /\b(?:velo|vtt|natation|piscine|footing|muscu|musculation|entrainement|course a pied|home[ -]?trainer|couru|roule|nage|seance|sortie)\b/;
 const VERBES = /\b(?:et |puis |apres |avant |ensuite )?(?:j'ai|j'avais|on a|on avait|je me suis) (?:aussi |juste |encore |bien |quand meme )?(mange|bu|pris|fait|avale|grignote|repris)\b/g, SUITE = /\b(?:j'ai|j'avais|on a|je suis|je me suis)\b/;
 const PARTI = /\b(?:et |puis |apres |ensuite )*(?:(?:j'ai|on a|j'avais) (?:roule|couru|nage|pedale|fait (?:du|de la|de l'|mon|ma|une?|\d))|je suis (?:alle|parti|rentre|sorti|revenu)e?)\b/g;
-const TARD = /\bpas encore\b|\bje vais (?:re|aller |me |juste )?(?:manger|prendre|diner|boire|faire|cuisiner|preparer)\b|\bon va manger\b|\bje mangerai\b|\bje prendrai\b|\bc'est prevu\b/, RELATIF = /\b(?:une?|l'|le|la|les) ?(?:autres?|dernier|derniere|deuxieme|memes?)\b|\bpareil\b|\bidem\b|\bcomme (?:hier|d'habitude|tous les|ce matin|ce midi)\b/;
+const TARD = /\bpas encore\b|\bje vais (?:re|aller |me |juste )?(?:manger|prendre|diner|boire|faire|cuisiner|preparer)\b|\bon va manger\b|\bje mangerai\b|\bje prevois\b|\bj'ai prevu\b|\bje compte (?:me )?(?:manger|faire|prendre|cuisiner)\b|\b(?:ce|ca) sera\b|\bje prendrai\b|\bc'est prevu\b/, RELATIF = /\b(?:une?|l'|le|la|les) ?(?:autres?|dernier|derniere|deuxieme|memes?)\b|\bpareil\b|\bidem\b|\bcomme (?:hier|d'habitude|tous les|ce matin|ce midi)\b/;
 /* Au début d'une ligne : « vélo 14 h 2 h : 1 gel ». */
 const TETE = new RegExp('(^|[\\n;]\\s*|\\. )' + SPORT + '((?: ?,? ?(?:\\d{1,2}h\\d\\d|\\d+ ?(?:km|min|minutes)\\b))*) ?(?::|-|(?= (?:\\d|une?|deux|trois|des|du)\\b))', 'g');
-const VERBE = /^[ ,]*(?:donc |alors |euh |du coup )*(?:j'ai|jai|j'avais|on a|je me suis|je prends|je mange|c'etait|il y avait|y avait)\b/, NON = /\b(?:pas (?:pris|mange|eu|fait|de)|rien(?: (?:mange|pris|eu|avale))?|saute|zappe|aucun)\b/, CORRIGE = /\b(?:non|en fait|plutot|enleve|retire|corrige|au lieu|finalement|pardon|trompe|pas (?:un|une|du|des|de la|\d)|remplace|change|avant-hier|demain|sauf)\b/;
+const VERBE = /^[ ,]*(?:donc |alors |euh |du coup )*(?:j'ai|jai|j'avais|on a|je me suis|je prends|je mange|c'etait|il y avait|y avait)\b/, NON = /\b(?:sans (?:rien )?(?:manger|dejeuner|petit dej(?:euner)?)|pas (?:pris|mange|eu|fait|de)|rien(?: (?:mange|pris|eu|avale))?|saute|zappe|aucun)\b/, CORRIGE = /\b(?:non|en fait|plutot|enleve|retire|corrige|au lieu|finalement|pardon|trompe|pas (?:un|une|du|des|de la|\d)|remplace|change|avant-hier|demain|sauf)\b/;
 
 /* ───────── L'eau de la journée ───────── */
 /* « J'ai bu 2 litres et demi dans la journée » n'est pas un repas. Une boisson prise à un repas ou pendant une séance reste un aliment. */
@@ -186,7 +186,7 @@ function lire(texte, o) {
     if ((m = dernierDe(NON, av) || /\bpas ?$/.exec(av)) && vide(av.slice(m.index + m[0].length))) { x.saute = true; effacer(a + m.index - /(?:je n'ai |j'ai |jai |on a |j'avais )?$/.exec(av.slice(0, m.index))[0].length, x.i); }
   });
   if (TARD.test(p)) sur = false;
-  for (let k = 1; k < M.length;) { const entre = p.slice(M[k - 1].j, M[k].i), f = vide(entre) && !/\n/.test(entre.trim() ? entre : '') && !/[.;]|\bet\b/.test(entre) && !(M[k - 1].saute && M[k].saute == null && M[k].type && M[k].type !== M[k - 1].type) ? fondre(M[k - 1], M[k]) : null; if (f) M.splice(k - 1, 2, f); else k++; }
+  for (let k = 1; k < M.length;) { const entre = p.slice(M[k - 1].j, M[k].i), f = vide(entre) && !/\n/.test(entre.trim() ? entre : '') && !/[.;]|\bet\b/.test(entre) && !(M[k - 1].saute && M[k].saute == null && (M[k].type ? M[k].type !== M[k - 1].type : M[k].min != null && M[k - 1].min == null)) ? fondre(M[k - 1], M[k]) : null; if (f) M.splice(k - 1, 2, f); else k++; }
   const finPhrase = []; for (const m of p.matchAll(/\n+|;|\.(?!\d)|\b(?:puis|ensuite)\b/g)) finPhrase.push([m.index, m.index + m[0].length]);
   /* Un nouveau verbe ouvre une nouvelle phrase. */
   for (const m of p.matchAll(VERBES)) { const d = Math.max(0, ...M.filter(x => x.j <= m.index).map(x => x.j), ...finPhrase.filter(x => x[1] <= m.index).map(x => x[1])); if (!vide(p.slice(d, m.index))) finPhrase.push([m.index, m.index, m[1] !== 'fait']); }

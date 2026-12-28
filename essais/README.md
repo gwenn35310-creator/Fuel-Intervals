@@ -14,6 +14,7 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `parler.cjs simple\|cumul\|refus\|absent` | dictée, photo gardée, mélange des deux, envoi des totaux |
 | `ia.cjs` | clé Claude, photo et voix lues ensemble, pannes, étiquette |
 | `comprendre.cjs [fichier]` | phrases dictées avec leur réponse attendue : `phrases-repas*.txt` |
+| `mots.cjs` | 823 aliments, plats et marques dits seuls, avec la réponse gardée dans `mots.txt` |
 | `eau.cjs`, `boire.cjs` | l'eau dite dans une phrase, les boutons, l'envoi |
 | `habitudes.cjs`, `precis.cjs` | aliment choisi ou changé, puis retrouvé ; « pareil », « comme d'habitude » |
 | `produits.cjs` | un fichier « mes aliments » repris et reconnu à la voix |

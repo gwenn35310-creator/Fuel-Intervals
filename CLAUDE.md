@@ -33,7 +33,7 @@ cd essais && ./tout.sh
 - Vérifié sur un vrai iPhone, avant le 29 décembre : installation, dictée, lien avec Intervals, lecture des séances, reprise des données par fichier.
 - Vérifié seulement en essai : envoi des totaux, de l'eau et des ressentis à Intervals, envoi d'une natation, photos lues avec une clé Claude, mise à jour, hors ligne.
 - Boire : repère du jour, boutons, total écrit ou dicté, moyenne de la semaine.
-- Voix sans Claude : `essais/comprendre.cjs` note des phrases dictées avec leur réponse attendue. Sur 40 phrases jamais vues, 29 étaient entièrement justes à la première lecture, contre 13 avec le code d'avant. Les phrases ratées sont ensuite corrigées et restent dans le banc : pour une nouvelle mesure honnête, écris-en de nouvelles.
+- Voix sans Claude : `essais/comprendre.cjs` note des phrases dictées avec leur réponse attendue. Dernière mesure, sur 40 phrases bavardes jamais vues (série 9) : 31 entièrement justes à la première lecture, contre 6 avec le code du 28 décembre. Les phrases ratées sont ensuite corrigées et restent dans le banc : pour une nouvelle mesure honnête, écris-en de nouvelles. `essais/mots.cjs` garde aussi 823 aliments et plats dits seuls.
 - Mémoire : un aliment corrigé, ou choisi quand il n'est pas trouvé, revient avec les mêmes mots. Sans quantité, l'appli propose la médiane de l'athlète.
 - Limite connue : les séances venues de Strava arrivent vides dans l'API d'Intervals. L'appli demande alors ce que c'était, ou estime l'heure d'après les habitudes.
 

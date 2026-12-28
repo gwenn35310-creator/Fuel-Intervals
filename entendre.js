@@ -40,6 +40,8 @@ const REDIRE = [
 /* ───────── Des mots justes, mais pas ceux qu'on a dits ───────── */
 const PART = '(du|de|des|de la|un|une|le|avec|deux|trois|quatre|cinq|six|\\d+|g|grammes?|grammes? de|g de|boîtes? de|boite de|tranches? de|morceaux? de|bouts? de|bol de|assiette de|pots? de)';
 const HOMOPHONES = [
+  [re(DEBUT + '(?:soft[ -]?)?flas(?:que|k)(s?)' + FIN), '$1gourde$2'], [re(DEBUT + '(truc|machin|chose)s? (?:de )?(?:sucrée?s?|salée?s?)' + FIN), '$1$2'],
+  [/(?:j'en suis|on en est|j'en étais) (?:déjà |bien )?(?:à|a) (?:la|le|mon|ma) (deuxi|troisi|quatri|cinqui|sixi|septi|huiti|neuvi|dixi)[èe]me/gi, (x, n) => 'j\'en ai mangé ' + { deuxi: 2, troisi: 3, quatri: 4, cinqui: 5, sixi: 6, septi: 7, huiti: 8, neuvi: 9, dixi: 10 }[n.toLowerCase()]],
   [/\b(?:l'|cet |cette |l )?(?:aprèm|aprem|après-m|apres-m)(?![a-zà-ÿ'-])'?/gi, x => (/^l/i.test(x) ? 'l\'' : /^cet/i.test(x) ? 'cet ' : '') + 'après-midi'],
   [re(DEBUT + '(?:acheter|chercher|faire (?:les |des |mes |quelques )?courses(?: pour (?:acheter|prendre))?) (?:du|des|de la|de l\'|une?|le|la|les|mon|ma|mes) [^,.;\\n]{2,40}?(?= (?:et|puis|mais|donc|alors|j\'|on|avant|après)(?![a-zà-ÿ])|[,.;\\n]|$)'), '$1'],
   [re(DEBUT + 'mais(?= (?:pas|ce|cet|cette|cela|ça|ca|j|je|j\'|jai|on|il|elle|ils|à|a|au|aux|en|c\'|avec|sans|juste|aussi|bon|du coup|plus|moins|après|avant|pendant|hier|le|la|les|l\'|une?|du|de|des|deux|trois|\\d|sinon|surtout|finalement|non|oui|vraiment|tu|y|peut|seulement|que|quand|si|enfin|euh|ouais|là|mon|ma|mes|quand)(?![a-zà-ÿ]))'), (x, a, i, s) => /(?:du|de|le|au|des|d'|grains? de|et|avec)\s*$/i.test(s.slice(0, i + a.length)) ? x : a + ', '],
