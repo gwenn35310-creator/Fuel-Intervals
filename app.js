@@ -181,6 +181,12 @@ function regler(k, v) {
 const nombre = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) && x > 0 ? x : ''; };
 const BORNES = { poids: [30, 200], mg: [3, 50], age: [10, 100], taille: [120, 230], vo2max: [20, 95], tolerance: [30, 120], sudation: [0.2, 4], ftp: [60, 600] };
 
+/* Tout ce que l'athlète emporte. Attend que Coros et Strava aient répondu, sinon il manquerait des séances. */
+async function rassembler() {
+  const Z = etat.strava, la = (x, k) => x.lus[k] || x.erreurs[k], pret = () => etat.stock !== 'attente' && (etat.coros === 'absent' || coros.refus() || la(etat, 'recentes') && la(etat, 'anciennes')) && (Z.etat === 'absent' || strava.refus() || la(Z, 'recentes') && la(Z, 'muscu') && !Z.encours);
+  for (let k = 0; k < 100 && !pret(); k++) await new Promise(r => setTimeout(r, 200)); return Transfert.rassembler(etat);
+}
+
 /* ───────── Actions ───────── */
 const versJour = d => { ui.date = d; ui.vue = 'jour'; if (location.hash !== '#jour') location.hash = 'jour'; rendre(); scrollTo(0, 0); };
 const texteJour = J => T.appli + ', ' + V.jourLong(J.date) + '\nÉnergie : ' + V.nb(J.mange.k) + ' kcal (cible ' + V.nb(J.cible.kcal) + ')\nGlucides : ' + V.nb(J.mange.G) + ' g (cible ' + J.cible.G + ')\nProtéines : ' + V.nb(J.mange.P) + ' g\nLipides : ' + V.nb(J.mange.L) + ' g' + J.seances.filter(s => s.pendant.mange || s.ressenti).map(s => '\n' + s.nom + ' : ' + [s.pendant.mange ? s.pendant.mange + ' g de glucides pendant' : '', s.ressenti ? 'ressenti ' + s.ressenti + ' sur 10' : ''].filter(Boolean).join(', ')).join('');
@@ -200,9 +206,13 @@ const A = {
   'ajouter-seance': () => editerSeance(null), 'editer-seance': b => editerSeance(b.dataset.id), statut: b => statut(b.dataset.id, b.dataset.v),
   'retirer-seance': async () => { const { id, toi } = enSeance, a = etat.reglagesSeances.find(x => x.id === id); fermer(); if (!toi) return statut(id, 'pasfaite'); if (await ecrire('seances', id, null)) bulle('Séance supprimée', () => ecrire('seances', id, nu(a))); },
   ressenti: async b => { const v = +b.dataset.v, d = await completer(b.dataset.id, { ressenti: v }); if (d) bulle('Ressenti noté : ' + v + ' sur 10, ' + V.CR10[v], d); }, 'fs-dix': b => { const v = +b.dataset.v; enSeance.ressenti = enSeance.ressenti === v ? 0 : v; rDix(); const e = $('fs-ressenti').querySelector('[data-v="' + v + '"]'); if (e) e.focus(); },
+  'emporter-fichier': async b => {
+    const mot = b.textContent; b.disabled = true; b.textContent = 'Je rassemble tes données…';
+    try { const dl = await D.use('downloads'), t = JSON.stringify(await rassembler()); await dl.save({ filename: 'mes-donnees-ravito.txt', data: new Blob([t], { type: 'text/plain' }) }); bulle('Fichier enregistré : ouvre-le dans l\'appli du téléphone'); }
+    catch (x) { if (!x || x.code !== 'declined') { b.hidden = true; bulle('Le fichier ne peut pas être enregistré ici. Utilise « Copier mes données ».'); } } finally { b.disabled = false; b.textContent = mot; }
+  },
   emporter: async b => { // le texte se prépare pendant la copie : Safari veut que la copie parte du geste
-    const Z = etat.strava, la = (x, k) => x.lus[k] || x.erreurs[k], pret = () => etat.stock !== 'attente' && (etat.coros === 'absent' || coros.refus() || la(etat, 'recentes') && la(etat, 'anciennes')) && (Z.etat === 'absent' || strava.refus() || la(Z, 'recentes') && la(Z, 'muscu') && !Z.encours);
-    const p = (async () => { for (let k = 0; k < 100 && !pret(); k++) await new Promise(r => setTimeout(r, 200)); return Transfert.emballer(Transfert.rassembler(etat)); })(), z = $('p-emporter-texte'), mot = b.textContent; b.disabled = true; b.textContent = 'Je rassemble tes données…';
+    const p = rassembler().then(Transfert.emballer), z = $('p-emporter-texte'), mot = b.textContent; b.disabled = true; b.textContent = 'Je rassemble tes données…';
     try { let ok = false; try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': p.then(t => new Blob([t], { type: 'text/plain' })) })]); ok = true; } catch { try { await navigator.clipboard.writeText(await p); ok = true; } catch {} }
       z.hidden = ok; if (ok) bulle('Copié : ' + etat.repas.filter(r => (r.items || []).length).length + ' repas et tes séances. Colle-les dans l\'appli du téléphone.'); else { z.value = await p; z.focus(); z.select(); bulle('La copie est bloquée ici. Maintiens le doigt sur le texte, puis choisis Tout sélectionner et Copier.'); } } finally { b.disabled = false; b.textContent = mot; } },
   copier: () => copier(texteJour(K.jour(ui.date)), 'Bilan copié : colle-le dans les notes du jour dans Intervals'),
@@ -253,7 +263,7 @@ function partir(garde) {
   const reprendre = ui.feuille; ui.feuille = false; rendre(); MA.rouvrir(); setTimeout(() => { patience = true; demander(); }, 12000);
   alim.charger().then(() => { etat.produits = alim.produits; demander(); requestAnimationFrame(() => { if (reprendre) ouvrir(ui.f); if (garde && garde.recit && ui.recit) RE.ouvrir({ date: ui.recit.date }); if (garde && garde.fiche) N.fiche.rouvrir(garde.fiche); }); }).catch(() => bulle('Les aliments n\'ont pas pu être chargés. Recharge la page.'));
   coros.ouvrir().then(async m => { strava.ouvrir(m); if (m) { etat.intervals = await coros.intervals(); demander(); } });
-  stock.ouvrir(); ouvrirIA(); D.use('tts').then(v => { if (v) RE.voix(v); }); D.use('downloads').then(NA.telecharger);
+  stock.ouvrir(); ouvrirIA(); D.use('tts').then(v => { if (v) RE.voix(v); }); D.use('downloads').then(d => { NA.telecharger(d); const b = $('p-emporter-fichier'); if (b) b.hidden = !d; });
   D.use('dictation').then(d => { const c = d && D.canaux(d); N.dictee(c && c('repas')); NA.dictee(c && c('nage')); RE.dictee(c && c('recit')); MA.dictee(c && c('muscu')); });
 }
 const ouvrirIA = () => lecteur.ouvrir().then(r => { N.claude(r); NA.claude(r); RE.claude(r); return r; });

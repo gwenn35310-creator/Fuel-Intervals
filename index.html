@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="c2ba0b12">
+<meta name="version" content="b1735c28">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Fuel Intervals</title>
 <meta name="description" content="Tes repas et ta muscu, reliés à Intervals.icu. Parle ou prends en photo : l'appli dit si tu manges assez avant, pendant et après l'entraînement.">
@@ -439,11 +439,12 @@
 <dialog id="d-donnees" aria-labelledby="td-titre">
   <div class="d-tete"><h2 id="td-titre">Reprendre des données</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="d-corps">
-    <p>Colle le texte copié dans la version Claude, ou ouvre une sauvegarde. Ce que tu as déjà noté ici reste.</p>
-    <div class="champ"><label for="td-texte">Le texte copié</label><textarea id="td-texte" rows="3" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></textarea></div>
+    <p>Ouvre le fichier enregistré depuis Ravito ou depuis cette appli, ou colle le texte copié. Ce que tu as déjà noté ici reste.</p>
+    <label class="btn jaune grand" for="td-fichier">Ouvrir un fichier</label><input type="file" id="td-fichier" accept=".txt,.json,text/plain,application/json" hidden>
+    <div class="champ"><label for="td-texte">Ou le texte copié</label><textarea id="td-texte" rows="3" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></textarea></div>
     <p class="info" id="td-info" role="status"></p>
   </div>
-  <div class="d-pied"><div><label class="btn fin" for="td-fichier">Ouvrir un fichier</label><input type="file" id="td-fichier" accept=".txt,.json,text/plain,application/json" hidden></div><button class="btn" type="button" id="td-ok" data-a="t-donnees-ok">Coller</button></div>
+  <div class="d-pied"><span></span><button class="btn" type="button" id="td-ok" data-a="t-donnees-ok">Coller</button></div>
 </dialog>
 
 <!-- ───────── Une photo en grand ───────── -->

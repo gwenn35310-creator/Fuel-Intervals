@@ -88,11 +88,12 @@ FENETRES = f'''<input type="file" id="t-camera" accept="image/*" capture="enviro
 <dialog id="d-donnees" aria-labelledby="td-titre">
   <div class="d-tete"><h2 id="td-titre">Reprendre des données</h2><button type="button" data-a="fermer" aria-label="Fermer">{CROIX}</button></div>
   <div class="d-corps">
-    <p>Colle le texte copié dans la version Claude, ou ouvre une sauvegarde. Ce que tu as déjà noté ici reste.</p>
-    <div class="champ"><label for="td-texte">Le texte copié</label><textarea id="td-texte" rows="3" {CHAMP}></textarea></div>
+    <p>Ouvre le fichier enregistré depuis Ravito ou depuis cette appli, ou colle le texte copié. Ce que tu as déjà noté ici reste.</p>
+    <label class="btn jaune grand" for="td-fichier">Ouvrir un fichier</label><input type="file" id="td-fichier" accept=".txt,.json,text/plain,application/json" hidden>
+    <div class="champ"><label for="td-texte">Ou le texte copié</label><textarea id="td-texte" rows="3" {CHAMP}></textarea></div>
     <p class="info" id="td-info" role="status"></p>
   </div>
-  <div class="d-pied"><div><label class="btn fin" for="td-fichier">Ouvrir un fichier</label><input type="file" id="td-fichier" accept=".txt,.json,text/plain,application/json" hidden></div><button class="btn" type="button" id="td-ok" data-a="t-donnees-ok">Coller</button></div>
+  <div class="d-pied"><span></span><button class="btn" type="button" id="td-ok" data-a="t-donnees-ok">Coller</button></div>
 </dialog>
 
 <!-- ───────── Une photo en grand ───────── -->
@@ -166,11 +167,11 @@ def page():
         else:
             t, n = x[0].subn(lambda m: x[1], t)
             assert n == 1, (x[0].pattern[:80], n)
+    reste = [m for m in re.findall(r'[^<>]*(?:Coros|Ravito)[^<>]*', t)]
+    assert not reste, reste
     t = remplacer(t, [('<div class="bulle" id="bulle"', FENETRES + '\n<div class="bulle" id="bulle"')], 'index.html')
     t, n = re.subn(r'(?:<script src="[^"]+"></script>\n)+', lambda m: ''.join(f'<script src="{f}.js"></script>\n' for f in scripts()), t)
     assert n == 1, 'scripts'
-    reste = [m for m in re.findall(r'[^<>]*(?:Coros|Ravito)[^<>]*', t)]
-    assert not reste, reste
     return t
 
 

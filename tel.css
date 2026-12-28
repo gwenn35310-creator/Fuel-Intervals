@@ -23,6 +23,7 @@ body::before { content: ''; position: fixed; inset: 0 0 auto; height: env(safe-a
 #d-photo .d-corps img { width: 100%; max-height: 58dvh; object-fit: contain; border-radius: 14px; background: var(--panneau) }
 
 /* Ton appli, accueil, clés */
+.btn.grand { min-height: 56px; font-size: 18px; border-radius: 16px }
 .bloc { background: var(--panneau); border-radius: 14px; padding: 14px 16px; display: grid; gap: 8px } .bloc .btn.fin { margin-left: -4px } .etat-envoi { display: flex; gap: 8px; align-items: flex-start; flex: 1 1 14em } .etat-envoi svg { flex: none; margin-top: 3px }
 .etapes-i { display: grid; gap: 14px } .etapes-i li { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center } .etapes-i li > :first-child { width: 44px; height: 44px; padding: 10px; border-radius: 12px; background: var(--rose); color: var(--accent) } .etapes-i .num { display: grid; place-items: center; padding: 0; font: 600 22px/1 var(--titre) }
 input[type=radio] { width: 26px; height: 26px; min-height: 0; margin: 0; padding: 0; border: 0; flex: none; accent-color: var(--accent) } .choix-modele { border: 0; margin: 0; padding: 0; display: grid; gap: 4px } .choix-modele legend { font-weight: 600; padding: 0 } .choix-modele .coche { align-items: flex-start; padding-block: 6px; font-weight: 400 } .choix-modele b { font-weight: 600 }
