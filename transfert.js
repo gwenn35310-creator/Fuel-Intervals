@@ -26,6 +26,7 @@ async function emballer(o) {
   const t = JSON.stringify(o); if (!('CompressionStream' in racine)) return t;
   const b = await flux(new TextEncoder().encode(t), new CompressionStream('gzip')); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return 'FI1:' + btoa(s);
 }
+const OU = 'Ouvre Ravito dans Claude, va dans Profil et touche « Copier mes données ».';
 const CHEMIN = /^(?:profil|(?:repas|seances|jours|produits|muscu)\/[A-Za-z0-9._:-]{1,120})$/, objet = x => x && typeof x === 'object' && !Array.isArray(x);
 /* Rend les données, ou lève une erreur dont le message se lit tel quel. */
 async function deballer(texte) {
@@ -34,8 +35,8 @@ async function deballer(texte) {
   try {
     if (i >= 0) { const s = atob(t.slice(i + 4).replace(/[^A-Za-z0-9+/=]/g, '')), b = Uint8Array.from(s, c => c.charCodeAt(0)); t = new TextDecoder().decode(await flux(b, new DecompressionStream('gzip'))); }
     o = JSON.parse(t);
-  } catch { throw new Error(i >= 0 ? 'Le texte est coupé ou abîmé. Copie-le à nouveau en entier.' : 'Ce n\'est pas une sauvegarde de l\'appli. Le texte commence par « FI1: ».'); }
-  if (!objet(o) || o.fuel !== 1 || !objet(o.docs)) throw new Error('Ce n\'est pas une sauvegarde de l\'appli.');
+  } catch { throw new Error(i >= 0 ? 'Le texte est arrivé coupé. Copie-le à nouveau en entier.' : /^\S{8,80}$/.test(t) ? 'Ce que tu as copié ressemble à ta clé, pas à tes repas. ' + OU : 'Ce que tu as copié, ce ne sont pas tes repas. ' + OU); }
+  if (!objet(o) || o.fuel !== 1 || !objet(o.docs)) throw new Error('Ce que tu as copié, ce ne sont pas tes repas. ' + OU);
   const docs = {}; for (const k in o.docs) if (CHEMIN.test(k) && objet(o.docs[k])) docs[k] = o.docs[k]; const h = objet(o.importees) ? o.importees : null, l = x => (Array.isArray(x) ? x : []).filter(objet);
   const seance = s => /^\d{4}-\d\d-\d\d$/.test(s.date || '') && s.debut >= 0 && s.min > 0 && typeof s.id === 'string';
   return { quand: String(o.quand || ''), docs, importees: h ? { t: +h.t || Date.now(), seances: l(h.seances).filter(seance), muscu: l(h.muscu).filter(seance), series: objet(h.series) ? h.series : {}, profil: objet(h.profil) ? h.profil : {}, forme: objet(h.forme) ? h.forme : {} } : null };
