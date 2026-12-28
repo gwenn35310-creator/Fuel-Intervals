@@ -151,7 +151,7 @@ SRC.connexions = el => {
 
 /* ───────── Accueil : installer, relier, reprendre ───────── */
 let invite = null, etape = ''; racine.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); invite = ev; if (etape === 'installer') rAccueil(); }); racine.addEventListener('appinstalled', () => { invite = null; if (L) L.bulle('Installée : ouvre-la depuis son icône'); });
-const CHEMIN = S.APPLE ? '<ol class="etapes-i"><li>' + PARTAGE + '<span>Touche <b>Partager</b>, en bas de Safari.</span></li><li>' + PLUS + '<span>Choisis <b>Sur l\'écran d\'accueil</b>, puis Ajouter.</span></li><li>' + dessin('<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '<span>Ouvre l\'appli depuis sa nouvelle icône et règle-la là-bas : ce que tu fais ici n\'y passe pas.</span></li></ol>' :
+const CHEMIN = S.APPLE ? '<ol class="etapes-i"><li>' + PARTAGE + '<span>Dans Safari, touche <b>Partager</b>. S\'il n\'est pas en bas, il est sous les trois points.</span></li><li>' + PLUS + '<span>Choisis <b>Sur l\'écran d\'accueil</b>, puis Ajouter.</span></li><li>' + dessin('<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '<span>Ouvre l\'appli depuis sa nouvelle icône et règle-la là-bas : ce que tu fais ici n\'y passe pas.</span></li></ol>' :
   '<ol class="etapes-i"><li>' + POINTS + '<span>Ouvre le menu du navigateur, les trois points.</span></li><li>' + PLUS + '<span>Choisis <b>Installer l\'application</b> ou <b>Ajouter à l\'écran d\'accueil</b>.</span></li><li>' + dessin('<path d="M5 12.5l4.5 4.5L19 7.5"/>') + '<span>Ouvre l\'appli depuis sa nouvelle icône.</span></li></ol>';
 const CHAMP_CLE = 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"';
 const ETAPES = {
