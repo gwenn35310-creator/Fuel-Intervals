@@ -62,7 +62,7 @@ function creer(e) {
     const passe = date < e.auj, auj = date === e.auj;
     const regler = s => { const a = aj(s.id), b = s.prevue ? aj(s.prevue.id) : {}; return decrire({ ...s, debut: a.debut ?? s.debut, min: a.min ?? s.min, kcal: a.kcal ?? s.kcal, ajeun: !!(a.ajeun ?? s.ajeun), confort: a.confort, ressenti: a.ressenti ?? b.ressenti ?? s.ressenti ?? null, nage: a.nage ?? b.nage ?? s.nage ?? null, heureSure: s.heureSure || a.debut != null }); }; // ce qui a été dit d'une séance prévue suit la séance faite
     const toi = (e.manuelles || []).filter(m => m.date === date).map(m => regler({ ...m, source: 'toi', heureSure: true, blocs: m.segments ? m.segments.filter(x => x.p).map(x => ({ min: x.min, p: x.p * (x.sport === 'natation' ? M.K.VO2_NAGE : 1) })) : null, statut: passe || (auj && m.debut + m.min <= e.now) ? 'faite' : 'prevue' }));
-    const coros = e.seances.filter(s => s.date === date && s.min >= 8 && aj(s.id).statut !== 'pasfaite').map(s => ({ ...s, ...((e.puissances || {})[s.label]) }));
+    const coros = e.seances.filter(s => s.date === date && s.min >= 8 && aj(s.id).statut !== 'pasfaite' && !(s.source === 'import' && (e.manuelles || []).some(m => m.date === date && m.sport === s.sport && Math.abs(m.debut - s.debut) <= 90))).map(s => ({ ...s, ...((e.puissances || {})[s.label]) }));
     /* Strava ajoute ce que Coros n'a pas, la natation surtout. Même moment : c'est la même séance. */
     const brut = e.seances.filter(s => s.date === date && s.min >= 8), commun = (a, b) => Math.min(a.debut + a.min, b.debut + b.min) - Math.max(a.debut, b.debut) > 0.4 * Math.min(a.min, b.min);
     for (const a of (e.strava || []).filter(x => x.date === date && x.min >= 8)) {
