@@ -9,7 +9,7 @@ const poids = (l, q) => !q || (q[0] === 'x' ? Math.abs(l.qte - +q.slice(1)) < 0.
 (async () => {
   const al = Donnees.aliments(); await al.charger(); await al.completer(); const L = fs.readFileSync(fichier, 'utf8').split('\n').filter(x => x.trim() && x[0] !== '#').map((x, i) => [i, ...x.split(' => ')]).filter(([i]) => part === 'tout' || (part === 'preuve') === (i % 3 === 2)); let bon = 0, nA = 0, okA = 0, trop = 0;
   for (const [, t, a] of L) {
-    const r = Journee.lire(t, { H, seances: SE }), vus = r.repas.map(x => ({ ...x, c: x.texte ? Saisie.comprendre(x.texte, al, []) : { lignes: [], choix: [], inconnus: [] } })), fautes = [];
+    const r = Journee.lire(t, { H, seances: SE }), vus = r.repas.map(x => ({ ...x, c: x.texte ? Saisie.comprendre(x.texte, al, []) : { lignes: [], choix: [], inconnus: [] } })).filter(x => x.saute || x.copie || !x.texte || x.c.lignes.length || x.c.choix.length || x.c.inconnus.length), fautes = []; // comme la page : un bout sans aliment ne fait pas un repas
     for (const m of attendu(a)) {
       const x = vus.find(y => !y.pris && y.type === m.moment && (y.jour || 0) === m.jour && (!m.seance || y.seance === m.seance) && (!m.hm || y.hm === m.hm)); if (!x) { fautes.push('pas de ' + (m.moment || 'repas sans moment') + (m.hm ? ' à ' + m.hm : '')); nA += m.L.length; continue; } x.pris = true; if (m.saute !== !!x.saute) fautes.push(m.moment + (m.saute ? ' devrait être sauté' : ' sauté à tort'));
       const li = x.c.lignes.slice(), ch = x.c.choix.slice(), inc = x.c.inconnus.concat(x.copie ? ['pareil'] : []);
