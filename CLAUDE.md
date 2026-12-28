@@ -1,6 +1,6 @@
 # Fuel Intervals : repères pour la suite
 
-Appli installable, sans serveur ni étape de compilation, servie telle quelle par GitHub Pages depuis la racine de `main`. Le dépôt est public : n'y mets jamais de donnée personnelle, de clé ni de vraie séance.
+Appli installable, sans serveur ni étape de compilation. Chaque envoi sur `main` la met en ligne sur GitHub Pages (`.github/workflows/mise-en-ligne.yml`), si la version a bien été fabriquée. Le dépôt est public : n'y mets jamais de donnée personnelle, de clé ni de vraie séance.
 
 ## Où est quoi
 - Fichiers `.js` à la racine : le code commun au téléphone et à la version qui tourne dans Claude. Chacun s'annonce en tête.

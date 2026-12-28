@@ -1,6 +1,8 @@
 # Met l'appli en ligne sur GitHub Pages. Les téléphones voient alors la nouvelle version et la proposent.
 name: Mise en ligne
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
