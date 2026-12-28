@@ -43,8 +43,10 @@ function creer(o) {
     const G = new Map(); for (const { t, x } of reste) G.set(x, (G.get(x) || []).concat(t));
     E().texte = dit = [...G].map(([x, l]) => { const s = x.type === 'pendant' && jour().seances.find(y => y.id === x.seance), a = (x.jour ? 'Hier, ' : '') + (s ? 'Pendant ' + (MIENS[s.sport] || 'la séance').replace(/^ton /, 'le ').replace(/^ta /, 'la ').replace(/^le elli/, 'l\'elli') : AVANT[x.type] || '') + (x.hm && !s ? ' à ' + x.hm.replace(':', ' h ') : ''); return (a.trim() ? a.replace(/, (?=[A-Z])/, m => m) + ', ' : '') + l.join(', '); }).join('. '); $('dr-texte').value = dit;
   }
+  /* « Au dîner, » posé par la page et resté seul : rien n'a encore été dit. */
+  const amorce = t => /^(?:hier, )?(?:au (?:petit-déjeuner|déjeuner|goûter|dîner)|en collation|pendant (?:le vélo|la course|la natation|la muscu|l'elliptique|la séance)),?$/i.test(t.trim());
   async function envoyer() {
-    if (stop) { stop.abort(); return; } const e = E(), t = e.texte.trim(); if (dictee && dictee.active()) dictee.stop();
+    if (stop) { stop.abort(); return; } const e = E(), t = amorce(e.texte) ? '' : e.texte.trim(); if (dictee && dictee.active()) dictee.stop();
     if (!t && !photos.length) { info('Dis ce que tu as mangé, même en vrac.'); $('dr-texte').focus(); return; }
     const r = t ? J.lire(t, { H: minutes(), seances: seances() }) : { repas: [], ressentis: [], nages: [], sur: false }, peut = claude && claude.texte, sur = r.sur && !photos.length;
     if (!peut) { // sans Claude : ce qui est compris entre, le reste retourne dans le champ
@@ -158,7 +160,7 @@ function creer(o) {
 
   /* ───────── Enregistrer ───────── */
   async function enregistrer() {
-    const e = E(); if (stop) return o.bulle('Claude lit encore. Attends un instant.'); if (e.texte.trim() || photos.length) { info('Touche d\'abord « Envoyer » pour ' + (photos.length ? 'la photo' : 'ce que tu viens d\'écrire') + ', ou efface-' + (photos.length ? 'la' : 'le') + '.'); $('dr-info').scrollIntoView({ block: 'nearest' }); return; }
+    const e = E(); if (stop) return o.bulle('Claude lit encore. Attends un instant.'); if ((e.texte.trim() && !amorce(e.texte)) || photos.length) { info('Touche d\'abord « Envoyer » pour ' + (photos.length ? 'la photo' : 'ce que tu viens d\'écrire') + ', ou efface-' + (photos.length ? 'la' : 'le') + '.'); $('dr-info').scrollIntoView({ block: 'nearest' }); return; }
     const attend = questions().find(q => q.oblige); if (attend) { $('dr-question').scrollIntoView({ block: 'center' }); return o.bulle('Il reste une réponse à donner : ' + attend.texte); }
     const F = [], maintenant = new Date().toISOString(), W = (g, i, d) => F.push([g, i, d]), avant = (g, i) => { const l = { repas: etat.repas, jours: etat.joursDoc }[g], x = l.find(y => y.id === i); return x ? o.nu(x) : null; }; let total = 0, n = 0;
     for (const c of e.repas) {
