@@ -54,7 +54,7 @@ function creer(o) {
   async function envoyer() {
     if (stop) { stop.abort(); return; } if (!alim.pret) { info('Un instant, je lis.'); await Promise.race([alim.completer().catch(() => {}), new Promise(ok => setTimeout(ok, 2500))]); message = ''; } const e = E(); if (!e) return; const t = amorce(e.texte) ? '' : e.texte.trim(); if (dictee && dictee.active()) dictee.stop();
     if (!t && !photos.length) { info('Dis ce que tu as mangé, même en vrac.'); $('dr-texte').focus(); return; }
-    const r = t ? J.lire(t, { H: minutes(), seances: seances() }) : { repas: [], ressentis: [], nages: [], eau: null, sur: false }, peut = claude && claude.texte, sur = r.sur && !photos.length;
+    const r = t ? J.lire(S.petitsNoms(t, etat.mesProduits), { H: minutes(), seances: seances() }) : { repas: [], ressentis: [], nages: [], eau: null, sur: false }, peut = claude && claude.texte, sur = r.sur && !photos.length;
     if (!peut) { // sans Claude : ce qui est compris entre, le reste retourne dans le champ
       message = ''; ranger(r, true); e.dit = t; e.texte = dit = ''; $('dr-texte').value = ''; e.ecrire = !(e.repas.length || e.eau); if (!e.ecrire) haut();
       info(message || (e.repas.length || r.ressentis.length || r.eau) ? message : 'Je n\'ai pas trouvé de repas. Donne le moment et les aliments, comme dans l\'exemple.'); return rendre();

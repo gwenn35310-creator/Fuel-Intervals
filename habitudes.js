@@ -5,6 +5,8 @@
 'use strict';
 const { plat } = racine.Saisie, sing = w => w.length > 3 && !/(ss|is|us|as|noix)$/.test(w) ? w.replace(/[sx]$/, '') : w;
 const cle = s => plat(s).replace(/[^a-z0-9% ]+/g, ' ').split(' ').filter(w => w && !/^(?:de|du|des|d|la|le|les|l|un|une|au|aux|a|maison)$/.test(w)).map(sing).join(' ');
+/* « Céréales chocolatées » est une sorte de céréales ; « Pain au chocolat » n'est pas une sorte de pain, ni « Pommes de terre » une pomme. */
+const famille = nom => { const W = plat(nom).split(/[^a-z0-9%]+/).filter(Boolean); return W.length < 2 || !/^(?:au|aux|a|de|d|du|des|en|et|dessert|blanc|chaud|chaude|composee?|cantonais|poids|soufflee?s?|pane|panee|crue?s?|la|le|sale|salee?|seche?s?|secs?|fumee?)$/.test(W[1]) ? sing(W[0]) : ''; };
 const GENRES = { gel: 'gel', bidon: 'boisson', boisson: 'boisson', barre: 'barre' };
 const mediane = l => { const t = l.slice().sort((a, b) => a - b), n = t.length; return n ? (n % 2 ? t[(n - 1) / 2] : (t[n / 2 - 1] + t[n / 2]) / 2) : null; }, rond = g => g >= 100 ? Math.round(g / 10) * 10 : g >= 20 ? Math.round(g / 5) * 5 : Math.max(1, Math.round(g));
 const qte = i => typeof i.qte === 'number' ? i.qte : i.g, ident = i => i.code ? i.src + i.code : i.src + '|' + i.nom;
@@ -18,7 +20,7 @@ function creer(e, alim) {
     for (const r of L) for (const i of r.items) {
       const k = ident(i); if (!par.has(k)) par.set(k, { i, n: 0, sures: [] }); const x = par.get(k); x.n++; if (!i.estime && qte(i) > 0 && x.sures.length < 8) x.sures.push(qte(i));
       if (i.dit) { const m = cle(i.dit), a = mots.get(m); if (m && (!a || (i.choisi && !a.choisi))) mots.set(m, i); }
-      const f = cle(i.nom).split(' ')[0]; if (f) { if (!familles.has(f)) familles.set(f, new Map()); const g = familles.get(f); g.set(k, (g.get(k) || 0) + 1); }
+      const f = famille(i.nom); if (f) { if (!familles.has(f)) familles.set(f, new Map()); const g = familles.get(f); g.set(k, (g.get(k) || 0) + 1); }
     }
   }
   /* Une ligne du journal redevient un aliment, ou elle-même quand elle n'est pas dans les tables. */

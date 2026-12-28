@@ -40,6 +40,7 @@ const REDIRE = [
 /* ───────── Des mots justes, mais pas ceux qu'on a dits ───────── */
 const PART = '(du|de|des|de la|un|une|le|avec|deux|trois|quatre|cinq|six|\\d+|g|grammes?|grammes? de|g de|boîtes? de|boite de|tranches? de|morceaux? de|bouts? de|bol de|assiette de|pots? de)';
 const HOMOPHONES = [
+  [re(DEBUT + 'pâtés?' + FIN), '$1patée'], // sans les accents, un pâté deviendrait des pâtes
   [re(DEBUT + '(\\d+ ?|une? )?(?:c\\. ?(?:à|a)\\.? ?|c(?:à|a))(?:s(?:oupe)?)\\.?' + FIN), '$1$2cuillère à soupe'], [re(DEBUT + '(\\d+ ?|une? )?(?:c\\. ?(?:à|a)\\.? ?|c(?:à|a))(?:c(?:afé|afe)?)\\.?' + FIN), '$1$2cuillère à café'],
   [re(DEBUT + 'pattes' + FIN), '$1pâtes'], [re('(pois|poids) chiches?' + FIN), 'pois chiches'], [re('petits? poids' + FIN), 'petits pois'], [re('poids cassés?' + FIN), 'pois cassés'],
   [re(DEBUT + PART + ' (?:skiers?|squires?|scares?|skirts?|skype|sky|skies|squirt)' + FIN), '$1$2 skyr'], [re(DEBUT + PART + ' (?:ris|rit|rie|rire|rires)(?! de veau)' + FIN), '$1$2 riz'], [re(DEBUT + PART + ' (?:tons|ton|tond)' + FIN), '$1$2 thon'],

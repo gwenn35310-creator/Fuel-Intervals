@@ -13,6 +13,10 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `accueil.cjs "iPhone 14"` | première ouverture, mauvaise clé puis bonne, reprise des données |
 | `parler.cjs simple\|cumul\|refus\|absent` | dictée, photo gardée, mélange des deux, envoi des totaux |
 | `ia.cjs` | clé Claude, photo et voix lues ensemble, pannes, étiquette |
+| `comprendre.cjs [fichier]` | phrases dictées avec leur réponse attendue : `phrases-repas*.txt` |
+| `eau.cjs`, `boire.cjs` | l'eau dite dans une phrase, les boutons, l'envoi |
+| `habitudes.cjs`, `precis.cjs` | aliment choisi ou changé, puis retrouvé ; « pareil », « comme d'habitude » |
+| `produits.cjs` | un fichier « mes aliments » repris et reconnu à la voix |
 | `nage.cjs` | séance venue de Strava, natation dite et envoyée |
 | `muscu.cjs`, `dire-muscu.cjs` | séries venues d'Intervals, dites ou collées |
 | `reseau.cjs` | clé révoquée, pannes, coupure puis retour |

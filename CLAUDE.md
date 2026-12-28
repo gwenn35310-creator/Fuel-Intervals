@@ -1,7 +1,7 @@
 # Fuel Intervals : repères pour la suite
 
 ## Ce que fait l'appli
-Une appli de nutrition et de musculation pour sports d'endurance, à installer sur le téléphone. On dit ce qu'on a mangé (voix, clavier, photo). Elle lit les séances dans Intervals.icu et répond : est-ce suffisant avant, pendant et après l'entraînement ? Elle renvoie ensuite les totaux et les ressentis à Intervals.
+Une appli de nutrition et de musculation pour sports d'endurance, à installer sur le téléphone. On dit ce qu'on a mangé et bu (voix, clavier, photo). Elle lit les séances dans Intervals.icu et répond : est-ce suffisant avant, pendant et après l'entraînement ? Elle renvoie ensuite les totaux et les ressentis à Intervals.
 
 Elle existe en deux versions, avec le même code :
 - **téléphone** : ce dépôt, en ligne sur GitHub Pages. Gratuite, sans Claude, sauf avec une clé payante pour lire les photos.
@@ -11,6 +11,7 @@ Elle existe en deux versions, avec le même code :
 HTML, CSS et JavaScript simples : ni framework, ni compilation, ni serveur. Données dans IndexedDB, hors ligne par service worker, voix par le navigateur, appels directs à l'API d'Intervals. Aliments : table Ciqual 2025 et 210 produits d'effort. Un script Python fabrique la page, les essais tournent avec Playwright.
 
 - `.js` à la racine : le code commun. Chaque fichier s'annonce en tête.
+- Comprendre une phrase, dans l'ordre : `entendre.js` (ce que la dictée déforme), `journee.js` (qui va dans quel repas), `saisie.js` (l'aliment et la quantité), `habitudes.js` (ce que l'athlète mange d'habitude).
 - `socle.js`, `intervals.js`, `ia.js`, `tel.js`, `tel.css` : seulement le téléphone.
 - `claude/index.html` et `claude/style.css` : la source des deux pages.
 - `index.html`, `style.css` et `sw.js` à la racine sont **fabriqués** : ne les modifie pas à la main.
@@ -28,16 +29,18 @@ Sans cette commande, les téléphones ne voient pas la nouvelle version. `--clau
 cd essais && ./tout.sh
 ```
 
-## Ce qui marche (28 décembre 2026)
-- Vérifié sur un vrai iPhone : installation, dictée, lien avec Intervals, lecture des séances, reprise des données par fichier.
-- Vérifié seulement en essai : envoi des totaux et des ressentis à Intervals, envoi d'une natation, photos lues avec une clé Claude, mise à jour, hors ligne.
+## Ce qui marche (29 décembre 2026)
+- Vérifié sur un vrai iPhone, avant le 29 décembre : installation, dictée, lien avec Intervals, lecture des séances, reprise des données par fichier.
+- Vérifié seulement en essai : envoi des totaux, de l'eau et des ressentis à Intervals, envoi d'une natation, photos lues avec une clé Claude, mise à jour, hors ligne.
+- Boire : repère du jour, boutons, total écrit ou dicté, moyenne de la semaine.
+- Voix sans Claude : `essais/comprendre.cjs` note des phrases dictées avec leur réponse attendue. Sur 40 phrases jamais vues, 29 étaient entièrement justes à la première lecture, contre 13 avec le code d'avant. Les phrases ratées sont ensuite corrigées et restent dans le banc : pour une nouvelle mesure honnête, écris-en de nouvelles.
+- Mémoire : un aliment corrigé, ou choisi quand il n'est pas trouvé, revient avec les mêmes mots. Sans quantité, l'appli propose la médiane de l'athlète.
 - Limite connue : les séances venues de Strava arrivent vides dans l'API d'Intervals. L'appli demande alors ce que c'était, ou estime l'heure d'après les habitudes.
 
 ## Ce qui reste à faire
-1. **Hydratation** (pas commencée dans le code) : noter ce qu'on boit dans la journée, comprendre « j'ai bu 2,5 litres », afficher un repère du jour, l'envoyer à Intervals (`hydrationVolume`, en litres d'après deux projets tiers, à confirmer). La sueur des séances est déjà estimée : `eauHeure` dans `moteur.js`. Base : 2,5 L par jour pour un homme et 2 L pour une femme, eau des aliments comprise (EFSA 2010, 10.2903/j.efsa.2010.1459).
-2. **Voix plus précise sans Claude** (`journee.js`, `saisie.js`) : mots mal entendus, aliment inconnu à choisir d'un geste, « pareil que ce midi ».
-3. **Aliments habituels** : retenir l'aliment et la quantité de chacun, et importer un fichier « mes aliments » préparé à partir de photos d'étiquettes.
-4. Vérifier sur un vrai compte ce qui n'a été vu qu'en essai.
+1. Vérifier sur un vrai compte Intervals : les totaux, les ressentis, et l'eau (`hydrationVolume`, en litres d'après deux projets tiers).
+2. Phrases que l'appli comprend mal chez son athlète : les réécrire sans rien de personnel dans `essais/phrases-repas.txt`, puis corriger la règle, pas la phrase.
+3. « Mes aliments » à partir de photos d'étiquettes : recopier les valeurs dans une liste, puis `node outils/mes-aliments.cjs liste.json mes-aliments.txt`. Le fichier s'ouvre dans le Profil, « Reprendre des données ». Il ne va pas dans le dépôt.
 
 ## Règles
 - Dépôt public : jamais de donnée personnelle, de clé ni de vraie séance.
