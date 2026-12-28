@@ -1,3 +1,3 @@
 essais/vues/
-essais/*.txt
+essais/s-*.txt
 __pycache__/

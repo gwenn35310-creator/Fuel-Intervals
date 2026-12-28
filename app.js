@@ -15,7 +15,7 @@ const etat = {
 let ui = { vue: 'jour', date: etat.auj, f: vide(), feuille: false, course: { modele: 'm', segments: [], depart: '10:00', meteo: 'doux', date: '', rang: 0 }, m: MuscuApp.neuf(), part: 'n', recit: null };
 const VUES = { jour: 'n', semaine: 'n', course: 'n', muscu: 'm', 'muscu-seances': 'm', exercices: 'm', profil: '', methode: '' }; // vue : partie de l'appli
 const ouvertes = new Set(), rangs = {}, plis = new Set(); // plis : explications laissées ouvertes
-const alim = D.aliments(), lecteur = D.lecteur(); let K = null, prevu = false, sale = true;
+const alim = D.aliments(), lecteur = D.lecteur(), HA = Habitudes.creer(etat, alim); let K = null, prevu = false, sale = true;
 
 const demander = () => { sale = true; if (!prevu) { prevu = true; requestAnimationFrame(() => { prevu = false; rendre(); }); } };
 const coros = D.coros(etat, demander), stock = D.stock(etat, demander), strava = D.strava(etat, demander);
@@ -80,6 +80,7 @@ function rJour() {
   Graphes.cuve($('cuve'), G, J, { now: etat.now }); $('cuve-cles').innerHTML = V.clesCuve(G); if ($('cuve').querySelector('details').open) $('cuve-table').innerHTML = Graphes.tableCuve(G, J);
   $('seances').innerHTML = (mur ? '' : avis()) + V.seances(J, K, G, o);
   $('avis-repas').innerHTML = etat.stock === 'absent' ? '<div class="question"><p>Rien n\'est enregistré dans cette vue : ce que tu notes disparaît en quittant la page.</p></div>' : etat.stock === 'erreur' ? '<div class="question"><p>L\'enregistrement est coupé. Recharge la page avant de noter autre chose.</p></div>' : '';
+  $('boire').hidden = flou; if (!flou && !$('eau-total')?.matches(':focus')) $('boire').innerHTML = V.boire(J, { q: K.q, ecrire: eauOuverte === d });
   $('creneaux').innerHTML = alim.courants.size ? V.creneaux(J, K, o) : '<li class="doux">Chargement des aliments…</li>';
   $('cloture').innerHTML = V.cloture(J, o);
   for (const e of document.querySelectorAll('[data-pli]')) e.open = plis.has(d + e.dataset.pli);
@@ -87,7 +88,7 @@ function rJour() {
 function rSemaine() {
   if (!pretes()) { $('s-texte').textContent = 'Lecture de tes séances…'; return; }
   const S = V.semaine(K, etat); $('s-titre').textContent = S.titre; $('s-texte').textContent = (sansPoids() ? 'Calculé pour 70 kg, faute de connaître ton poids. ' : '') + (inconnues() ? 'Tes séances n\'ont pas pu être lues. ' : S.texte);
-  $('s-avenir').innerHTML = S.avenir; $('s-passe').innerHTML = S.passe; $('s-programme').innerHTML = S.programme; $('s-bilan').innerHTML = S.bilan;
+  $('s-avenir').innerHTML = S.avenir; $('s-passe').innerHTML = S.passe; $('s-programme').innerHTML = S.programme; $('s-bilan').innerHTML = S.bilan + S.eau;
 }
 function rCourse() {
   const c = ui.course; if (!$('c-modele').options.length) $('c-modele').innerHTML = Object.entries(V.FORMATS).map(([k, f]) => '<option value="' + k + '">' + esc(f[0]) + '</option>').join('') + '<option value="libre">À ma façon</option>';
@@ -142,8 +143,8 @@ async function copier(t, ok) { try { await navigator.clipboard.writeText(t); bul
 
 /* ───────── Feuille « Noter » : noter.js ───────── */
 const f = () => ui.f, idNeuf = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const N = Noter.creer({ $, etat, ui: () => ui, alim, lecteur, K: () => K, ecrire, bulle, idNeuf, nu: d => nu(d), fermer: () => fermer() }), ouvrir = N.ouvrir;
-const RE = Recit.creer({ $, etat, ui: () => ui, alim, lecteur, K: () => K, ecrire, completer: (...a) => completer(...a), bulle, idNeuf, nu: d => nu(d), stock, fermer: () => fermer(), local: (k, v) => v === undefined ? lireLocal(k) : ecrireLocal(k, v) });
+const N = Noter.creer({ $, etat, ui: () => ui, alim, habitudes: HA, lecteur, K: () => K, ecrire, bulle, idNeuf, nu: d => nu(d), fermer: () => fermer() }), ouvrir = N.ouvrir;
+const RE = Recit.creer({ $, etat, ui: () => ui, alim, habitudes: HA, lecteur, K: () => K, ecrire, completer: (...a) => completer(...a), bulle, idNeuf, nu: d => nu(d), stock, fermer: () => fermer(), local: (k, v) => v === undefined ? lireLocal(k) : ecrireLocal(k, v) });
 const NA = NageApp.creer({ $, etat, ui: () => ui, lecteur, K: () => K, ecrire, bulle, copier, nu: d => nu(d), stock, fermer: () => fermer(), regler: (k, v) => regler(k, v), demander, rendre: () => rendre() });
 function fermer() { ui.feuille = false; N.arreter(); NA.arreter(); RE.arreter(); MA.arreter(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); }
 
@@ -187,9 +188,20 @@ async function rassembler() {
   for (let k = 0; k < 100 && !pret(); k++) await new Promise(r => setTimeout(r, 200)); return Transfert.rassembler(etat);
 }
 
+/* ───────── Boire ───────── */
+let eauOuverte = ''; // jour dont on écrit le total
+/* tout : le total du jour, boissons des repas comprises. Sinon, une quantité de plus. Le reste de la fiche du jour ne bouge pas. */
+async function noterJour(date, x) { await stock.attendre('jours'); const a = etat.joursDoc.find(j => j.id === date), d = { ...(a ? nu(a) : {}), date, ...x }; if (!d.eau) delete d.eau; return await ecrire('jours', date, d) ? () => ecrire('jours', date, a ? nu(a) : null) : null; }
+async function noterEau(ml, tout) {
+  const date = ui.date, x = K.jour(date).eau, n = Math.max(0, Math.round(tout ? ml : (x.tout ? x.bu : x.dit) + ml)), defaire = await noterJour(date, { eau: n ? { ml: n, ...(tout || x.tout ? { tout: true } : {}), maj: new Date().toISOString() } : null });
+  if (defaire) bulle(tout ? (n ? V.litres(n) + ' L notés pour la journée' : 'Eau de la journée effacée') : 'Noté : ' + (ml >= 1000 ? V.litres(ml) + ' L' : ml / 10 + ' cl') + ' de plus', defaire);
+}
+/* « 2,5 » est en litres, « 75 » en centilitres, « 1500 » en millilitres. */
+const enMl = t => { const v = parseFloat(String(t).replace(',', '.')); return !isFinite(v) || v < 0 ? null : v <= 12 ? v * 1000 : v < 100 ? v * 10 : v <= 12000 ? v : null; };
+
 /* ───────── Actions ───────── */
 const versJour = d => { ui.date = d; ui.vue = 'jour'; if (location.hash !== '#jour') location.hash = 'jour'; rendre(); scrollTo(0, 0); };
-const texteJour = J => T.appli + ', ' + V.jourLong(J.date) + '\nÉnergie : ' + V.nb(J.mange.k) + ' kcal (cible ' + V.nb(J.cible.kcal) + ')\nGlucides : ' + V.nb(J.mange.G) + ' g (cible ' + J.cible.G + ')\nProtéines : ' + V.nb(J.mange.P) + ' g\nLipides : ' + V.nb(J.mange.L) + ' g' + J.seances.filter(s => s.pendant.mange || s.ressenti).map(s => '\n' + s.nom + ' : ' + [s.pendant.mange ? s.pendant.mange + ' g de glucides pendant' : '', s.ressenti ? 'ressenti ' + s.ressenti + ' sur 10' : ''].filter(Boolean).join(', ')).join('');
+const texteJour = J => T.appli + ', ' + V.jourLong(J.date) + '\nÉnergie : ' + V.nb(J.mange.k) + ' kcal (cible ' + V.nb(J.cible.kcal) + ')\nGlucides : ' + V.nb(J.mange.G) + ' g (cible ' + J.cible.G + ')\nProtéines : ' + V.nb(J.mange.P) + ' g\nLipides : ' + V.nb(J.mange.L) + ' g' + (J.eau.bu ? '\nEau : ' + V.litres(J.eau.bu) + ' L (repère ' + V.litres(J.eau.cible) + ')' : '') + J.seances.filter(s => s.pendant.mange || s.ressenti).map(s => '\n' + s.nom + ' : ' + [s.pendant.mange ? s.pendant.mange + ' g de glucides pendant' : '', s.ressenti ? 'ressenti ' + s.ressenti + ' sur 10' : ''].filter(Boolean).join(', ')).join('');
 const A = {
   fermer, annuler: () => { const g = defaire; $('bulle').hidden = true; defaire = null; if (g) g(); },
   decale: b => { ui.date = C.decaler(ui.date, +b.dataset.v); rendre(); }, aujourdhui: () => { ui.date = etat.auj; rendre(); }, jour: b => versJour(b.dataset.v),
@@ -202,7 +214,9 @@ const A = {
   remettre: async b => { for (const r of etat.repas.filter(x => x.date === ui.date && x.type === b.dataset.v && x.saute)) await ecrire('repas', r.id, null); },
   assiette: b => { const k = ui.date + b.dataset.v; ouvertes.has(k) ? ouvertes.delete(k) : ouvertes.add(k); rendre(); }, 'autre-assiette': b => { const k = ui.date + b.dataset.v; rangs[k] = (rangs[k] || 0) + 1; rendre(); },
   'noter-assiette': b => { const x = K.jour(ui.date).creneaux.find(c => c.id === b.dataset.v), n = x.note, p = Assiettes.composer(x.id, { G: Math.max(0, x.vise - (n ? x.mange.G : 0)), P: Math.max(0, x.P - (n ? x.mange.P : 0)), L: Math.max(0, x.L - (n ? x.mange.L : 0)) }, rangs[ui.date + x.id] || 0, alim.courants, { vege: K.q.regime === 'vege' }); if (ui.date > etat.auj) return bulle('Tu pourras le noter ce jour-là.'); ouvrir({ type: x.id, date: ui.date, items: p.items.map(i => alim.ligne(alim.un('ciqual', i.code), i.g)) }); },
-  complet: b => A['tout-note'](null, b.checked), 'tout-note': async (b, v = true) => { const d = ui.date; if (await ecrire('jours', d, { date: d, complet: v })) bulle(v ? 'Journée complète : elle compte dans ton bilan' : 'Journée rouverte', () => ecrire('jours', d, { date: d, complet: !v })); },
+  complet: b => A['tout-note'](null, b.checked), 'tout-note': async (b, v = true) => { const f = await noterJour(ui.date, { complet: v }); if (f) bulle(v ? 'Journée complète : elle compte dans ton bilan' : 'Journée rouverte', f); },
+  'eau-plus': b => noterEau(+b.dataset.v), 'eau-ouvrir': () => { eauOuverte = eauOuverte === ui.date ? '' : ui.date; if (document.activeElement) document.activeElement.blur(); rendre(); const e = $('eau-total'); if (e) { e.focus(); e.select(); } },
+  'eau-ok': () => { const e = $('eau-total'), v = enMl(e.value || '0'); if (v == null) return bulle('Donne une quantité en litres, comme 2,5.'); e.blur(); eauOuverte = ''; noterEau(v, true); },
   'ajouter-seance': () => editerSeance(null), 'editer-seance': b => editerSeance(b.dataset.id), statut: b => statut(b.dataset.id, b.dataset.v),
   'retirer-seance': async () => { const { id, toi } = enSeance, a = etat.reglagesSeances.find(x => x.id === id); fermer(); if (!toi) return statut(id, 'pasfaite'); if (await ecrire('seances', id, null)) bulle('Séance supprimée', () => ecrire('seances', id, nu(a))); },
   ressenti: async b => { const v = +b.dataset.v, d = await completer(b.dataset.id, { ressenti: v }); if (d) bulle('Ressenti noté : ' + v + ' sur 10, ' + V.CR10[v], d); }, 'fs-dix': b => { const v = +b.dataset.v; enSeance.ressenti = enSeance.ressenti === v ? 0 : v; rDix(); const e = $('fs-ressenti').querySelector('[data-v="' + v + '"]'); if (e) e.focus(); },
@@ -216,7 +230,7 @@ const A = {
     try { let ok = false; try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': p.then(t => new Blob([t], { type: 'text/plain' })) })]); ok = true; } catch { try { await navigator.clipboard.writeText(await p); ok = true; } catch {} }
       z.hidden = ok; if (ok) bulle('Copié : ' + etat.repas.filter(r => (r.items || []).length).length + ' repas et tes séances. Colle-les dans l\'appli du téléphone.'); else { z.value = await p; z.focus(); z.select(); bulle('La copie est bloquée ici. Maintiens le doigt sur le texte, puis choisis Tout sélectionner et Copier.'); } } finally { b.disabled = false; b.textContent = mot; } },
   copier: () => copier(texteJour(K.jour(ui.date)), 'Bilan copié : colle-le dans les notes du jour dans Intervals'),
-  envoyer: async b => { const J = K.jour(ui.date); b.disabled = true; try { await coros.envoyer({ date: J.date, calories_consumed: Math.round(J.mange.k), carbohydrates: Math.round(J.mange.G), protein: Math.round(J.mange.P), fat_total: Math.round(J.mange.L) }); bulle('Envoyé dans ton bien-être Intervals du ' + V.jourCourt(J.date)); } catch (e) { const c = e && e.code; if (c === 'cancelled') bulle('Envoi annulé'); else if (c === 'server_not_connected') { etat.intervals = false; demander(); bulle('Intervals n\'est joignable que depuis l\'app Claude de ton ordinateur. Utilise « Copier ».'); } else bulle('Intervals a refusé : ' + ((e && e.message) || 'erreur inconnue').slice(0, 140)); } finally { b.disabled = false; } },
+  envoyer: async b => { const J = K.jour(ui.date); b.disabled = true; try { await coros.envoyer({ date: J.date, calories_consumed: Math.round(J.mange.k), carbohydrates: Math.round(J.mange.G), protein: Math.round(J.mange.P), fat_total: Math.round(J.mange.L), ...(J.eau.bu ? { hydration_liters: Math.round(J.eau.bu / 10) / 100 } : {}) }); bulle('Envoyé dans ton bien-être Intervals du ' + V.jourCourt(J.date)); } catch (e) { const c = e && e.code; if (c === 'cancelled') bulle('Envoi annulé'); else if (c === 'server_not_connected') { etat.intervals = false; demander(); bulle('Intervals n\'est joignable que depuis l\'app Claude de ton ordinateur. Utilise « Copier ».'); } else bulle('Intervals a refusé : ' + ((e && e.message) || 'erreur inconnue').slice(0, 140)); } finally { b.disabled = false; } },
   actualiser: async () => { if (T.relire) return T.relire(); if (ui.part === 'm' && VUES[ui.vue]) return MA.actions['m-relire'](); if (etat.coros === 'absent') { bulle('Coros n\'est pas accessible dans cette vue'); return; } $('etat-coros').lastElementChild.textContent = 'Lecture…'; await Promise.all([coros.relire(), etat.strava.lus.recentes ? strava.relire() : null]); const r = coros.refus(); bulle(r ? r.texte : Object.keys(etat.erreurs).length ? 'Une partie de Coros n\'a pas répondu. Réessaie dans un moment.' : 'Séances et plan à jour'); },
   'seg-plus': () => { ui.course.segments.push({ sport: 'course', min: 30, p: .78 }); ui.course.modele = 'libre'; rendre(); }, 'seg-moins': b => { ui.course.segments.splice(+b.dataset.v, 1); ui.course.modele = 'libre'; document.activeElement.blur(); rendre(); },
   'course-ouvrir': b => { const x = etat.reglagesSeances.find(y => y.id === b.dataset.id); if (x) { ui.course = { modele: V.FORMATS[x.modele] ? x.modele : 'libre', segments: x.segments.map(s => ({ ...s })), depart: hhmm(x.debut), meteo: x.meteo || 'doux', date: x.date, rang: 0 }; rendre(); } },
@@ -238,6 +252,7 @@ document.addEventListener('change', ev => {
 document.addEventListener('input', ev => {
   const e = ev.target; if (N.taper(e) || NA.taper(e) || RE.taper(e) || MA.taper(e)) return; if (e.id === 'me-cherche') MA.filtrer(e.value); if (e.id === 'p-tolerance') $('o-tolerance').textContent = e.value + ' g/h';
 });
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'eau-total') { ev.preventDefault(); A['eau-ok'](); } });
 $('fs').addEventListener('submit', validerSeance);
 $('fp').addEventListener('submit', N.fiche.valider);
 for (const d of document.querySelectorAll('dialog')) { d.addEventListener('close', () => { if (d.id === 'feuille') ui.feuille = false; if (d.id === 'd-muscu') { MA.arreter(); ui.m.corr = null; } if (d.id === 'd-nage') NA.arreter(); if (d.id === 'd-recit') RE.arreter(); }); d.addEventListener('click', ev => { if (ev.target === d) d.id === 'd-produit' ? N.actions['produit-fermer']() : fermer(); }); }
@@ -261,7 +276,7 @@ function partir(garde) {
   if (garde && garde.v === 1) reprise = garde.seance || null;
   const h = location.hash.slice(1); if (h in VUES) ui.vue = h; if (!(ui.vue in VUES)) ui.vue = 'jour';
   const reprendre = ui.feuille; ui.feuille = false; rendre(); MA.rouvrir(); setTimeout(() => { patience = true; demander(); }, 12000);
-  alim.charger().then(() => { etat.produits = alim.produits; demander(); requestAnimationFrame(() => { if (reprendre) ouvrir(ui.f); if (garde && garde.recit && ui.recit) RE.ouvrir({ date: ui.recit.date }); if (garde && garde.fiche) N.fiche.rouvrir(garde.fiche); }); }).catch(() => bulle('Les aliments n\'ont pas pu être chargés. Recharge la page.'));
+  alim.charger().then(() => { etat.produits = alim.produits; demander(); requestAnimationFrame(() => { if (reprendre) ouvrir(ui.f); if (garde && garde.recit && ui.recit) RE.ouvrir({ date: ui.recit.date }); if (garde && garde.fiche) N.fiche.rouvrir(garde.fiche); }); setTimeout(() => alim.completer().catch(() => {}), 1500); }).catch(() => bulle('Les aliments n\'ont pas pu être chargés. Recharge la page.'));
   coros.ouvrir().then(async m => { strava.ouvrir(m); if (m) { etat.intervals = await coros.intervals(); demander(); } });
   stock.ouvrir(); ouvrirIA(); D.use('tts').then(v => { if (v) RE.voix(v); }); D.use('downloads').then(d => { NA.telecharger(d); const b = $('p-emporter-fichier'); if (b) b.hidden = !d; });
   D.use('dictation').then(d => { const c = d && D.canaux(d); N.dictee(c && c('repas')); NA.dictee(c && c('nage')); RE.dictee(c && c('recit')); MA.dictee(c && c('muscu')); });

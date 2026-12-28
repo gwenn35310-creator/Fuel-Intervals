@@ -5,7 +5,7 @@
      auj 'AAAA-MM-JJ', now (minutes depuis minuit),
      profilCoros, forme, poids [{j,kg}], sante {jour:{actives}}, seances [faites], anciennes [90 jours, pour les habitudes], strava [30 jours, tous sports], stravaLu,
      calendrier [], plan {seances}, reglages {}, repas [{id,date,hm,type,seance,items,saute}],
-     ajust {idSeance:{statut,debut,min,kcal,ajeun,ressenti,nage}}, manuelles [{id,date,sport,nom,debut,min,km,kcal,effort,segments,ressenti,nage}], jours {date:{complet}},
+     ajust {idSeance:{statut,debut,min,kcal,ajeun,ressenti,nage}}, manuelles [{id,date,sport,nom,debut,min,km,kcal,effort,segments,ressenti,nage}], jours {date:{complet, eau:{ml, tout}}},
      produits [catalogue], } */
 (function (racine) {
 'use strict';
@@ -119,6 +119,13 @@ function creer(e) {
     return c;
   });
 
+  /* ───── Boire : ce qui est dans les repas, et ce qui est dit pour la journée ───── */
+  /* eau.tout : l'athlète a donné le total du jour, boissons des repas comprises. Sinon, ce qu'il a bu à côté s'y ajoute. */
+  const boire = (date, S, R0) => {
+    const d = ((e.jours && e.jours[date]) || {}).eau || {}, L = R0.flatMap(r => r.items || []), repas = Math.round(somme(L, M.aBoire)), dit = d.ml > 0 ? d.ml : 0, tout = !!(d.tout && dit), bu = tout ? Math.max(dit, repas) : dit + repas, c = M.eauJour(q, S);
+    return { ...c, bu, dit, tout, repas, aliments: Math.round(somme(L, i => M.aBoire(i) ? 0 : +i.eau || 0)), reste: Math.max(0, c.cible - bu), etat: !bu ? 'vide' : bu > c.cible + 1500 && bu > 1.5 * c.cible ? 'trop' : bu >= 0.9 * c.cible ? 'ok' : date === e.auj && e.now < 1290 ? 'encours' : bu >= 0.65 * c.cible ? 'juste' : 'manque' };
+  };
+
   /* ───── Une journée complète ───── */
   const jour = date => une('j' + date, () => {
     const passe = date < e.auj, auj = date === e.auj, futur = date > e.auj, t = passe ? 1e9 : futur ? -1 : e.now;
@@ -172,7 +179,7 @@ function creer(e) {
     const mange = M.total(R0.flatMap(r => r.items || [])), aNote = R0.some(r => (r.items || []).length);
     const net = somme(S, s => s.a.net);
     const events = manges.map(r => ({ t: r.t, k: r.tot.k })).concat(R0.filter(r => r.type === 'pendant').map(r => ({ t: r.t, k: r.tot.k })));
-    return { date, passe, auj, futur, seances, ecartees: seancesDe(date).ecartees, cible: c, creneaux, mange, note: aNote, complet: fini, net, course: course(date),
+    return { date, passe, auj, futur, seances, ecartees: seancesDe(date).ecartees, cible: c, creneaux, mange, eau: boire(date, S, R0), note: aNote, complet: fini, net, course: course(date),
       dispo: fini && aNote ? M.disponibilite(mange.k, net, q) : null, deficit: fini && aNote ? M.deficitHoraire(q, events, S.map(s => ({ t: s.debut, min: s.min, a: s.a }))) : null };
   });
 

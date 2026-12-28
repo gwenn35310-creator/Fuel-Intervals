@@ -149,6 +149,22 @@ function eauHeure(kcalMin, q, s) {
   return { sueur, mlh, sodiumH: long ? Math.round(sueur * (q.sodium || 900) * 0.55 / 50) * 50 : 0, selUtile: s.min >= 300 };
 }
 
+/* ───────── L'eau de la journée ───────── */
+/* Référence européenne pour une activité modérée, eau des aliments comprise : 2,5 l chez l'homme, 2 l chez la femme (EFSA 2010). En France, les aliments
+   en apportent 35 à 38 % (Armstrong et Johnson 2018) : le reste est à boire, plus la sueur estimée des séances. s.a : la séance analysée. En ml. */
+const EAU_JOUR = { h: 2500, f: 2000 }, EAU_ALIMENTS = 0.35, cent = x => Math.round(x / 100) * 100;
+function eauJour(q, S) {
+  const base = cent((EAU_JOUR[q.sexe] || 2250) * (1 - EAU_ALIMENTS)), sueur = cent(somme(S, s => s.min > 0 && s.a ? eauHeure(s.a.kcal / s.min, q, s).sueur * s.min / 60 * 1000 : 0));
+  return { base, sueur, cible: base + sueur };
+}
+/* Ce qu'une ligne du journal donne à boire, en ml. Soupes, laitages à la cuillère, fruits, poudres et alcools n'en sont pas. */
+const LIQUIDE = /^(?:eau\b|jus\b|nectar|cafe|the\b|thes\b|infusion|tisane|lait\b|boisson|cola\b|coca|soda|limonade|sirop.*dilue|smoothie|chocolat chaud|yaourt a boire|kefir|kombucha|bouillon)/, PAS_LIQUIDE = /poudre|concentre|sec\b|alcool/;
+function aBoire(i) {
+  if (!i) return 0; if ((i.src === 'produit' || i.src === 'perso') && i.eau >= 100) return i.eau; if (i.src === 'produit') return 0;
+  const n = String(i.nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); if (!LIQUIDE.test(n) || PAS_LIQUIDE.test(n)) return 0;
+  return i.src === 'ciqual' ? (i.eau >= 0.75 * i.g ? i.eau : 0) : +i.g || 0;
+}
+
 /* Avant : 1 à 4 g/kg dans les 4 h, proportionné au travail prévu.
    matin : séance trop proche du réveil pour un vrai repas. */
 function cibleAvant(s, a, q, o = {}) {
@@ -449,6 +465,6 @@ function provisions(P, o) { // bidons et gels à préparer, toutes parties confo
 /* Cafés, gels caféinés : 3 mg/kg est l'ordre de grandeur étudié avant une course. */
 const cafeineRepere = q => Math.round(3 * q.poids / 10) * 10;
 
-racine.Moteur = { K, borne, lerp, somme, profil, metabolismeRepos, kcalEstimees, partGlucides, rer, analyserSeance, ciblePendant, plafondHeure, cibleAvant, poidsAvant, cibleApres, avantBloc, apresBloc, ENCHAINE, eauHeure, calerCreneaux,
+racine.Moteur = { K, borne, lerp, somme, profil, metabolismeRepos, kcalEstimees, partGlucides, rer, analyserSeance, ciblePendant, plafondHeure, cibleAvant, poidsAvant, cibleApres, avantBloc, apresBloc, ENCHAINE, eauHeure, eauJour, aBoire, calerCreneaux,
   cibleJour, niveauJour, niveauRepas, repartir, capacites, simuler, tauRepas, total, zero, disponibilite, etatDispo, deficitHoraire, verdict, idee, planPendant, planCourse, ciblePendantCourse, provisions, cafeineRepere };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

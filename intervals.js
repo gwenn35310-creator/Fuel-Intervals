@@ -128,7 +128,8 @@ async function relier(k) { const r = await essayer(k); if (!r.ok) return r; cle 
 async function delier() { cle = qui = null; brut = {}; etat.erreurs = {}; etat.lus = {}; etat.intervals = false; etat.calendrier = []; etat.plan = null; await S.effacer('divers', 'cle-intervals'); for (const n in LECTURES) await S.effacer('divers', 'intervals-' + n); assembler(); maj(); }
 
 /* ───────── Envoyer ───────── */
-const totaux = (date, m) => appel('/athlete/0/wellness/' + date, { methode: 'PUT', json: { kcalConsumed: Math.round(m.k), carbohydrates: Math.round(m.G), protein: Math.round(m.P), fatTotal: Math.round(m.L) } });
+/* m : les totaux des repas, ou null. eau : ce qui a été bu, en ml, ou null. Le volume d'eau d'Intervals est en litres. */
+const totaux = (date, m, eau = null) => appel('/athlete/0/wellness/' + date, { methode: 'PUT', json: { ...(m ? { kcalConsumed: Math.round(m.k), carbohydrates: Math.round(m.G), protein: Math.round(m.P), fatTotal: Math.round(m.L) } : {}), ...(eau != null ? { hydrationVolume: Math.round(eau / 10) / 100 } : {}) } });
 const activite = (id, champs) => appel('/activity/' + encodeURIComponent(id), { methode: 'PUT', json: champs });
 async function deposer(fichier, nomFichier, titre) {
   const f = new FormData(); f.append('file', new Blob([fichier], { type: 'application/octet-stream' }), nomFichier); const r = await appel('/athlete/0/activities?name=' + encodeURIComponent(titre) + '&device_name=' + encodeURIComponent('Fuel Intervals'), { methode: 'POST', corps: f, delai: 60000 }), l = r && Array.isArray(r.activities) ? r.activities : []; return (l[0] && l[0].id) || (r && r.id) || null;

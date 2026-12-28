@@ -53,6 +53,9 @@ const REF = {
   jay24: ['Jay, 2024', '10.1152/japplphysiol.00831.2023', 'Jay et coll., 2024. Prédire la sueur à l\'effort. J Appl Physiol'],
   cubbin22: ['McCubbin, 2022', '10.1080/17461391.2022.2083526', 'McCubbin, 2022. Faut-il remplacer le sel pendant un marathon. Eur J Sport Sci'],
   cubbin25: ['McCubbin, 2025', '10.1186/s44410-025-00011-9', 'McCubbin, 2025. Sodium et endurance, état des connaissances. Performance Nutrition'],
+  efsa10: ['EFSA, 2010', '10.2903/j.efsa.2010.1459', 'EFSA, 2010. Apports de référence en eau. EFSA Journal'],
+  arm18: ['Armstrong et Johnson, 2018', '10.3390/nu10121928', 'Armstrong et Johnson, 2018. Combien d\'eau par jour, revue. Nutrients', 1],
+  dermott17: ['McDermott, 2017', '10.4085/1062-6050-52.9.02', 'McDermott et coll., 2017. Boire quand on s\'entraîne, position de la NATA. J Athl Train'],
   reds23: ['CIO, 2023', '10.1136/bjsports-2023-106994', 'Mountjoy et coll., 2023. Consensus du CIO sur le REDs. Br J Sports Med'],
   torst18: ['Torstveit, 2018', '10.1123/ijsnem.2017-0337', 'Torstveit et coll., 2018. Déficit au fil de la journée chez l\'athlète. Int J Sport Nutr Exerc Metab'],
   carlsohn12: ['Carlsohn, 2012', '10.1123/ijsnem.22.6.438', 'Carlsohn et coll., 2012. Glucides mangés par des triathlètes juniors d\'élite. Int J Sport Nutr Exerc Metab'],
@@ -173,6 +176,13 @@ function pourquoiJour(J, q) {
   return pli('jour', 'D\'où vient cette cible ?', L);
 }
 
+/* L'eau de la journée : la base, la sueur, et leurs limites. */
+function pourquoiEau(J, q) {
+  const x = J.eau, l = ml => g1(ml / 1000) + ' litre' + (ml >= 2000 ? 's' : ''), L = [point('La base', 2, 'Pour une activité modérée, ' + (q.sexe === 'f' ? '2 litres par jour chez la femme' : '2,5 litres par jour chez l\'homme') + ', eau des aliments comprise (' + cite('efsa10') + '). En France, les aliments en apportent 35 à 38 % (' + cite('arm18') + ') : il reste environ ' + l(x.base) + ' à boire. Cette référence vient surtout de ce que les gens boivent : le besoin exact de chacun n\'est pas connu.')];
+  if (x.sueur) L.push(point('Tes séances', 1, 'Environ ' + l(x.sueur) + ' de sueur, d\'après l\'énergie dépensée et la saison. Une prédiction se trompe facilement de 0,4 litre par heure (' + cite('jay24') + ') : ta mesure, dans le profil, la remplace.'));
+  L.push(point('Pas plus que ta soif', 2, 'Boire trop présente aussi un risque : le sodium du sang se dilue (' + cite('dermott17') + '). Prends ce chiffre comme un repère, pas comme un quota.')); return pli('eau', 'D\'où vient ce repère ?', L);
+}
+
 /* ───────── Méthode : le tableau des études ───────── */
 /* Une seule échelle pour toutes : l'écart à la mesure, de −40 à +40 %. Bande : écart habituel entre athlètes. */
 const MAX = 40, place = x => (50 + 50 * Math.max(-1, Math.min(1, 100 * x / MAX))).toFixed(1) + '%';
@@ -190,5 +200,5 @@ function resume() {
 }
 const sources = () => Object.values(REF).sort((a, b) => a[2].localeCompare(b[2], 'fr')).map(([, d, t, lu]) => '<li><a href="' + lien(d) + '">' + t + '</a> <small class="lu">' + (lu ? 'article complet' : 'résumé') + '</small></li>').join('');
 
-racine.Preuves = { REF, cite, NIVEAU, etiq, comparer, consensus, pourquoi, pourquoiJour, fourchette, tableau, resume, sources, labos };
+racine.Preuves = { REF, cite, NIVEAU, etiq, comparer, consensus, pourquoi, pourquoiJour, pourquoiEau, fourchette, tableau, resume, sources, labos };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

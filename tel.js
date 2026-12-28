@@ -80,21 +80,22 @@ racine.addEventListener('sourd', ev => { const t = ev.detail; for (const [d, i] 
 /* Totaux de repas dans le bien-être du jour ; ressenti et glucides pris pendant, dans l'activité. Un envoi raté repart plus tard. */
 let envois = {}, minuterie = null, occupe = false, dernier = null; const RIEN = '0|0|0|0', permis = () => I.relie() && L.etat.reglages.envoi !== false;
 const programmer = (ms = 3500) => { clearTimeout(minuterie); minuterie = setTimeout(envoyer, ms); };
-SRC.ecrit = genre => { if (['repas', 'seances'].includes(genre)) programmer(); };
-const somme4 = J => J.note ? [J.mange.k, J.mange.G, J.mange.P, J.mange.L].map(Math.round).join('|') : RIEN;
+SRC.ecrit = genre => { if (['repas', 'seances', 'jours'].includes(genre)) programmer(); };
+/* Ce qui est parti pour un jour : les quatre totaux, puis l'eau s'il y en a. */
+const somme4 = J => (J.note ? [J.mange.k, J.mange.G, J.mange.P, J.mange.L].map(Math.round).join('|') : RIEN) + (J.eau.bu ? '|' + J.eau.bu : '');
 function champsActivite(s) { const a = L.etat.reglagesSeances.find(x => x.id === s.id), c = {}; if (a && a.ressenti > 0) c.icu_rpe = a.ressenti; if (s.pendant.repas.length) c.carbs_ingested = Math.round(s.pendant.mange); return c; }
 function aEnvoyer() {
   const l = []; if (!L || !L.K() || !permis()) return l;
-  for (let i = 0; i <= 14; i++) { const d = C.decaler(L.etat.auj, -i), J = L.K().jour(d), s = somme4(J), k = 'j' + d; if (J.note ? envois[k] !== s : envois[k] && envois[k] !== s) l.push({ k, s, d, m: J.note ? J.mange : { k: 0, G: 0, P: 0, L: 0 } }); for (const x of J.seances) if (x.icu && !x.fermee && x.statut === 'faite') { const c = champsActivite(x), t = JSON.stringify(c); if (t !== '{}' && envois['a' + x.icu] !== t) l.push({ k: 'a' + x.icu, s: t, d, icu: x.icu, c }); } }
+  for (let i = 0; i <= 14; i++) { const d = C.decaler(L.etat.auj, -i), J = L.K().jour(d), s = somme4(J), k = 'j' + d, a = envois[k] || '', plein = a.split('|').slice(0, 4).some(x => +x > 0); if (J.note || J.eau.bu ? a !== s : a && a !== s) l.push({ k, s, d, m: J.note ? J.mange : plein ? { k: 0, G: 0, P: 0, L: 0 } : null, eau: J.eau.bu || (a.split('|').length > 4 ? 0 : null) }); for (const x of J.seances) if (x.icu && !x.fermee && x.statut === 'faite') { const c = champsActivite(x), t = JSON.stringify(c); if (t !== '{}' && envois['a' + x.icu] !== t) l.push({ k: 'a' + x.icu, s: t, d, icu: x.icu, c }); } }
   return l;
 }
 async function envoyer() {
   if (occupe || !L) return; const l = aEnvoyer(); if (!l.length) return; occupe = true; dernier = null;
-  try { for (const x of l) { try { x.icu ? await I.activite(x.icu, x.c) : await I.totaux(x.d, x.m); envois[x.k] = x.s; envois.t = Date.now(); } catch (e) { dernier = e; if (['erreur', 'introuvable'].includes(e.code)) envois[x.k] = x.s; else break; } } await S.ecrire('divers', 'envois', envois).catch(() => {}); } finally { occupe = false; L.demander(); }
+  try { for (const x of l) { try { x.icu ? await I.activite(x.icu, x.c) : await I.totaux(x.d, x.m, x.eau); envois[x.k] = x.s; envois.t = Date.now(); } catch (e) { dernier = e; if (['erreur', 'introuvable'].includes(e.code)) envois[x.k] = x.s; else break; } } await S.ecrire('divers', 'envois', envois).catch(() => {}); } finally { occupe = false; L.demander(); }
   if (dernier && ['reseau', 'trop'].includes(dernier.code)) programmer(90000);
 }
 SRC.envoi = J => {
-  const copie = btn('copier', 'Copier', 'fin'); if (!I.relie()) return '<div class="rang">' + btn('t-cle', 'Relier Intervals') + copie + '</div>'; if (L && L.etat.reglages.envoi === false) return '<div class="rang"><p class="info">L\'envoi à Intervals est coupé dans ton profil.</p>' + copie + '</div>'; if (!J.note) return '';
+  const copie = btn('copier', 'Copier', 'fin'); if (!I.relie()) return '<div class="rang">' + btn('t-cle', 'Relier Intervals') + copie + '</div>'; if (L && L.etat.reglages.envoi === false) return '<div class="rang"><p class="info">L\'envoi à Intervals est coupé dans ton profil.</p>' + copie + '</div>'; if (!J.note && !J.eau.bu) return '';
   const fait = envois['j' + J.date] === somme4(J); return '<div class="rang"><p class="info etat-envoi">' + V.icone(fait ? 'ok' : 'avenir') + (fait ? 'Tes totaux du jour sont dans Intervals.' : occupe ? 'Envoi à Intervals…' : dernier ? esc(dernier.message) + ' L\'envoi repartira tout seul.' : 'Envoi à Intervals dans un instant.') + '</p>' + copie + '</div>';
 };
 /* Une natation racontée devient une vraie activité dans Intervals, avec ses longueurs et ses repos. */
@@ -129,12 +130,13 @@ racine.addEventListener('ia-compte', () => L && L.demander());
 /* ───────── Données : reprendre, sauvegarder, effacer ───────── */
 function ouvrirDonnees() { $('td-texte').value = ''; $('td-info').className = 'info'; $('td-info').textContent = ''; double('td-texte'); if (!$('d-donnees').open) $('d-donnees').showModal(); }
 async function importer(texte) {
-  const x = await T.deballer(texte), n = { repas: 0, garde: 0 }; for (const k in x.docs) {
+  const x = await T.deballer(texte), n = { repas: 0, produits: 0, garde: 0 }; for (const k in x.docs) {
     const p = BASE + (k === 'profil' ? 'profil' : 'listes/' + k), a = (await S.db.doc(p).get()), d = a.exists ? a.data() : null; if (k === 'profil') { await S.mettre(p, { ...x.docs[k], ...(d || {}) }); continue; }
-    if (d && String(d.maj || '') >= String(x.docs[k].maj || '')) { n.garde++; continue; } await S.mettre(p, x.docs[k]); if (k.startsWith('repas/')) n.repas++;
+    if (d && k.startsWith('jours/')) { const b = x.docs[k].eau, a = d.eau; await S.mettre(p, { ...x.docs[k], ...d, ...(b && (!a || String(b.maj || '') > String(a.maj || '')) ? { eau: b } : {}) }); continue; } // « tout est noté » et l'eau se complètent
+    if (d && String(d.maj || '') >= String(x.docs[k].maj || '')) { n.garde++; continue; } await S.mettre(p, x.docs[k]); if (k.startsWith('repas/')) n.repas++; if (k.startsWith('produits/')) n.produits++;
   }
   if (x.importees) await I.reprendre(x.importees); const h = x.importees || { seances: [], muscu: [] }, m = (q, s, p) => q ? V.nb(q) + ' ' + (q > 1 ? p : s) : ''; programmer(6000);
-  return 'Repris : ' + ([m(n.repas, 'repas', 'repas'), m(h.seances.length, 'séance', 'séances'), m(h.muscu.length, 'séance de muscu', 'séances de muscu')].filter(Boolean).join(', ') || 'tes réglages') + '.';
+  return 'Repris : ' + ([m(n.repas, 'repas', 'repas'), m(n.produits, 'aliment', 'aliments'), m(h.seances.length, 'séance', 'séances'), m(h.muscu.length, 'séance de muscu', 'séances de muscu')].filter(Boolean).join(', ') || 'tes réglages') + '.';
 }
 /* Le texte est lu dès qu'il est collé. Ce qui se passe est écrit en clair, et une réussite mène à la journée reprise. */
 let lecture = false; const patience = ms => new Promise((_, ko) => setTimeout(() => ko(new Error('Ça prend trop de temps. Ferme l\'appli, rouvre-la et réessaie.')), ms));
