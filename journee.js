@@ -100,6 +100,10 @@ function fondre(a, b) {
   const nom = a.certain ? a : b.certain ? b : a.type ? a : b; return { ...a, ...b, type: nom.type, certain: !!nom.certain, rel: a.rel || b.rel, sport: a.sport || b.sport, part: a.part || b.part, jour: a.jour || b.jour, min: a.min ?? b.min, i: a.i, j: b.j };
 }
 
+/* « un shaker après la muscu », « une barre avant le vélo » : un en-cas, pas le déjeuner. L'appli demandera encore le vrai repas. */
+const PETIT = /\b(?:whey|shakers?|proteines?|gels?|barres?|compotes?|pom'?potes?|bananes?|pommes?(?! de terre)|poires?|oranges?|clementines?|kiwis?|dattes?|abricots?|raisins?|fruits?|amandes?|noix|noisettes?|cajou|oleagineux|laits?|yaourts?|skyrs?|fromage blanc|petits? suisses?|chocolats?|biscuits?|cookies?|gateaux? secs?|boissons?|recup|recuperation|eau|jus|smoothies?|cafes?|the|galettes? de riz|gourdes?|bidons?|creatine|bcaa)\b/, REPAS = /\b(?:pates|riz(?! souffle)|semoule|quinoa|poulet|dinde|viande|steak|jambon|poisson|saumon|thon|oeufs?|omelette|salade|pizza|sandwich|burger|soupe|legumes|patates|frites|puree|lentilles|cereales|muesli|tartines?|pain|avoine|porridge)\b/;
+const enCas = x => { const L = plat(x).split(/,|\bet\b|\bavec\b|\bplus\b/).map(y => y.trim()).filter(Boolean); return L.length > 0 && L.length < 5 && L.every(y => PETIT.test(y.replace(/galettes? de riz/, 'biscuit')) && !REPAS.test(y.replace(/galettes? de riz|pain au lait|barres? (?:de |aux )?cereales?/, ''))); };
+
 /* Un effort dit avec des mots, sur l'échelle de 1 à 10. */
 const enNote = x => /tres,? (?:tres )?facile|(?:hyper|super) facile/.test(x) ? 1 : /facile|tranquille|cool|leger/.test(x) ? 2 : /moder|moyen/.test(x) ? 3 : /(?:un peu|assez|plutot) (?:dur|difficile)/.test(x) ? 4 : /(?:tres|hyper|super|vraiment|trop) (?:dur|difficile)|horrible/.test(x) ? 7 : /a fond|a bloc|maximal/.test(x) ? 10 : 5;
 const EFFORT = new RegExp('\\b(?:et |puis |mais )?' + DET + SPORT + QUAND + '(?:,? (?:c\'etait|etait|ca a ete)| ?:|,)? (?:(?:vraiment|plutot|assez|hyper|super|tres|un peu|trop) )*(?:facile|tranquille|cool|legere?|moderee?|moyen(?:ne)?|dure?|difficile|a fond|a bloc|maximale?|horrible)\\b(?= ?(?:[,.;\\n]|$|et |mais |j\'|on |puis |le |la |ma |mon ))', 'g');
@@ -120,6 +124,10 @@ function modeles(t) {
   for (const m of p.matchAll(/(?:\bet|\bpuis|,) (un|une|deux|trois|\d)(?= (?:pendant|sur le velo|avant|apres|en courant|en roulant)\b)/g)) L.push([m.index + m[0].length, m.index + m[0].length, ' copiemot']);
   for (const m of p.matchAll(/\b(?:un|une) (?:a )?(?:tou(?:te)?s? les|chaque) (?:\d+ ?)?(?:minutes?|min|mn|heures?|h|quarts? d'heure|demi[- ]heures?|km|kilometres?|bornes)\b/g)) L.push([m.index, m.index + m[0].length, '']); // « 3 gels, un toutes les 30 minutes » : le compte est déjà dit
   for (const m of p.matchAll(new RegExp('\\b(?:environ |a peu pres )?(?:\\d+|' + MOTNB + '(?:[ -]' + MOTNB + ')*) ?(?:minutes?|min|mn|heures?|h)(?: et (?:demie?|quart))? (?=(?:avant|apres) )', 'g'))) L.push([m.index, m.index + m[0].length, '']); // « trente minutes avant la course »
+  for (const m of p.matchAll(/(?:\b(?:a|pour|en|pendant|avant|lors de) )?(?:\bl')?\b(?:apero|aperitif)s?\b/g)) { // « à l'apéro » : avant le dîner, sauf si on parle déjà d'un repas
+    if (!/^(?:a |pour |en |pendant |avant |lors |l')/.test(m[0]) && !/(?:^|[.,;\n]|\bet)\s*$/.test(p.slice(0, m.index))) continue; const d = Math.max(p.lastIndexOf('\n', m.index), p.lastIndexOf('. ', m.index)) + 1, f = p.slice(m.index).search(/\n|\. /), phrase = p.slice(d, f < 0 ? p.length : m.index + f);
+    L.push([m.index, m.index + m[0].length, /\b(?:midi|dejeuner|soir|diner|gouter|apres[- ]midi|\d{1,2}h\d\d)\b/.test(phrase) ? ' ' : 'ce soir ']);
+  }
   L.sort((a, b) => b[0] - a[0]); for (const [a, b, x] of L) t = t.slice(0, a) + x + t.slice(b); return t;
 }
 /* Le dernier aliment d'un texte, sans sa quantité : « deux gels et une banane » → « banane ». */
@@ -229,7 +237,7 @@ function lire(texte, o) {
     if (x.rel === 'pendant') { r.type = 'pendant'; r.seance = une ? une.id : null; if (!une) r.choix = seance.map(y => y.id); r.hm = null; r.dite = true; }
     else {
       if (x.rel && une && !r.hm) { r.hm = hm(x.rel === 'avant' ? une.debut - (x.juste ? 15 : 45) : une.fin + 15); r.dite = true; } else if (x.rel && !une && !x.type) sur = false;
-      if (r.hm && !x.certain) { const n = +r.hm.slice(0, 2) * 60 + +r.hm.slice(3), m = momentDe(n, o.H); r.type = x.type === 'petitdej' && m === 'collation' && n < 600 ? 'petitdej' : m; }
+      if (r.hm && !x.certain) { const n = +r.hm.slice(0, 2) * 60 + +r.hm.slice(3); let m = momentDe(n, o.H); if (x.rel && !x.type && enCas(tx)) m = m === 'dejeuner' ? 'collation' : m === 'diner' ? 'gouter' : m; r.type = x.type === 'petitdej' && m === 'collation' && n < 600 ? 'petitdej' : m; }
     }
     if (r.type === 'pendant' && une) { const d = une.fin - une.debut; r.texte = r.texte.replace(/\b(une?|\d+) ([a-zà-ÿ' ]{3,40}?) (?:toutes? les (\d{1,3}) ?(?:min(?:utes?)?|mn)|toutes? les (?:(demi)[- ])?heures?|par heure|(?:à |a )?chaque (?:(demi)[- ])?heure)/gi, (y, q, quoi, min, d1, d2) => { const pas = min ? +min : d1 || d2 ? 30 : 60, par = /par heure/i.test(y); return (+q || 1) * Math.max(1, par ? Math.round(d / 60) : Math.ceil(d / pas) - 1) + ' ' + quoi; }); } // le compte d'après la durée de la séance
     if (x.saute && !tx) r.saute = true; if (!r.texte && !r.saute) continue;

@@ -40,6 +40,7 @@ const REDIRE = [
 /* ───────── Des mots justes, mais pas ceux qu'on a dits ───────── */
 const PART = '(du|de|des|de la|un|une|le|avec|deux|trois|quatre|cinq|six|\\d+|g|grammes?|grammes? de|g de|boîtes? de|boite de|tranches? de|morceaux? de|bouts? de|bol de|assiette de|pots? de)';
 const HOMOPHONES = [
+  [re(DEBUT + 'quatre[- ]quarts?' + FIN), '$1quatrequart'], [re(DEBUT + 'm ?(?:&|et|n|and) ?m\'?s?' + FIN), '$1mms'], [re(DEBUT + '(?:un |des )?(?:babibel|baby ?bell?|babybell)s?' + FIN), '$1babybel'],
   [re(DEBUT + 'pâtés?' + FIN), '$1patée'], // sans les accents, un pâté deviendrait des pâtes
   [re(DEBUT + '(\\d+ ?|une? )?(?:c\\. ?(?:à|a)\\.? ?|c(?:à|a))(?:s(?:oupe)?)\\.?' + FIN), '$1$2cuillère à soupe'], [re(DEBUT + '(\\d+ ?|une? )?(?:c\\. ?(?:à|a)\\.? ?|c(?:à|a))(?:c(?:afé|afe)?)\\.?' + FIN), '$1$2cuillère à café'],
   [re(DEBUT + 'pattes' + FIN), '$1pâtes'], [re('(pois|poids) chiches?' + FIN), 'pois chiches'], [re('petits? poids' + FIN), 'petits pois'], [re('poids cassés?' + FIN), 'pois cassés'],
