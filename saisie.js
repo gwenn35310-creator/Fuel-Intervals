@@ -101,7 +101,7 @@ const ligneDe = (texte, a, alim, perso = []) => { const l = un(sansArticle(plat(
 /* Les aliments les plus proches de mots pas reconnus, pour en choisir un d'un geste. */
 function proches(texte, alim, perso = [], n = 5, vus = null) {
   const b = sansArticle(plat(texte)), nom = net(mesurer(b).reste || b) || b, L = [], cles = new Set(), ajoute = l => { for (const a of l || []) { const k = a.src + a.code; if (a && !cles.has(k)) { cles.add(k); L.push(a); } } }, r = reparer(nom, alim, perso, true);
-  for (const x of [nom, r]) { if (!x) continue; const c = complet(x, alim, perso); ajoute(alim.trouver(x, perso, 4, vus)); ajoute(c && c.liste); } const M = mots1(r || nom).filter(m => m.length > 3 && !LIENS.test(m) && !muet(m)); for (const m of M) ajoute(alim.trouver(m, perso, 3, vus)); return L.slice(0, n);
+  for (const x of [nom, r]) { if (!x) continue; const c = complet(x, alim, perso); ajoute(alim.trouver(x, perso, 4, vus)); ajoute(c && c.liste); } const M = mots1(r || nom).filter(m => m.length > 3 && !LIENS.test(m) && !muet(m)); for (const m of M) ajoute(alim.trouver(m, perso, 3, vus)); return (/\bpates\b/.test(nom) ? L.filter(x => !/^Pâte /.test(x.nom)) : L).slice(0, n);
 }
 /* Renvoie { bouts, lignes, inconnus, choix }. Une liste n'est « comprise » que si inconnus et choix sont vides.
    choix : « 2 gels maurten » quand la marque a plusieurs gels → { i, texte, n, options: [[aliment, quantité]…] }. */
