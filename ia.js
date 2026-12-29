@@ -18,7 +18,7 @@ const panne = (code, x) => Object.assign(new Error(code), { code, detail: String
 async function reduire(blob, cote = COTE, qualite = 0.85) {
   let i; try { i = await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch { try { i = await createImageBitmap(blob); } catch { throw panne('image_rejected'); } }
   const k = Math.min(1, cote / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(i.width * k)); c.height = Math.max(1, Math.round(i.height * k)); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); if (i.close) i.close();
-  const b = await new Promise(r => c.toBlob(r, 'image/jpeg', qualite)); if (!b) throw panne('image_rejected'); return b;
+  const b = await new Promise(r => c.toBlob(r, 'image/jpeg', qualite)); c.width = c.height = 0; if (!b) throw panne('image_rejected'); return b;
 }
 const base64 = b => new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.onerror = () => ko(panne('image_rejected')); f.readAsDataURL(b); });
 

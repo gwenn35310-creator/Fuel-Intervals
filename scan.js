@@ -12,17 +12,18 @@ const lecteur = () => module ||= new Promise((ok, ko) => {
 /* Le dernier chiffre d'un code-barres vérifie les autres : un code mal lu se voit. */
 const juste = c => /^(?:\d{8}|\d{12,13})$/.test(c) && [...c].reverse().reduce((s, x, i) => s + +x * (i % 2 ? 3 : 1), 0) % 10 === 0;
 const ESSAIS = [[1, 0], [0.5, 0], [0.5, 20], [0.5, -20], [0.7, 33], [0.7, -33], [0.35, 0], [0.35, 45], [0.7, 12], [0.7, -12], [1, 25], [1, -25]];
-function tourner(i, k, a) {
-  const w = i.width * k, h = i.height * k, r = Math.abs(a) * Math.PI / 180, c = document.createElement('canvas'); c.width = Math.round(w * Math.cos(r) + h * Math.sin(r)); c.height = Math.round(w * Math.sin(r) + h * Math.cos(r)); const x = c.getContext('2d', { willReadFrequently: true });
+/* Une seule toile pour tous les essais, vidée à la fin : Safari compte la mémoire des toiles, et finit par en refuser. */
+function tourner(i, k, a, c) {
+  const w = i.width * k, h = i.height * k, r = Math.abs(a) * Math.PI / 180; c.width = Math.round(w * Math.cos(r) + h * Math.sin(r)); c.height = Math.round(w * Math.sin(r) + h * Math.cos(r)); const x = c.getContext('2d', { willReadFrequently: true });
   x.fillStyle = '#888'; x.fillRect(0, 0, c.width, c.height); x.translate(c.width / 2, c.height / 2); x.rotate(a * Math.PI / 180); x.drawImage(i, -w / 2, -h / 2, w, h); return x.getImageData(0, 0, c.width, c.height);
 }
 /* Le code d'une photo, ou null. Deux lectures doivent être d'accord ; une seule suffit si c'est la première, bien nette. */
 async function code(blob) {
   const Z = await lecteur(); let i; try { i = await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch { i = await createImageBitmap(blob); }
-  try {
-    const cote = Math.max(i.width, i.height), base = Math.min(1, 1600 / cote), vus = new Map(); for (const [n, [k, a]] of ESSAIS.entries()) { const l = await Z.readBarcodes(tourner(i, base * k, a), { formats: ['EAN-13', 'EAN-8', 'UPC-A'], tryHarder: true, maxNumberOfSymbols: 1 }), t = l[0] && l[0].text; if (!t || !juste(t)) continue; const v = (vus.get(t) || 0) + 1; vus.set(t, v); if (v > 1) return t; if (n > 7) break; }
+  const toile = document.createElement('canvas'); try {
+    const cote = Math.max(i.width, i.height), base = Math.min(1, 1600 / cote), vus = new Map(); for (const [n, [k, a]] of ESSAIS.entries()) { const l = await Z.readBarcodes(tourner(i, base * k, a, toile), { formats: ['EAN-13', 'EAN-8', 'UPC-A'], tryHarder: true, maxNumberOfSymbols: 1 }), t = l[0] && l[0].text; if (!t || !juste(t)) continue; const v = (vus.get(t) || 0) + 1; vus.set(t, v); if (v > 1) return t; if (n > 7) break; }
     return vus.size === 1 ? [...vus.keys()][0] : null;
-  } finally { if (i.close) i.close(); }
+  } finally { toile.width = toile.height = 0; if (i.close) i.close(); }
 }
 
 /* ───────── La fiche du produit ───────── */
