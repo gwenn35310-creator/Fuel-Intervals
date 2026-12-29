@@ -20,7 +20,7 @@ function creer(o) {
     s = seance(id); if (!s) return; const z = s.series; message = '';
     $('dn-texte').value = s.nage || (z ? (z.de === 'strava' ? z.texte : Nage.dire(z.liste).join('\n')) : ''); dit = lue = $('dn-texte').value; $('dn-seuil').value = etat.reglages.allureNage ? aLaMinute(etat.reglages.allureNage) : '';
     const n = o.K().seuilNage; $('dn-seuil').placeholder = aLaMinute(n.s); $('dn-seuil-e').textContent = etat.reglages.allureNage ? '' : n.de === 'series' ? 'Lue dans tes séries au seuil. Corrige-la si besoin.' : n.de === 'intervals' ? 'C\'est ton seuil dans Intervals. Corrige-le si besoin.' : 'Estimée d\'après ta VO2max. Corrige-la si besoin.';
-    $('dn-quoi').textContent = [V.relatif(o.ui().date, etat.auj) || V.jourCourt(o.ui().date), V.duree(s.min), s.km ? V.nb(s.km, 2) + ' km' : ''].filter(Boolean).join(', ');
+    $('dn-quoi').textContent = [V.relatif(o.ui().date, etat.auj) || V.jourCourt(o.ui().date), V.tempsDe(s), s.km ? V.nb(s.km, 2) + ' km' : ''].filter(Boolean).join(', ');
     $('dn-exemples').innerHTML = EXEMPLES.map(t => '<li>' + esc(t) + '</li>').join(''); rendre(); if (!$('d-nage').open) $('d-nage').showModal(); $('d-nage').querySelector('.d-corps').scrollTop = 0;
   }
   /* Ce qui est compris, et ce qui cloche avec la distance de la séance. */
@@ -53,7 +53,7 @@ function creer(o) {
   /* Le fichier : mêmes heure et durée que la séance Strava, pour qu'Intervals reconnaisse la même natation. */
   async function fichier(x, liste) {
     if (!bassin()) { if (!$('d-nage').open) ouvrir(x.id); info('Choisis d\'abord la longueur de ton bassin.'); $('dn-bassin').scrollIntoView({ block: 'nearest' }); return; }
-    const [a, m, j] = o.ui().date.split('-').map(Number), debut = new Date(a, m - 1, j, Math.floor(x.debut / 60), Math.round(x.debut % 60), x.sec || 0), min = x.ecoule > x.min ? x.ecoule : x.min;
+    const [a, m, j] = o.ui().date.split('-').map(Number), debut = new Date(a, m - 1, j, Math.floor(x.debut / 60), Math.round(x.debut % 60), x.sec || 0), min = x.nageMin ? x.min : x.ecoule > x.min ? x.ecoule : x.min;
     const d = Nage.derouler(liste, { seuil: o.K().seuilNage.s, min, m: x.km ? x.km * 1000 : null }), nom = 'natation-' + o.ui().date, f = Nage.fit({ debut, pas: d.pas, bassin: bassin(), kcal: x.a ? x.a.kcal : 0 });
     if (T.envoyerNage) { const y = await T.envoyerNage({ fit: f, zip: () => Nage.zip(nom + '.fit', f, debut), nom, seance: x }); o.bulle(y.texte); if ($('d-nage').open) info(y.ok ? '' : y.texte); return; }
     try { await dl.save({ filename: nom + '.zip', data: new Blob([Nage.zip(nom + '.fit', f, debut)], { type: 'application/zip' }) }); o.bulle('Fichier prêt : importe-le dans Intervals'); if ($('d-nage').open) info(''); }

@@ -49,8 +49,10 @@ function creer(e) {
   /* Allure au seuil : la tienne, sinon celle de tes dernières séries au seuil, sinon une estimation. */
   const seuilNage = R.allureNage > 0 ? { s: R.allureNage, de: 'toi' } : une('seuil', () => { const l = Nage.seuilLu(nages.map(a => ({ date: a.date, texte: aj('s' + a.id).nage ?? a.texte })).concat((e.anciennes || []).concat(e.seances).filter(a => a.sport === 'natation' && a.strava).map(a => ({ date: a.date, texte: aj(a.id).nage ?? a.texte }))).sort((a, b) => a.date < b.date ? 1 : -1)), c = (e.forme || {}).seuilNage; return l ? { ...l, de: 'series' } : c ? { s: c, de: 'intervals' } : { s: Nage.seuilEstime(q), de: 'estime' }; });
   /* Les séries écrites ici, sinon dans Strava, sinon celles du plan quand la distance colle. « nage » vide : l'athlète n'en veut pas. */
-  const decrire = s => {
-    if (s.sport !== 'natation' || s.nage === '') return s;
+  /* Une natation dure aussi ses récupérations. Intervals et Strava donnent le temps nagé, et à part le temps total : c'est le total qui compte, sauf s'il dépasse le double (montre oubliée). */
+  const entiere = s => s.sport === 'natation' && !s.dureeDite && s.ecoule > s.min + 0.5 && s.ecoule <= Math.max(s.min * 2, s.min + 20) && s.ecoule <= 300 ? { ...s, min: s.ecoule, nageMin: s.min } : s;
+  const decrire = brute => {
+    const s = entiere(brute); if (s.sport !== 'natation' || s.nage === '') return s;
     const lire = (t, de) => { const r = t && Nage.lire(t); return r && (de === 'toi' || !Nage.simple(r.series)) ? { texte: t, liste: r.series, m: r.m, de } : null; };
     const colle = s.source === 'plan' || (s.prevue && s.km && s.prevue.km && Math.abs(s.km / s.prevue.km - 1) < 0.15), x = lire(s.nage, 'toi') || lire(s.texte, 'strava') || (colle ? lire(s.description, 'plan') : null); if (!x) return s;
     const d = Nage.derouler(x.liste, { seuil: seuilNage.s, min: s.min, m: s.km ? s.km * 1000 : null });
@@ -60,7 +62,7 @@ function creer(e) {
   /* Séances d'un jour : faites, à venir, à confirmer, écartées. */
   const seancesDe = date => une('s' + date, () => {
     const passe = date < e.auj, auj = date === e.auj;
-    const regler = s => { const a = aj(s.id), b = s.prevue ? aj(s.prevue.id) : {}; return decrire({ ...s, debut: a.debut ?? s.debut, min: a.min ?? s.min, kcal: a.kcal ?? s.kcal, ajeun: !!(a.ajeun ?? s.ajeun), confort: a.confort, ressenti: a.ressenti ?? b.ressenti ?? s.ressenti ?? null, nage: a.nage ?? b.nage ?? s.nage ?? null, heureSure: s.heureSure || a.debut != null }); }; // ce qui a été dit d'une séance prévue suit la séance faite
+    const regler = s => { const a = aj(s.id), b = s.prevue ? aj(s.prevue.id) : {}; return decrire({ ...s, debut: a.debut ?? s.debut, min: a.min ?? s.min, dureeDite: a.min != null, kcal: a.kcal ?? s.kcal, ajeun: !!(a.ajeun ?? s.ajeun), confort: a.confort, ressenti: a.ressenti ?? b.ressenti ?? s.ressenti ?? null, nage: a.nage ?? b.nage ?? s.nage ?? null, heureSure: s.heureSure || a.debut != null }); }; // ce qui a été dit d'une séance prévue suit la séance faite
     const toi = (e.manuelles || []).filter(m => m.date === date).map(m => regler({ ...m, source: 'toi', heureSure: true, blocs: m.segments ? m.segments.filter(x => x.p).map(x => ({ min: x.min, p: x.p * (x.sport === 'natation' ? M.K.VO2_NAGE : 1) })) : null, statut: passe || (auj && m.debut + m.min <= e.now) ? 'faite' : 'prevue' }));
     const coros = e.seances.filter(s => s.date === date && s.min >= 8 && aj(s.id).statut !== 'pasfaite' && !(s.source === 'import' && (e.manuelles || []).some(m => m.date === date && m.sport === s.sport && Math.abs(m.debut - s.debut) <= 90))).map(s => ({ ...s, ...((e.puissances || {})[s.label]) }));
     /* Strava ajoute ce que Coros n'a pas, la natation surtout. Même moment : c'est la même séance. */
