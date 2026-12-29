@@ -76,7 +76,7 @@ function creer(o) {
     for (const x of r.ressentis) e.ressentis[x.seance] = x.note; Object.assign(e.roles, r.roles || {}); for (const x of r.sensations || []) e.sensations[x.seance] = x.v; for (const x of r.nages) if (Nage.lire(x.texte)) e.nages[x.seance] = x.texte; poserEau(r.eau); trier(); return reste;
   }
   /* L'eau dite pour la journée. Un total remplace ce qui était là, une quantité de plus s'y ajoute. */
-  const poserEau = x => { const e = E(); if (x) e.eau = x.tout || !e.eau ? { ml: x.ml, tout: x.tout } : { ml: e.eau.ml + x.ml, tout: e.eau.tout }; };
+  const poserEau = x => { const e = E(), a = jour().eau; if (x && x.tout && !x.jour && !e.eau && a.dit > 0 && x.ml <= a.bu) x = { ml: x.ml, tout: false }; /* « j'ai bu 1 litre », avec déjà 1,5 L de noté : c'est en plus */ if (x) e.eau = x.tout || !e.eau ? { ml: x.ml, tout: x.tout } : { ml: e.eau.ml + x.ml, tout: e.eau.tout }; };
   const AVANT = { petitdej: 'Au petit-déjeuner', collation: 'En collation', dejeuner: 'Au déjeuner', gouter: 'Au goûter', diner: 'Au dîner' };
   function rendreAuChamp(reste) {
     const G = new Map(); for (const { t, x } of reste) G.set(x, (G.get(x) || []).concat(t));

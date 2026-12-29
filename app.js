@@ -198,7 +198,7 @@ let eauOuverte = ''; // jour dont on écrit le total
 async function noterJour(date, x) { await stock.attendre('jours'); const a = etat.joursDoc.find(j => j.id === date), d = { ...(a ? nu(a) : {}), date, ...x }; if (!d.eau) delete d.eau; return await ecrire('jours', date, d) ? () => ecrire('jours', date, a ? nu(a) : null) : null; }
 async function noterEau(ml, tout) {
   const date = ui.date, x = K.jour(date).eau, n = Math.max(0, Math.round(tout ? ml : (x.tout ? x.bu : x.dit) + ml)), defaire = await noterJour(date, { eau: n ? { ml: n, ...(tout || x.tout ? { tout: true } : {}), maj: new Date().toISOString() } : null });
-  if (defaire) bulle(tout ? (n ? V.litres(n) + ' L notés pour la journée' : 'Eau de la journée effacée') : 'Noté : ' + (ml >= 1000 ? V.litres(ml) + ' L' : ml / 10 + ' cl') + ' de plus', defaire);
+  if (defaire) bulle(tout ? (n ? V.bus(n) + ' L notés pour la journée' : 'Eau de la journée effacée') : (ml >= 1000 ? V.bus(ml) + ' L' : ml + ' ml') + ' de plus, ' + V.bus(x.bu + ml) + ' L en tout', defaire);
 }
 /* « 2,5 » est en litres, « 75 » en centilitres, « 1500 » en millilitres. */
 const enMl = t => { const v = parseFloat(String(t).replace(',', '.')); return !isFinite(v) || v < 0 ? null : v <= 12 ? v * 1000 : v < 100 ? v * 10 : v <= 12000 ? v : null; };
