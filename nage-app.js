@@ -46,6 +46,7 @@ function creer(o) {
   async function enregistrer(silence) {
     const t = $('dn-texte').value.trim(), x = s, id = x.id; await o.stock.attendre('seances');
     const avant = etat.reglagesSeances.find(y => y.id === id), d = x.source === 'toi' ? { ...o.nu(avant), nage: t } : { ...(avant ? o.nu(avant) : {}), genre: 'ajust', date: o.ui().date, nage: t };
+    if (t && !Nage.lire(t) && T.retour) T.retour('phrase', { dit: t, mots: 'aucune distance trouvée (natation)' });
     if (!silence) o.fermer(); if (!await o.ecrire('seances', id, d)) return false;
     if (!silence) o.bulle(t ? 'Natation enregistrée' : 'Séries effacées', () => o.ecrire('seances', id, avant ? o.nu(avant) : null)); return true;
   }

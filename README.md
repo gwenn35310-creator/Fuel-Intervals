@@ -20,6 +20,7 @@ Repas, photos, réglages et clés restent sur ton téléphone. Il n'y a ni serve
 - Avec ta clé Intervals, l'appli lit tes séances, ton plan et ton poids, et range là-bas tes totaux de repas, tes ressentis et tes natations. L'envoi se coupe dans le Profil.
 - Un code-barres se lit sur le téléphone. Seul son numéro part, chez Open Food Facts.
 - Pour lire un plat ou une étiquette, tu relies une IA avec ta clé : [Groq](https://console.groq.com/keys), gratuite, 100 photos par jour ; [OpenRouter](https://openrouter.ai/keys), gratuite, 50 par jour ; ou Claude, payante à l'usage. La photo et ce que tu en dis partent chez elle. Sans clé, rien n'y va.
+- La boîte à retours note ce que l'appli n'a pas compris et ses bugs. Elle reste sur le téléphone : tu choisis de la copier, et à qui tu la donnes.
 
 Un téléphone perdu, ce sont des données perdues : le Profil propose une sauvegarde.
 

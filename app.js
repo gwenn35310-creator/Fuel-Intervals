@@ -255,7 +255,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'eau-total') { ev.preventDefault(); A['eau-ok'](); } });
 $('fs').addEventListener('submit', validerSeance);
 $('fp').addEventListener('submit', N.fiche.valider);
-for (const d of document.querySelectorAll('dialog')) { d.addEventListener('close', () => { if (d.id === 'feuille') ui.feuille = false; if (d.id === 'd-muscu') { MA.arreter(); ui.m.corr = null; } if (d.id === 'd-nage') NA.arreter(); if (d.id === 'd-recit') RE.arreter(); }); d.addEventListener('click', ev => { if (ev.target === d) d.id === 'd-produit' ? N.actions['produit-fermer']() : fermer(); }); }
+for (const d of document.querySelectorAll('dialog')) { d.addEventListener('close', () => { if (d.id === 'feuille') ui.feuille = false; if (d.id === 'd-muscu') { MA.arreter(); ui.m.corr = null; } if (d.id === 'd-nage') NA.arreter(); if (d.id === 'd-recit') RE.arreter(); }); d.addEventListener('click', ev => { if (ev.target === d) d.id === 'd-produit' ? N.actions['produit-fermer']() : ['d-retours', 'd-ia', 'd-cle', 'd-photo'].includes(d.id) ? d.close() : fermer(); }); }
 document.addEventListener('toggle', ev => { const k = ev.target.dataset && ev.target.dataset.pli; if (k && document.contains(ev.target)) plis[ev.target.open ? 'add' : 'delete'](ui.date + k); }, true); // une explication ouverte le reste quand la page se met à jour
 $('m-produits').addEventListener('toggle', ev => { if (ev.target.open && etat.produits.length) $('m-produits-table').innerHTML = V.tableProduits(etat.produits); });
 $('cuve').querySelector('details').addEventListener('toggle', ev => { if (ev.target.open) $('cuve-table').innerHTML = Graphes.tableCuve(K.reservoir(ui.date), K.jour(ui.date)); });
@@ -279,7 +279,7 @@ function partir(garde) {
   alim.charger().then(() => { etat.produits = alim.produits; demander(); requestAnimationFrame(() => { if (reprendre) ouvrir(ui.f); if (garde && garde.recit && ui.recit) RE.ouvrir({ date: ui.recit.date }); if (garde && garde.fiche) N.fiche.rouvrir(garde.fiche); }); setTimeout(() => alim.completer().catch(() => {}), 1500); }).catch(() => bulle('Les aliments n\'ont pas pu être chargés. Recharge la page.'));
   coros.ouvrir().then(async m => { strava.ouvrir(m); if (m) { etat.intervals = await coros.intervals(); demander(); } });
   stock.ouvrir(); ouvrirIA(); D.use('tts').then(v => { if (v) RE.voix(v); }); D.use('downloads').then(d => { NA.telecharger(d); const b = $('p-emporter-fichier'); if (b) b.hidden = !d; });
-  D.use('dictation').then(d => { const c = d && D.canaux(d); N.dictee(c && c('repas')); NA.dictee(c && c('nage')); RE.dictee(c && c('recit')); MA.dictee(c && c('muscu')); });
+  D.use('dictation').then(d => { const c = d && D.canaux(d); N.dictee(c && c('repas')); NA.dictee(c && c('nage')); RE.dictee(c && c('recit')); MA.dictee(c && c('muscu')); if (T.dicteeRetours) T.dicteeRetours(c && c('retours')); });
 }
 const ouvrirIA = () => lecteur.ouvrir().then(r => { N.claude(r); NA.claude(r); RE.claude(r); return r; });
 if (T.brancher) T.brancher({ etat, ui: () => ui, K: () => K, stock, alim, ecrire, bulle, demander, rendre: () => rendre(), fermer: () => fermer(), ouvrirIA, recit: g => RE.ouvrir(g), photos: l => RE.photos(l), relirePhoto: p => RE.relire(p), recitRendre: () => RE.rendre(), noter: g => ouvrir(g), fiche: g => N.fiche.ouvrir(g), actions: A, nu, idNeuf, coros, strava, regler });

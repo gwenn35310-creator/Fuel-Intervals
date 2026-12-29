@@ -313,7 +313,7 @@ const series = l => (Array.isArray(l) ? l : []).filter(x => typeof x === 'string
 function canaux(d) {
   let qui = null; const l = {}, dire = (quoi, e) => { const c = qui && l[qui]; if (c && c[quoi]) c[quoi](e); };
   d.onFinal(e => dire('final', e)); d.onPartial(e => dire('partiel', e)); d.onState(e => dire('etat', e));
-  return nom => { const c = l[nom] = {}; return { onFinal: f => { c.final = f; }, onPartial: f => { c.partiel = f; }, onState: f => { c.etat = f; }, start: () => { qui = nom; return d.start(); }, stop: () => d.stop(), active: () => qui === nom && d.active() }; };
+  return nom => { const c = l[nom] = {}; return { onFinal: f => { c.final = f; }, onPartial: f => { c.partiel = f; }, onState: f => { c.etat = f; }, start: async () => { if (qui !== nom && d.active()) { d.stop(); for (let n = 0; d.active() && n < 30; n++) await new Promise(r => setTimeout(r, 50)); } qui = nom; return d.start(); }, stop: () => d.stop(), active: () => qui === nom && d.active() }; };
 }
 const PANNES = { // Claude n'a pas répondu
   rate_limited: 'Claude reçoit trop de demandes pour l\'instant. Réessaie dans une minute, ou cherche les aliments ci-dessous.',

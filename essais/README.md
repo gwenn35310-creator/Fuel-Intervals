@@ -13,6 +13,7 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `accueil.cjs "iPhone 14"` | première ouverture, mauvaise clé puis bonne, reprise des données |
 | `parler.cjs simple\|cumul\|refus\|absent` | dictée, photo gardée, mélange des deux, envoi des totaux |
 | `micro.cjs` | le micro ne s'ouvre jamais sans le champ, et s'arrête même si le téléphone ne répond plus |
+| `retours.cjs` | la boîte à retours : ce qui y entre, ce qui est masqué, copie et fichier |
 | `scan.cjs` | vrais codes-barres, plat et étiquette lus par une IA gratuite, photo puis voix et voix puis photo, quota, hors ligne |
 | `ia.cjs` | clé Claude, photo et voix lues ensemble, pannes, étiquette |
 | `fusion.cjs`, `redit.cjs` | le même repas dit en plusieurs fois : complété, corrigé, jamais doublé |

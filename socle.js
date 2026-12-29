@@ -67,16 +67,16 @@ function dictee() {
       if (rec !== r) return; const t = entendu; entendu = ''; if (t && f.final) f.final({ text: t }); else if (!t) vides++;
       if (voulu && vides < 4) { setTimeout(() => { if (!voulu) { rec = null; return fin(); } try { lancer(ok, ko); } catch { rec = null; fin(); racine.dispatchEvent(new CustomEvent('sourd', { detail: SOURD['service-not-allowed'] })); } }, 60); return; }
       if (voulu && muet && !erreur) erreur = 'muet';
-      rec = null; fin(); if (erreur) { const x = Object.assign(new Error(erreur), { code: 'refuse', texte: SOURD[erreur] || 'La dictée s\'est arrêtée. ' + CLAVIER }); if (ko) ko(x); else racine.dispatchEvent(new CustomEvent('sourd', { detail: x.texte })); } else if (ko) ko({ code: 'stopped' });
+      rec = null; fin(); if (erreur) { if (racine.Retours) racine.Retours.noter('micro', { code: erreur }); const x = Object.assign(new Error(erreur), { code: 'refuse', texte: SOURD[erreur] || 'La dictée s\'est arrêtée. ' + CLAVIER }); if (ko) ko(x); else racine.dispatchEvent(new CustomEvent('sourd', { detail: x.texte })); } else if (ko) ko({ code: 'stopped' });
     };
-    r.start(); if (etat === 'starting') { clearTimeout(garde); garde = setTimeout(() => { if (rec !== r || etat !== 'starting') return; voulu = false; lacher(r); if (ko) ko(Object.assign(new Error('muet'), { code: 'refuse', texte: 'La dictée ne démarre pas. ' + CLAVIER })); }, 15000); }
+    r.start(); if (etat === 'starting') { clearTimeout(garde); garde = setTimeout(() => { if (rec !== r || etat !== 'starting') return; voulu = false; lacher(r); if (racine.Retours) racine.Retours.noter('micro', { code: 'ne démarre pas' }); if (ko) ko(Object.assign(new Error('muet'), { code: 'refuse', texte: 'La dictée ne démarre pas. ' + CLAVIER })); }, 15000); }
   }
   /* Certains téléphones ne rendent pas la main après « J'ai fini » : on la reprend, et ce qui a été entendu reste. */
   function lacher(r) { if (rec !== r) return; const t = entendu; entendu = ''; rec = null; try { r.abort(); } catch {} if (t && f.final) f.final({ text: t }); fin(); }
   return !R ? null : {
     onFinal: g => { f.final = g; }, onPartial: g => { f.partiel = g; }, onState: g => { f.etat = g; }, active: () => etat !== 'idle',
     start: () => new Promise((ok, ko) => { if (etat !== 'idle') return ok(); voulu = true; vides = 0; muet = true; dire('starting'); try { lancer(ok, ko); } catch (x) { rec = null; fin(); ko(Object.assign(new Error('refuse'), { code: 'refuse', texte: SOURD['service-not-allowed'] })); } }),
-    async stop() { voulu = false; clearTimeout(garde); const r = rec; if (!r) return fin(); try { r.stop(); } catch {} setTimeout(() => lacher(r), 1200); }
+    async stop() { voulu = false; clearTimeout(garde); const r = rec; if (!r) return fin(); try { r.stop(); } catch {} setTimeout(() => { if (rec === r && racine.Retours) racine.Retours.noter('micro', { code: 'ne s\'arrête pas' }); lacher(r); }, 1200); }
   };
 }
 

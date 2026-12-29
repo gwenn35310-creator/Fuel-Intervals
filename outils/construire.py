@@ -11,7 +11,7 @@ import hashlib, json, pathlib, re, shutil, sys
 
 R = pathlib.Path(__file__).resolve().parent.parent
 COMMUNS = 'moteur nage coros assiettes calcul preuves graphes donnees vues exos strava muscu-dite muscu muscu-vues muscu-app entendre saisie habitudes fusion journee noter nage-app transfert recit app'.split()
-TELEPHONE = 'socle intervals ia scan tel'.split()
+TELEPHONE = 'socle retours intervals ia scan tel'.split()
 DONNEES = ['courants.json', 'produits.json', 'aliments.json']
 
 
@@ -71,7 +71,7 @@ FENETRES = f'''<input type="file" id="t-camera" accept="image/*" capture="enviro
 
 <!-- ───────── Photos lues par une IA ───────── -->
 <dialog id="d-ia" aria-labelledby="ti-titre">
-  <div class="d-tete"><h2 id="ti-titre">Lire tes photos</h2><button type="button" data-a="fermer" aria-label="Fermer">{CROIX}</button></div>
+  <div class="d-tete"><h2 id="ti-titre">Lire tes photos</h2><button type="button" data-a="t-ia-fermer" aria-label="Fermer">{CROIX}</button></div>
   <div class="d-corps">
     <p>Une IA regarde ton plat, reconnaît les aliments et estime les quantités. Celle de <b>Groq</b> est gratuite, sans carte bancaire : 100 photos par jour.</p>
     <ol class="etapes-i"><li><b class="num">1</b><span>Ouvre <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a> et connecte-toi avec Google ou GitHub.</span></li><li><b class="num">2</b><span>Touche <b>Create API Key</b>, écris un nom, puis touche <b>Submit</b>. Copie la clé tout de suite : elle commence par <b>gsk_</b>.</span></li><li><b class="num">3</b><span>Reviens ici et colle-la.</span></li></ol>
@@ -98,6 +98,18 @@ FENETRES = f'''<input type="file" id="t-camera" accept="image/*" capture="enviro
     <p class="info" id="td-info" role="status"></p>
   </div>
   <div class="d-pied"><span></span><button class="btn" type="button" id="td-ok" data-a="t-donnees-ok">Coller</button></div>
+</dialog>
+
+<!-- ───────── Boîte à retours ───────── -->
+<dialog id="d-retours" aria-labelledby="tr-titre">
+  <div class="d-tete"><h2 id="tr-titre">Boîte à retours</h2><button type="button" data-a="t-retours-fermer" aria-label="Fermer">{CROIX}</button></div>
+  <div class="d-corps">
+    <div class="champ"><label for="tr-note">Quelque chose cloche ?</label><textarea id="tr-note" rows="3" placeholder="Le micro s'ouvre, mais rien ne s'écrit."></textarea></div>
+    <div class="voixphoto"><button class="btn jaune" type="button" id="tr-micro" data-a="t-retours-micro" hidden>{MICRO}<span>Parler</span></button></div>
+    <p class="info" id="tr-info" role="status"></p>
+    <div id="tr-liste"></div>
+  </div>
+  <div class="d-pied"><button class="btn fin" type="button" id="tr-fichier" data-a="t-retours-fichier" style="justify-self:start">En fichier</button><button class="btn" type="button" id="tr-copier" data-a="t-retours-copier">Tout copier</button></div>
 </dialog>
 
 <!-- ───────── Une photo en grand ───────── -->
@@ -157,6 +169,7 @@ INDEX = [
       <li>Avec ta clé, elle parle directement à Intervals.icu : elle y lit tes séances, ton plan et ton poids, et y range tes totaux de repas et tes ressentis. Tu peux couper l'envoi dans le Profil.</li>
       <li>Un code-barres se lit sur ton téléphone. Seul son numéro part, chez Open Food Facts, pour trouver le produit.</li>
       <li>Avec une IA reliée, la photo et ce que tu en dis partent chez elle : Groq, OpenRouter ou Anthropic, selon ta clé. Sans clé, rien n'y va.</li>
+      <li>La boîte à retours reste sur ton téléphone. Elle ne part que si tu la copies.</li>
       <li>Téléphone perdu, données perdues : fais une sauvegarde de temps en temps, dans le Profil.</li></ul></section>
     <section><h2>Ce que tu notes</h2>'''),
 ]
@@ -181,7 +194,7 @@ def page():
 
 
 def scripts():
-    l = ['socle'] + COMMUNS
+    l = ['socle', 'retours'] + COMMUNS
     i = l.index('donnees') + 1
     l[i:i] = ['intervals', 'ia', 'scan']
     l.insert(l.index('app'), 'tel')

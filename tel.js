@@ -10,7 +10,16 @@ const MICRO = dessin('<path d="M12 3.2a2.9 2.9 0 0 0-2.9 2.9v5.2a2.9 2.9 0 0 0 5
 const PARTAGE = dessin('<path d="M12 14.5v-11M8.2 7L12 3.2 15.8 7M7 10.5H5.2v10h13.6v-10H17"/>'), PLUS = dessin('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>'), POINTS = dessin('<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3"/>');
 const btn = (a, t, c = '', d = '') => '<button class="btn' + (c ? ' ' + c : '') + '" type="button" data-a="' + a + '"' + (d ? ' ' + d : '') + '>' + t + '</button>', carte = (t, b = '') => '<div class="question"><p>' + t + '</p>' + b + '</div>';
 const octets = n => n > 1e6 ? V.nb(n / 1e6, 1) + ' Mo' : Math.max(1, Math.round(n / 1000)) + ' Ko', jourSeul = j => { const r = V.relatif(j, L.etat.auj); return r ? r.toLowerCase() : 'le ' + V.jourCourt(j); };
-const Android = /Android/i.test(navigator.userAgent), mobile = Android || S.APPLE;
+const Android = /Android/i.test(navigator.userAgent), mobile = Android || S.APPLE, RT = racine.Retours; SRC.retour = RT.noter; SRC.dicteeRetours = RT.dictee;
+/* L'en-tête des retours : de quoi comprendre un bug sans voir le téléphone. Ni nom, ni poids, ni repas. */
+function etatRetours() {
+  const u = navigator.userAgent, os = /OS (\d+[_\d]*) like Mac/.exec(u) || /Android ([\d.]+)/.exec(u), nav = /(?:Version|Chrome)\/(\d+[.\d]*)/.exec(u), e = L.etat, t = I.frais(), non = Object.entries(envois.non || {}), er = Object.entries(e.erreurs || {}).filter(([, x]) => x).map(([k, x]) => k + ' (' + (x.code || x.message) + ')');
+  return ['Version ' + VERSION + (S.installee() ? ', installée' : ', dans le navigateur') + '. ' + (S.APPLE ? 'iPhone ou iPad, iOS ' : Android ? 'Android ' : 'Autre appareil ') + (os ? os[1].replace(/_/g, '.') : '') + (nav ? ', navigateur ' + nav[1] : '') + ', écran ' + innerWidth + ' × ' + innerHeight + '. Réseau : ' + (navigator.onLine === false ? 'non' : 'oui') + '.',
+    'Intervals : ' + (I.relie() ? 'relié' + (t ? ', lu ' + V.ilya(t) : '') + (e.reglages.envoi === false ? ', envoi coupé' : '') : 'pas relié') + (er.length ? '. Erreurs : ' + er.join(', ') : '') + '.',
+    releve ? 'Relu dans Intervals ' + V.ilya(releve.t) + ' : ' + (releve.jours.map(j => V.jourCourt(j.d) + ', ' + (j.manque.length ? 'il manque ' + liste(j.manque) : 'tout y est')).concat(releve.seances.map(s => 'ressenti du ' + V.jourCourt(s.d) + (s.ok ? ' arrivé' : ' pas arrivé'))).join(' ; ') || 'rien de noté') + '.' : I.relie() ? 'Pas encore relu dans Intervals.' : '',
+    non.length ? 'Refusé par Intervals : ' + non.map(([k, x]) => (k[0] === 'a' ? 'une séance' : k.slice(1)) + ' (' + x + ')').join(', ') + '.' : '',
+    'IA : ' + (IA.chez() ? IA.chez() + ', ' + (IA.compte().jourDe === new Date().toISOString().slice(0, 10) ? IA.compte().jour || 0 : 0) + ' lectures aujourd\'hui' : 'aucune') + '. Dictée : ' + (racine.SpeechRecognition || racine.webkitSpeechRecognition ? 'oui' : 'non') + '. Questions à voix haute : ' + (document.getElementById('dr-voix').checked ? 'oui' : 'non') + '.'].filter(Boolean);
+}
 
 /* ───────── Messages de la page ───────── */
 SRC.statut = e => {
@@ -66,12 +75,16 @@ async function garderProduit({ ean, champs, sorte }) {
 /* Une photo de code-barres a servi : elle n'a plus rien à rappeler. */
 SRC.codeLu = p => { if (p.scan) return; p.scan = true; S.ecrire('photos', p.id, p).catch(() => {}); L.demander(); };
 /* Regarde une photo : un code-barres d'abord, gratuit et sûr ; sinon l'IA reliée. Rend { genre } : produit, plat, incomplet, inconnu, rien ou muet. */
-SRC.regarder = async (p, { texte = '', signal, dire } = {}) => {
+SRC.regarder = async (p, o = {}) => {
+  const t0 = Date.now(), s = () => Math.round((Date.now() - t0) / 100) / 10; try { const r = await regarder1(p, o); if (r.genre === 'plat') RT.noter('photo', { vu: r.aliments.map(a => a.nom + ' ' + a.g).join(', '), phrase: o.texte, s: s() }); else if (r.genre === 'rien') RT.noter('photo', { probleme: 'rien reconnu', phrase: o.texte, s: s() }); else if (['inconnu', 'incomplet'].includes(r.genre) && r.ean) RT.noter('code', { ean: r.ean, probleme: r.genre === 'inconnu' ? 'pas dans Open Food Facts' : 'fiche incomplète' }); return r; }
+  catch (x) { if (x && x.code !== 'cancelled') RT.noter('photo', { probleme: [x.code, x.message, x.detail].filter(Boolean).join(', '), s: s() }); throw x; }
+};
+const regarder1 = async (p, { texte = '', signal, dire } = {}) => {
   const vu = r => { SRC.codeLu(p); return r; };
   let ean = null, f = null; try { ean = await racine.Scan.code(p.blob); } catch { /* sans lecteur, l'IA essaie quand même */ }
   if (ean) { const connu = L.etat.mesProduits.find(x => x.ean === ean); if (connu) return vu({ genre: 'produit', id: connu.id }); if (dire) dire('Code-barres lu. Je cherche le produit…'); try { f = await racine.Scan.fiche(ean); } catch (x) { if (!IA.reliee()) throw x; } }
   if (!f && IA.reliee()) { const r = await IA.voir([p.blob], { texte, moment: NOMS[p.type] ? NOMS[p.type].toLowerCase() : '', signal, dire }); if (r.genre !== 'etiquette') return r; f = { ean, champs: r.champs, sorte: racine.Scan.sorte(r.champs.nom), manque: [!r.champs.nom && 'nom', r.champs.G == null && 'G'].filter(Boolean) }; }
-  if (!f) return { genre: ean ? 'inconnu' : 'muet' }; if (!f.manque.length) { const a = await garderProduit(f); if (a) return vu({ genre: 'produit', id: a.code, a, neuf: true }); } return { genre: 'incomplet', ...f };
+  if (!f) return { genre: ean ? 'inconnu' : 'muet', ean }; if (!f.manque.length) { const a = await garderProduit(f); if (a) return vu({ genre: 'produit', id: a.code, a, neuf: true }); } return { genre: 'incomplet', ...f };
 };
 /* Pour la fiche d'un produit : rend { ean, champs, manque, lu }, ou null. */
 SRC.lireProduit = async (blob, signal) => {
@@ -111,9 +124,9 @@ function aEnvoyer() {
   return l;
 }
 async function envoyer() {
-  if (occupe || !L) return; const l = aEnvoyer(); if (!l.length) return; occupe = true; dernier = null;
+  if (occupe || !L) return; const l = aEnvoyer(); if (!l.length) { if (!releve && permis()) verifier().catch(() => {}); return; } /* rien à envoyer : on regarde une fois ce qui est déjà arrivé */ occupe = true; dernier = null;
   const N = envois.non = envois.non || {}; /* ce qu'Intervals a refusé : gardé à part, pour ne jamais dire « c'est arrivé » à tort */
-  try { for (const x of l) { try { x.icu ? await I.activite(x.icu, x.c) : await I.totaux(x.d, x.m, x.eau); envois[x.k] = x.s; envois.t = Date.now(); delete N[x.k]; } catch (e) { dernier = e; if (!['erreur', 'introuvable'].includes(e.code)) break; envois[x.k] = x.s; N[x.k] = 'tout'; if (!x.icu && x.m && x.eau != null) try { await I.totaux(x.d, x.m, null); N[x.k] = 'eau'; dernier = null; } catch {} } } await S.ecrire('divers', 'envois', envois).catch(() => {}); } finally { occupe = false; L.demander(); }
+  try { for (const x of l) { try { x.icu ? await I.activite(x.icu, x.c) : await I.totaux(x.d, x.m, x.eau); envois[x.k] = x.s; envois.t = Date.now(); delete N[x.k]; } catch (e) { dernier = e; if (!['reseau', 'hors_ligne', 'trop'].includes(e.code)) RT.noter('intervals', { quoi: x.icu ? 'séance refusée' : 'totaux du ' + x.d + ' refusés', code: e.code, detail: e.detail }); if (!['erreur', 'introuvable'].includes(e.code)) break; envois[x.k] = x.s; N[x.k] = 'tout'; if (!x.icu && x.m && x.eau != null) try { await I.totaux(x.d, x.m, null); N[x.k] = 'eau'; dernier = null; } catch {} } } await S.ecrire('divers', 'envois', envois).catch(() => {}); } finally { occupe = false; L.demander(); }
   if (l.some(x => envois[x.k] === x.s)) verifier().catch(() => {});
   if (dernier && ['reseau', 'trop'].includes(dernier.code)) programmer(90000);
 }
@@ -173,7 +186,7 @@ document.addEventListener('input', ev => { const c = ev.target.id; if (!DOUBLES[
 /* ───────── Clé Claude ───────── */
 function ouvrirIA() { $('ti-cle').value = ''; $('ti-safari').hidden = !(S.APPLE && S.installee()); /* la fenêtre que l'appli ouvre fait planter la connexion à Groq */ $('ti-info').textContent = 'Elle reste sur ce téléphone. L\'appli reconnaît toute seule de quelle IA elle vient.'; double('ti-cle'); if (!$('d-ia').open) $('d-ia').showModal(); }
 async function validerIA() {
-  if (!await rempli('ti-cle', 'ti-info')) return; const b = $('ti-ok'), m = document.querySelector('[name=ti-modele]:checked'); b.disabled = true; b.textContent = 'Essai…'; try { const r = await IA.relier($('ti-cle').value.trim(), m && m.value); if (!r.ok) { $('ti-info').textContent = r.texte; effacerColle('ti-cle'); return; } $('ti-cle').value = ''; $('d-ia').close(); await L.ouvrirIA(); L.demander(); L.bulle(r.nom + ' lira tes photos'); } finally { b.disabled = false; double('ti-cle'); }
+  if (!await rempli('ti-cle', 'ti-info')) return; const b = $('ti-ok'), m = document.querySelector('[name=ti-modele]:checked'); b.disabled = true; b.textContent = 'Essai…'; try { const r = await IA.relier($('ti-cle').value.trim(), m && m.value); if (!r.ok) { RT.noter('ia', { quoi: 'clé refusée', detail: r.texte }); $('ti-info').textContent = r.texte; effacerColle('ti-cle'); return; } $('ti-cle').value = ''; $('d-ia').close(); await L.ouvrirIA(); L.demander(); L.bulle(r.nom + ' lira tes photos'); } finally { b.disabled = false; double('ti-cle'); }
 }
 racine.addEventListener('ia-compte', () => L && L.demander());
 
@@ -204,6 +217,7 @@ SRC.connexions = el => {
   const e = L.etat, q = I.qui(), t = I.frais(), prev = e.calendrier.filter(x => x.date >= e.auj).length, c = IA.compte(), l = [], coche = (id, v, t) => '<label class="coche petite"><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '> ' + t + '</label>';
   l.push('<section class="bloc"><h3>Intervals.icu</h3>' + (I.relie() ? '<p>' + (q && q.nom ? 'Relié au compte de ' + esc(q.nom) + '. ' : 'Relié. ') + (t ? 'Relu ' + V.ilya(t) + ' : ' + e.seances.length + ' séances sur 10 jours, ' + prev + ' prévues.' : 'Lecture en cours…') + '</p>' + coche('t-envoi', e.reglages.envoi !== false, 'Y envoyer mes repas, mon eau et mes ressentis') + bilanVerif() + '<div class="rang">' + btn('t-verifier', 'Vérifier ce qui est arrivé', 'creux') + btn('actualiser', 'Relire mes séances', 'fin') + btn('t-cle', 'Changer la clé', 'fin') + '</div>' : '<p>Pas encore relié. Avec ta clé, tes séances, ton plan et ton poids arrivent tout seuls.</p><div class="rang">' + btn('t-cle', 'Relier Intervals') + '</div>') + '</section>');
   const libre = IA.LIBRES[IA.chez()]; l.push('<section class="bloc"><h3>Tes photos</h3>' + (libre ? '<p>' + libre.nom + ' lit tes plats et tes étiquettes, gratuitement. ' + (c.jourDe === new Date().toISOString().slice(0, 10) ? 'Aujourd\'hui : ' + c.jour + ' sur ' + libre.parJour + '.' : 'Jusqu\'à ' + libre.parJour + ' photos par jour.') + ' Un code-barres se lit sans elle.</p><div class="rang">' + btn('t-ia', 'Changer d\'IA', 'creux') + btn('t-ia-oter', 'Retirer la clé', 'fin') + '</div>' : IA.reliee() ? '<p>Claude reconnaît ce qu\'il y a sur tes photos. ' + (c.n ? 'Ce mois-ci : ' + c.n + ' lecture' + (c.n > 1 ? 's' : '') + ', environ ' + V.nb(c.d, c.d < 1 ? 3 : 2) + ' $.' : 'Pas encore de lecture ce mois-ci.') + '</p><div class="puces" role="group" aria-label="Modèle">' + Object.entries(IA.MODELES).map(([k, m]) => '<button class="puce" type="button" data-a="t-modele" data-v="' + k + '" aria-pressed="' + (IA.modele() === k) + '">' + m.nom + '</button>').join('') + '</div><div class="rang">' + btn('t-ia-oter', 'Retirer la clé', 'fin') + '</div>' : '<p><b>Code-barres :</b> prends-le en photo, le produit est reconnu et gardé. Rien à régler.</p><p><b>Tes plats :</b> relie une IA gratuite, elle reconnaît les aliments et estime les quantités. En trois étapes.</p><div class="rang">' + btn('t-ia', 'Relier une IA gratuite', 'creux') + '</div>') + '</section>');
+  l.push(RT.bloc(btn));
   l.push('<section class="bloc"><h3>Tes données</h3><p>Repas, photos et réglages sont sur ce téléphone, nulle part ailleurs' + (place ? ' (' + place + ')' : '') + '. ' + (sauvegarde ? 'Dernière sauvegarde ' + V.ilya(sauvegarde) + '.' : 'Fais une sauvegarde de temps en temps : si tu perds le téléphone, elles partent avec.') + '</p><div class="rang">' + btn('t-sauver', 'Sauvegarder', 'creux') + btn('t-donnees', 'Reprendre des données', 'fin') + btn('t-effacer', 'Tout effacer', 'fin') + '</div></section>');
   if (!S.installee()) l.push('<section class="bloc"><h3>Installer l\'appli</h3><p>Avec son icône, elle s\'ouvre en plein écran, même sans réseau.</p><div class="rang">' + btn('t-installer', 'Installer') + '</div></section>');
   l.push('<p class="info">Version ' + VERSION + '. ' + btn('t-version', 'Chercher une mise à jour', 'fin') + '</p>'); const h = l.join(''); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
@@ -277,13 +291,14 @@ SRC.actions = {
     L.actions['ajouter-seance'](); $('fs-sport').value = v; $('fs-debut').value = hhmm(m.debut); $('fs-min').focus();
   }
 };
+Object.assign(SRC.actions, RT.actions, { 't-ia-fermer': () => $('d-ia').close() });
 document.addEventListener('change', ev => {
   const e = ev.target; if (e.id === 't-camera') { const l = [...e.files]; e.value = ''; if (l.length) { L.fermer(); L.recit({ date: jourRacontable() }); L.photos(l); } } else if (e.id === 't-envoi') { L.regler('envoi', e.checked ? '' : false); if (e.checked) programmer(1500); } else if (e.id === 'tp-type' && vue) { vue.type = e.value; S.ecrire('photos', vue.id, vue).catch(() => {}); ouvrirPhoto(vue.id); L.demander(); if ($('d-recit').open) SRC.memo($('dr-memo'), L.ui().recit.date); }
   else if (e.id === 'td-fichier') { const f = e.files[0]; e.value = ''; if (f) f.text().then(async t => { $('td-texte').value = t; colle = 'td-texte'; if (await reprendre('td-texte', 'td-info')) versJournee(); }); }
 });
 racine.addEventListener('online', () => { if (L) { I.relire(); programmer(2500); } }); document.addEventListener('visibilitychange', () => { if (!document.hidden && L) { I.relire(); programmer(4000); } });
 SRC.brancher = o => {
-  L = o; veiller(); (async () => {
+  L = o; RT.brancher({ etat: etatRetours, demander: L.demander, bulle: L.bulle, preparer: () => { if (!releve && permis()) verifier().catch(() => {}); } }); veiller(); (async () => {
     try { envois = await S.lire('divers', 'envois') || {}; sauvegarde = await S.lire('divers', 'sauvegarde') || 0; } catch {}
     const vu = await S.lire('divers', 'accueil').catch(() => 1); for (let k = 0; k < 50 && (!L.K() || L.etat.stock === 'attente' || L.etat.coros === 'attente'); k++) await new Promise(r => setTimeout(r, 100)); await ouvrirPhotos();
     const a = new URLSearchParams(location.search).get('a'); if (a) history.replaceState(null, '', location.pathname + location.hash); if (!vu) suite(''); else if (a === 'parler') SRC.actions['t-parler'](); programmer(6000); setInterval(() => { if (!document.hidden) I.relire(); }, 300000);

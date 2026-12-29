@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="975933a7">
+<meta name="version" content="7d6db546">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Fuel Intervals</title>
 <meta name="description" content="Tes repas et ta muscu, reliés à Intervals.icu. Parle ou prends en photo : l'appli dit si tu manges assez avant, pendant et après l'entraînement.">
@@ -236,6 +236,7 @@
       <li>Avec ta clé, elle parle directement à Intervals.icu : elle y lit tes séances, ton plan et ton poids, et y range tes totaux de repas et tes ressentis. Tu peux couper l'envoi dans le Profil.</li>
       <li>Un code-barres se lit sur ton téléphone. Seul son numéro part, chez Open Food Facts, pour trouver le produit.</li>
       <li>Avec une IA reliée, la photo et ce que tu en dis partent chez elle : Groq, OpenRouter ou Anthropic, selon ta clé. Sans clé, rien n'y va.</li>
+      <li>La boîte à retours reste sur ton téléphone. Elle ne part que si tu la copies.</li>
       <li>Téléphone perdu, données perdues : fais une sauvegarde de temps en temps, dans le Profil.</li></ul></section>
     <section><h2>Ce que tu notes</h2><ul class="points">
       <li>Aliments : la table Ciqual 2025 de l'Anses, 3 348 aliments. Les portions proposées sont des tailles usuelles, à remplacer par ta pesée.</li>
@@ -427,7 +428,7 @@
 
 <!-- ───────── Photos lues par une IA ───────── -->
 <dialog id="d-ia" aria-labelledby="ti-titre">
-  <div class="d-tete"><h2 id="ti-titre">Lire tes photos</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-tete"><h2 id="ti-titre">Lire tes photos</h2><button type="button" data-a="t-ia-fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="d-corps">
     <p>Une IA regarde ton plat, reconnaît les aliments et estime les quantités. Celle de <b>Groq</b> est gratuite, sans carte bancaire : 100 photos par jour.</p>
     <ol class="etapes-i"><li><b class="num">1</b><span>Ouvre <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a> et connecte-toi avec Google ou GitHub.</span></li><li><b class="num">2</b><span>Touche <b>Create API Key</b>, écris un nom, puis touche <b>Submit</b>. Copie la clé tout de suite : elle commence par <b>gsk_</b>.</span></li><li><b class="num">3</b><span>Reviens ici et colle-la.</span></li></ol>
@@ -456,6 +457,18 @@
   <div class="d-pied"><span></span><button class="btn" type="button" id="td-ok" data-a="t-donnees-ok">Coller</button></div>
 </dialog>
 
+<!-- ───────── Boîte à retours ───────── -->
+<dialog id="d-retours" aria-labelledby="tr-titre">
+  <div class="d-tete"><h2 id="tr-titre">Boîte à retours</h2><button type="button" data-a="t-retours-fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-corps">
+    <div class="champ"><label for="tr-note">Quelque chose cloche ?</label><textarea id="tr-note" rows="3" placeholder="Le micro s'ouvre, mais rien ne s'écrit."></textarea></div>
+    <div class="voixphoto"><button class="btn jaune" type="button" id="tr-micro" data-a="t-retours-micro" hidden><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3.2a2.9 2.9 0 0 0-2.9 2.9v5.2a2.9 2.9 0 0 0 5.8 0V6.1A2.9 2.9 0 0 0 12 3.2zM6.3 11.2a5.7 5.7 0 0 0 11.4 0M12 16.9v3.6M9 20.5h6"/></svg><span>Parler</span></button></div>
+    <p class="info" id="tr-info" role="status"></p>
+    <div id="tr-liste"></div>
+  </div>
+  <div class="d-pied"><button class="btn fin" type="button" id="tr-fichier" data-a="t-retours-fichier" style="justify-self:start">En fichier</button><button class="btn" type="button" id="tr-copier" data-a="t-retours-copier">Tout copier</button></div>
+</dialog>
+
 <!-- ───────── Une photo en grand ───────── -->
 <dialog id="d-photo" aria-labelledby="tp-titre">
   <div class="d-tete"><h2 id="tp-titre">Photo</h2><button type="button" data-a="t-photo-fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -475,6 +488,7 @@
 <div class="bulle" id="bulle" role="status" hidden><span></span><button type="button" data-a="annuler" hidden>Annuler</button></div>
 
 <script src="socle.js"></script>
+<script src="retours.js"></script>
 <script src="moteur.js"></script>
 <script src="nage.js"></script>
 <script src="coros.js"></script>

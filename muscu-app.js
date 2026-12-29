@@ -77,7 +77,7 @@ function creer(o) {
   /* Une séance dite : ses exercices s'ajoutent à la liste, que l'athlète relit avant d'enregistrer. */
   function lireDite() {
     const c = m().corr, t = $('dm-texte').value.trim(); if (!c) return; if (!t) { info('Dis ou écris d\'abord tes exercices.'); $('dm-texte').focus(); return; }
-    const l = racine.MuscuDite.lire(t).filter(x => E[x.cle] && x.sets.length); if (!l.length) { info('Je ne trouve pas d\'exercice avec ses séries. Dis par exemple « squat 4 fois 5 à 100 kilos ».'); return; }
+    const l = racine.MuscuDite.lire(t).filter(x => E[x.cle] && x.sets.length); if (!l.length) { const R0 = racine.Donnees.SRC.retour; if (R0) R0('phrase', { dit: t, mots: 'aucun exercice trouvé (muscu)' }); info('Je ne trouve pas d\'exercice avec ses séries. Dis par exemple « squat 4 fois 5 à 100 kilos ».'); return; }
     c.exos = c.exos.filter(x => !x.modele).concat(l.map(x => ({ cle: x.cle, partie: x.partie || 'force', rir: x.rir ?? null, explosif: !!x.explosif, leger: !!x.leger, lignes: lignes(x.sets) }))); $('dm-texte').value = dit = ''; rCorrection(); info('Compris : ' + l.map(x => E[x.cle].nom.toLowerCase()).join(', ') + '. Vérifie, puis enregistre.'); $('dm-corps').scrollIntoView({ block: 'nearest' });
   }
   const nombre = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) && x > 0 ? x : null; };

@@ -13,8 +13,9 @@ HTML, CSS et JavaScript simples : ni framework, ni compilation, ni serveur. Donn
 - `.js` à la racine : le code commun. Chaque fichier s'annonce en tête.
 - Comprendre une phrase, dans l'ordre : `entendre.js` (ce que la dictée déforme), `journee.js` (qui va dans quel repas), `saisie.js` (l'aliment et la quantité), `habitudes.js` (ce que l'athlète mange d'habitude).
 - `fusion.js` : le même repas dit en plusieurs fois, ou dit et photographié. Le dit l'emporte, la photo donne les quantités qui manquent, rien n'est doublé.
+- `retours.js` : la boîte à retours (Profil, ou « Quelque chose cloche ? » dans le récit). L'appli y note les phrases pas comprises, les corrections, ce que l'IA a vu, les refus d'Intervals, les bugs et les derniers gestes. L'athlète copie, puis colle ici. Pour noter autre chose : `SRC.retour(genre, valeurs)`, et une ligne dans `decrire`.
 - `scan.js` : le code-barres d'une photo, puis la fiche Open Food Facts. `ia.js` : la photo lue par l'IA reliée ; la consigne est courte, les aliments sont retrouvés sur place.
-- `socle.js`, `intervals.js`, `ia.js`, `scan.js`, `tel.js`, `tel.css` : seulement le téléphone.
+- `socle.js`, `retours.js`, `intervals.js`, `ia.js`, `scan.js`, `tel.js`, `tel.css` : seulement le téléphone.
 - `claude/index.html` et `claude/style.css` : la source des deux pages.
 - `index.html`, `style.css` et `sw.js` à la racine sont **fabriqués** : ne les modifie pas à la main.
 
@@ -43,7 +44,7 @@ cd essais && ./tout.sh
 ## Ce qui reste à faire
 1. Vérifier sur un vrai compte Intervals : les totaux, les ressentis, et l'eau (`hydrationVolume`, en litres d'après des projets tiers). Et avec une vraie clé Groq : ce que l'IA reconnaît, et ses quantités.
    Les IA gratuites changent leurs modèles et leurs limites : `LIBRES`, dans `ia.js`, date du 29 décembre 2026.
-2. Phrases que l'appli comprend mal chez son athlète : les réécrire sans rien de personnel dans `essais/phrases-repas.txt`, puis corriger la règle, pas la phrase.
+2. Phrases que l'appli comprend mal chez son athlète (la boîte à retours qu'on te colle les contient) : les réécrire sans rien de personnel dans `essais/phrases-repas.txt`, puis corriger la règle, pas la phrase.
 3. « Mes aliments » : le code-barres fait le plus gros. Pour une liste d'étiquettes, recopier les valeurs dans une liste, puis `node outils/mes-aliments.cjs liste.json mes-aliments.txt`. Le fichier s'ouvre dans le Profil, « Reprendre des données ». Il ne va pas dans le dépôt.
 
 ## Règles
