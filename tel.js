@@ -171,7 +171,7 @@ const rempli = async (champ, info) => !!$(champ).value.trim() || await coller(ch
 document.addEventListener('input', ev => { const c = ev.target.id; if (!DOUBLES[c]) return; double(c); if (/^t[ad]-texte$/.test(c) && /FI1:|^\s*\{"fuel"/.test(ev.target.value.slice(0, 400)) && ev.target.value.length > 80) SRC.actions[c === 'ta-texte' ? 't-acc-donnees' : 't-donnees-ok'](); });
 
 /* ───────── Clé Claude ───────── */
-function ouvrirIA() { $('ti-cle').value = ''; $('ti-info').textContent = 'Elle reste sur ce téléphone. L\'appli reconnaît toute seule de quelle IA elle vient.'; double('ti-cle'); if (!$('d-ia').open) $('d-ia').showModal(); }
+function ouvrirIA() { $('ti-cle').value = ''; $('ti-safari').hidden = !(S.APPLE && S.installee()); /* la fenêtre que l'appli ouvre fait planter la connexion à Groq */ $('ti-info').textContent = 'Elle reste sur ce téléphone. L\'appli reconnaît toute seule de quelle IA elle vient.'; double('ti-cle'); if (!$('d-ia').open) $('d-ia').showModal(); }
 async function validerIA() {
   if (!await rempli('ti-cle', 'ti-info')) return; const b = $('ti-ok'), m = document.querySelector('[name=ti-modele]:checked'); b.disabled = true; b.textContent = 'Essai…'; try { const r = await IA.relier($('ti-cle').value.trim(), m && m.value); if (!r.ok) { $('ti-info').textContent = r.texte; effacerColle('ti-cle'); return; } $('ti-cle').value = ''; $('d-ia').close(); await L.ouvrirIA(); L.demander(); L.bulle(r.nom + ' lira tes photos'); } finally { b.disabled = false; double('ti-cle'); }
 }
