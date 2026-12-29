@@ -15,7 +15,7 @@ const etat = {
 let ui = { vue: 'jour', date: etat.auj, f: vide(), feuille: false, course: { modele: 'm', segments: [], depart: '10:00', meteo: 'doux', date: '', rang: 0 }, m: MuscuApp.neuf(), part: 'n', recit: null };
 const VUES = { jour: 'n', semaine: 'n', course: 'n', muscu: 'm', 'muscu-seances': 'm', exercices: 'm', profil: '', methode: '' }; // vue : partie de l'appli
 const ouvertes = new Set(), rangs = {}, plis = new Set(); // plis : explications laissées ouvertes
-const alim = D.aliments(), lecteur = D.lecteur(), HA = Habitudes.creer(etat, alim); let K = null, prevu = false, sale = true;
+const alim = D.aliments(), lecteur = D.lecteur(), HA = Habitudes.creer(etat, alim), OE = Oeil.creer(etat); let K = null, prevu = false, sale = true;
 
 const demander = () => { sale = true; if (!prevu) { prevu = true; requestAnimationFrame(() => { prevu = false; rendre(); }); } };
 const coros = D.coros(etat, demander), stock = D.stock(etat, demander), strava = D.strava(etat, demander);
@@ -146,8 +146,8 @@ async function copier(t, ok) { try { await navigator.clipboard.writeText(t); bul
 
 /* ───────── Feuille « Noter » : noter.js ───────── */
 const f = () => ui.f, idNeuf = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const N = Noter.creer({ $, etat, ui: () => ui, alim, habitudes: HA, lecteur, K: () => K, ecrire, bulle, idNeuf, nu: d => nu(d), fermer: () => fermer() }), ouvrir = N.ouvrir;
-const RE = Recit.creer({ $, etat, ui: () => ui, alim, fiche: g => N.fiche.ouvrir(g), habitudes: HA, lecteur, K: () => K, ecrire, completer: (...a) => completer(...a), bulle, idNeuf, nu: d => nu(d), stock, fermer: () => fermer(), local: (k, v) => v === undefined ? lireLocal(k) : ecrireLocal(k, v) });
+const N = Noter.creer({ $, etat, ui: () => ui, alim, habitudes: HA, oeil: OE, lecteur, K: () => K, ecrire, bulle, idNeuf, nu: d => nu(d), fermer: () => fermer() }), ouvrir = N.ouvrir;
+const RE = Recit.creer({ $, etat, ui: () => ui, alim, fiche: g => N.fiche.ouvrir(g), habitudes: HA, oeil: OE, lecteur, K: () => K, ecrire, completer: (...a) => completer(...a), bulle, idNeuf, nu: d => nu(d), stock, fermer: () => fermer(), local: (k, v) => v === undefined ? lireLocal(k) : ecrireLocal(k, v) });
 const NA = NageApp.creer({ $, etat, ui: () => ui, lecteur, K: () => K, ecrire, bulle, copier, nu: d => nu(d), stock, fermer: () => fermer(), regler: (k, v) => regler(k, v), demander, rendre: () => rendre() });
 function fermer() { ui.feuille = false; N.arreter(); NA.arreter(); RE.arreter(); MA.arreter(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); }
 
@@ -216,7 +216,7 @@ const A = {
   'supprimer-repas': async () => { const r = etat.repas.find(x => x.id === f().id); fermer(); ui.f = vide(); if (r && await ecrire('repas', r.id, null)) bulle('Repas supprimé', () => ecrire('repas', r.id, nu(r))); },
   habitude: async b => {
     const t = b.dataset.v, x = usuels(t)[+b.dataset.n || 0], c = K.jour(ui.date).creneaux.find(y => y.id === t); if (!x || (c && c.note)) return; b.disabled = true; const h = c ? c.h : K.H[t], id = idNeuf('r'), quand = new Date().toISOString();
-    const d = { date: ui.date, type: t, seance: null, hm: hhmm(ui.date === etat.auj && Math.abs(etat.now - h) < 95 ? etat.now : h), items: x.repas.items.map(Noter.propre), cree: quand, maj: quand }; if (await ecrire('repas', id, d)) bulle(NOMS[t] + ' noté, comme ' + (x.comme || 'd\'habitude'), () => ecrire('repas', id, null)); else b.disabled = false;
+    const d = { date: ui.date, type: t, seance: null, hm: hhmm(ui.date === etat.auj && Math.abs(etat.now - h) < 95 ? etat.now : h), items: x.repas.items.map(Noter.copie), cree: quand, maj: quand }; if (await ecrire('repas', id, d)) bulle(NOMS[t] + ' noté, comme ' + (x.comme || 'd\'habitude'), () => ecrire('repas', id, null)); else b.disabled = false;
   },
   sauter: async b => { const t = b.dataset.v, id = idNeuf('r'); if (await ecrire('repas', id, { date: ui.date, type: t, hm: hhmm(K.H[t]), items: [], saute: true, cree: new Date().toISOString() })) bulle(NOMS[t] + ' sauté', () => ecrire('repas', id, null)); },
   remettre: async b => { for (const r of etat.repas.filter(x => x.date === ui.date && x.type === b.dataset.v && x.saute)) await ecrire('repas', r.id, null); },
@@ -295,7 +295,7 @@ function partir(garde) {
   D.use('dictation').then(d => { const c = d && D.canaux(d); N.dictee(c && c('repas')); NA.dictee(c && c('nage')); RE.dictee(c && c('recit')); MA.dictee(c && c('muscu')); if (T.dicteeRetours) T.dicteeRetours(c && c('retours')); });
 }
 const ouvrirIA = () => lecteur.ouvrir().then(r => { N.claude(r); NA.claude(r); RE.claude(r); return r; });
-if (T.brancher) T.brancher({ etat, ui: () => ui, K: () => K, stock, alim, ecrire, bulle, demander, rendre: () => rendre(), fermer: () => fermer(), ouvrirIA, recit: g => RE.ouvrir(g), photos: l => RE.photos(l), relirePhoto: p => RE.relire(p), recitRendre: () => RE.rendre(), noter: g => ouvrir(g), fiche: g => N.fiche.ouvrir(g), actions: A, nu, idNeuf, coros, strava, regler });
+if (T.brancher) T.brancher({ etat, oeil: OE, ui: () => ui, K: () => K, stock, alim, ecrire, bulle, demander, rendre: () => rendre(), fermer: () => fermer(), ouvrirIA, recit: g => RE.ouvrir(g), photos: l => RE.photos(l), relirePhoto: p => RE.relire(p), recitRendre: () => RE.rendre(), noter: g => ouvrir(g), fiche: g => N.fiche.ouvrir(g), actions: A, nu, idNeuf, coros, strava, regler });
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ v: 1, ui: JSON.parse(JSON.stringify(ui)), fiche: N.fiche.garde(), recit: $('d-recit').open, seance: $('d-nage').open ? { nage: NA.garde() } : $('d-seance').open ? { id: enSeance.id, champs: releve(CHAMPS_SEANCE), ressenti: enSeance.ressenti, sensation: enSeance.sensation } : null }));
 if (hot && hot.ready) hot.ready(partir); else partir((hot && hot.data) || null);

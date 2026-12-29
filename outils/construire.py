@@ -10,7 +10,7 @@ avec ce qui change au téléphone : textes, polices locales, sécurité, boutons
 import hashlib, json, pathlib, re, shutil, sys
 
 R = pathlib.Path(__file__).resolve().parent.parent
-COMMUNS = 'moteur nage coros assiettes calcul preuves graphes donnees vues exos strava muscu-dite muscu muscu-vues muscu-app entendre saisie roles habitudes fusion journee noter nage-app transfert recit app'.split()
+COMMUNS = 'moteur nage coros assiettes calcul preuves graphes donnees vues exos strava muscu-dite muscu muscu-vues muscu-app entendre saisie roles habitudes oeil fusion journee noter nage-app transfert recit app'.split()
 TELEPHONE = 'socle retours intervals ia scan tel'.split()
 DONNEES = ['courants.json', 'produits.json', 'aliments.json']
 

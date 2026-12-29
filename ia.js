@@ -47,6 +47,8 @@ const objet = { limits: async () => ({ images: { maxCount: 4, mediaTypes: ['imag
   json: async (invite, o = {}) => { try { return await demander(invite, o); } catch (x) { if (x.code !== 'invalid_json' || (o.signal && o.signal.aborted)) throw x; return demander(invite, o); } } }; // une réponse mal formée : un second essai, pas plus
 
 /* ───────── Regarder une photo de repas ───────── */
+/* À changer avec la consigne : les corrections apprises sur l'ancienne ne valent plus pour la nouvelle (oeil.js). */
+const VERSION = 1;
 /* La consigne est courte : l'IA nomme et pèse à l'œil, l'appli retrouve ensuite les aliments dans ses propres tables. Le dit l'emporte sur le vu. */
 const CONSIGNE = (texte, moment) => 'Tu aides un athlète en France à noter son repas. Regarde la photo et réponds uniquement par un objet JSON, sans rien autour.\n' +
   '1. On voit un plat ou des aliments : {"genre":"plat","aliments":[{"nom":"pâtes cuites","g":250}]}. Une ligne par aliment visible, 10 au plus. Des noms simples, en français, sans marque : « riz blanc », « blanc de poulet », « sauce tomate », « haricots verts ». Sépare ce qui se voit séparément. "g" : le poids servi, cuit, en grammes, estimé à l\'œil. Repères : une assiette fait 26 cm, une fourchette 20 cm, un verre 200 ml. Ne compte ni les herbes, ni les épices, ni la décoration.\n' +
@@ -97,5 +99,5 @@ async function relier(cle, modele) {
 async function choisir(modele) { if (!reglage || !MODELES[modele]) return; reglage.modele = modele; await S.ecrire('divers', 'cle-claude', reglage); }
 async function delier() { reglage = client = null; await S.effacer('divers', 'cle-claude'); }
 S.brancherIA(charger);
-racine.IA = { relier, delier, choisir, reduire, voir, MODELES, LIBRES, reliee: () => !!reglage, chez: () => reglage && reglage.f, modele: () => reglage && reglage.modele, compte: () => compte.mois === new Date().toISOString().slice(0, 7) ? compte : { mois: '', n: 0, d: 0 } };
+racine.IA = { relier, delier, choisir, reduire, voir, MODELES, LIBRES, reliee: () => !!reglage, signe: () => reglage ? reglage.f + VERSION : '', chez: () => reglage && reglage.f, modele: () => reglage && reglage.modele, compte: () => compte.mois === new Date().toISOString().slice(0, 7) ? compte : { mois: '', n: 0, d: 0 } };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -34,10 +34,10 @@ function fusionner(base, lignes, { texte = '', otes = [], ligne } = {}) {
   for (const n of lignes) {
     const w = mots(n.dit || n.nom)[0], ici = w && morceaux.find(m => mots(m).includes(w)), plus = !!ici && PLUS.test(ici), [k, sorte] = trouver(n, plus ? ['meme', 'rappel'] : ['meme', 'rappel', 'precision']);
     /* Dit après la photo, et autrement : le mot vient de l'athlète, la quantité de la photo. */
-    if (k < 0 && !plus && groupe(n) >= 0) { const l = L.filter(e => e.vu === 'photo' && !pris.has(e) && groupe(e) === groupe(n)); if (l.length === 1) { const v = l[0], x = { ...(n.estime ? doser(n, v.g) : n), ...(v.id ? { id: v.id } : {}), ...(n.estime ? { estime: true, vu: 'quantite' } : {}) }; L[L.indexOf(v)] = x; pris.add(x); faits.push({ g: 'precise', nom: n.nom, de: v.nom }); continue; } }
+    if (k < 0 && !plus && groupe(n) >= 0) { const l = L.filter(e => e.vu === 'photo' && !pris.has(e) && groupe(e) === groupe(n)); if (l.length === 1) { const v = l[0], x = { ...(n.estime ? doser(n, v.g) : n), ...(v.id ? { id: v.id } : {}), ...(n.estime ? { estime: true, vu: 'quantite' } : {}), ...(v.oeil ? { oeil: v.oeil } : {}) }; L[L.indexOf(v)] = x; pris.add(x); faits.push({ g: 'precise', nom: n.nom, de: v.nom }); continue; } }
     const e = L[k], parPiece = e && typeof e.qte === 'number', v = e && (parPiece ? n.qte : typeof n.qte === 'number' && sorte !== 'precision' ? n.g : qte(n));
     if (!e || !(v > 0)) { const x = { ...n }; L.push(x); pris.add(x); faits.push({ g: 'ajoute', nom: n.nom, a: qte(n), piece: typeof n.qte === 'number' }); continue; }
-    let x = e; const q = qte(e), garder = y => { const z = { ...y, ...(e.id ? { id: e.id } : {}), ...(e.dit && !y.dit ? { dit: e.dit } : {}), ...(e.sorte && y.code === e.code ? { sorte: e.sorte } : {}), ...(e.p0 ? { p0: e.p0 } : {}) }; delete z.deja; return z; };
+    let x = e; const q = qte(e), garder = y => { const z = { ...y, ...(e.id ? { id: e.id } : {}), ...(e.dit && !y.dit ? { dit: e.dit } : {}), ...(e.sorte && y.code === e.code ? { sorte: e.sorte } : {}), ...(e.p0 ? { p0: e.p0 } : {}), ...(e.oeil ? { oeil: e.oeil } : {}) }; delete z.deja; return z; };
     if (plus) { x = garder(doser(e, Math.round((q + v) * 100) / 100)); faits.push({ g: 'change', nom: e.nom, de: q, a: qte(x), piece: parPiece }); }
     else if (sorte === 'precision') { const sure = n.estime && (!e.estime || e.vu) && typeof n.qte !== 'number' && !parPiece; x = garder(sure ? doser(n, q) : n); if (sure && !e.estime) delete x.estime; else if (sure) Object.assign(x, { estime: true, vu: 'quantite' }); faits.push({ g: 'precise', nom: n.nom, de: e.nom }); }
     else if (!n.estime && v !== q) { x = garder(doser(e, v)); delete x.estime; delete x.habituel; delete x.vu; faits.push({ g: 'change', nom: e.nom, de: q, a: v, piece: parPiece }); }
@@ -46,13 +46,18 @@ function fusionner(base, lignes, { texte = '', otes = [], ligne } = {}) {
   }
   return { items: L, faits };
 }
-/* Ce que la photo montre. Ce qui a été dit l'emporte : la photo donne la quantité quand elle manque, et ajoute ce qui n'a pas été dit. */
+/* Ce que la photo montre. Ce qui a été dit l'emporte : la photo donne la quantité quand elle manque, et ajoute ce qui n'a pas été dit.
+   Un poids donné par l'athlète (« 500 g de pâtes ») met aussi le reste de l'assiette à l'échelle. Chaque ligne garde ce que la photo a cru voir (oeil). */
 function photo(items, vus, { ligne } = {}) {
-  const L = items.map(i => ({ ...i })), doser = ligne || racine.Habitudes.doser, pris = new Set(), reste = [], ajouts = []; let doses = 0;
-  const peser = (k, v) => { const e = L[k]; let x = e; if (e.estime && !e.habituel && typeof e.qte !== 'number' && v.g > 0) { x = { ...doser(e, v.g), ...(e.id ? { id: e.id } : {}), estime: true, vu: 'quantite' }; if (e.loin) x.loin = true; doses++; } L[k] = x; pris.add(x); };
-  for (const v of vus) { const k = L.findIndex(e => !pris.has(e) && (lien(v, e) || lien(e, v))); if (k >= 0) peser(k, v); else reste.push(v); }
-  for (const v of reste) { const g = groupe(v), l = g < 0 ? [] : L.filter(e => !pris.has(e) && e.estime && groupe(e) === g); if (l.length === 1 && reste.filter(y => groupe(y) === g).length === 1) { peser(L.indexOf(l[0]), v); continue; } if (v.k < 8 && v.G < 2 && v.g < 20) continue; const x = { ...v, estime: true, vu: 'photo' }; L.push(x); pris.add(x); ajouts.push(v.nom); }
-  return { items: L, ajouts, doses };
+  const O = racine.Oeil, L = items.map(i => ({ ...i })), doser = ligne || racine.Habitudes.doser, pris = new Set(), paires = [], reste = [], seuls = [], ajouts = []; let doses = 0, sur = null;
+  const marier = (k, v) => { pris.add(L[k]); paires.push([k, v]); };
+  for (const v of vus) { const k = L.findIndex(e => !pris.has(e) && (lien(v, e) || lien(e, v))); if (k >= 0) marier(k, v); else reste.push(v); }
+  for (const v of reste) { const g = groupe(v), l = g < 0 ? [] : L.filter(e => !pris.has(e) && e.estime && groupe(e) === g); if (l.length === 1 && reste.filter(y => groupe(y) === g).length === 1) marier(L.indexOf(l[0]), v); else seuls.push(v); }
+  const R = paires.filter(([k]) => !L[k].estime).map(([k, v]) => [O.rapport(L[k], v), L[k]]).filter(([r]) => r); let s = R.length ? O.suivre(Math.exp(R.reduce((a, [r]) => a + Math.log(r), 0) / R.length)) : 1; if (Math.abs(Math.log(s)) < 0.1) s = 1; if (s !== 1) sur = R.sort((a, b) => b[1].g - a[1].g)[0][1];
+  const poids = v => s === 1 ? v.g : O.rond(v.g * s);
+  for (const [k, v] of paires) { const e = L[k]; let x = e; if (e.estime && !e.habituel && typeof e.qte !== 'number' && v.g > 0) { x = { ...doser(e, poids(v)), ...(e.id ? { id: e.id } : {}), estime: true, vu: 'quantite' }; if (e.loin) x.loin = true; doses++; } L[k] = v.oeil ? { ...x, oeil: v.oeil } : { ...x }; }
+  for (const v of seuls) { if (v.k < 8 && v.G < 2 && v.g < 20) continue; L.push({ ...(s === 1 ? v : doser(v, poids(v))), ...(v.oeil ? { oeil: v.oeil } : {}), estime: true, vu: 'photo' }); ajouts.push(v.nom); }
+  return { items: L, ajouts, doses, sur };
 }
 /* Un repas dit en plusieurs fois dans le même récit. lire(texte) comprend un bout de phrase. */
 function assembler(x, lire) {
@@ -69,9 +74,12 @@ const reprend = t => /^\W*(?:(?:et|mais|ah|oui|non|euh|bah|alors|du coup)\W+)*(?
 const NB = '(\\d+(?:[.,]\\d+)?|(?:' + MOTNB + ')(?:[ -](?:et |' + MOTNB + '))*)', PARTS = { moitie: 0.5, demi: 0.5, demie: 0.5, tiers: 1 / 3, quart: 0.25, 'deux tiers': 2 / 3, 'trois quarts': 0.75, '3/4': 0.75, '2/3': 2 / 3, '1/2': 0.5 };
 const DEBUT = /^(?:(?:bon|alors|euh|donc|et|mais|ben|bah|oui|ok|en fait|finalement|c'est|c'etait|ca fait|ca faisait|il y en (?:a|avait)|y en (?:a|avait)|j'en ai|j'en avais|j'ai|j'avais|on en a|on a|en|mange|pris|bu|fini|mis|avale|environ|a peu pres|peut-etre|genre|juste|seulement|en gros|disons|je dirais|je pense) +)+/, FIN = /(?: +(?:environ|a peu pres|en gros|en tout|seulement|pas plus|je pense|je crois|je dirais|dedans|mange|pris|cuite?s?|a l'oeil|de ca))+$/;
 const DEJA = "(?: (?:(?:de |du )?(?:l'assiette|la barre|la boite|la portion|la part|plat|pot|bol|paquet|sachet|tout)|pot|portion|barre|assiette|paquet|part))?", RE_G = new RegExp('^' + NB + ' ?(g|gr|grammes?|ml|millilitres?|cl|centilitres?|kg|kilos?)$'), RE_N = new RegExp('^' + NB + '(?: (?:pots?|portions?|barres?|gels?|parts?|unites?|tranches?|bols?|paquets?|sachets?|biscuits?|gourdes?|canettes?|bouteilles?|verres?|cuilleres?|fois|carres?|galettes?))?(?: et (demie?))?$'), RE_PART = new RegExp("^(?:la |les |le |une? )?(moitie|demie?|deux tiers|trois quarts|tiers|quart|3/4|2/3|1/2)" + DEJA + '$'), vaut = x => /^\d/.test(x) ? parseFloat(x.replace(',', '.')) : enChiffres(x);
+const PLUTOT = [[/^(?:(?:plutot |au moins |presque )?(?:le |du )?double|(?:2|deux) fois (?:plus|trop peu)(?: que ca)?)$/, 2], [/^(?:(?:plutot |au moins )?(?:le )?triple|(?:3|trois) fois plus(?: que ca)?)$/, 3], [/^(?:la )?moitie (?:en )?plus$/, 1.5], [/^(?:un peu plus|un peu plus que ca)$/, 1.25], [/^(?:un peu moins|un peu moins que ca)$/, 0.8], [/^(?:(?:la )?moitie moins|(?:2|deux) fois (?:moins|trop))$/, 0.5]];
 function quantite(t) {
   const x = plat(t).replace(/[.!?…]+$/, '').replace(/,/g, m => m).replace(/\s+/g, ' ').trim().replace(FIN, ''), s = (x + ' ').replace(DEBUT, '').trim(); if (!s) return null; let m;
   if (/^(?:tout(?:e)?|(?:toute )?l'assiette(?: entiere)?|en entier|le (?:pot|plat|bol|paquet)(?: entier)?)$/.test(s)) return { part: 1 }; if ((m = RE_PART.exec(s))) return { part: PARTS[m[1]] };
+  /* « le double », « deux fois plus » : la photo a vu trop petit. juste : ce n'est pas une part mangée, c'est une correction. */
+  for (const [re, part] of PLUTOT) if (re.test(s)) return { part, juste: true };
   if ((m = RE_G.exec(s))) { const v = vaut(m[1]) * (/^k/.test(m[2]) ? 1000 : /^c/.test(m[2]) ? 10 : 1); return v > 0 && v <= 3000 ? { g: v } : null; }
   if ((m = RE_N.exec(s))) { const v = vaut(m[1]) + (m[2] ? 0.5 : 0); return v > 0 && v <= 20 ? { n: v } : v >= 30 && v <= 2000 ? { g: v } : null; } return null;
 }

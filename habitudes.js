@@ -38,6 +38,8 @@ function creer(e, alim) {
     },
     /* Sa quantité habituelle pour cet aliment : la médiane des dernières qu'il a données lui-même. */
     portion(a) { lire(); const x = a && par.get(a.src + a.code); if (!x || !x.sures.length) return null; const v = mediane(x.sures); return alim.compte(a) ? Math.round(v * 100) / 100 : rond(v); },
+    /* Les quantités qu'il a données lui-même, en grammes, les dernières d'abord. */
+    portions(a) { lire(); const x = a && par.get(a.src + a.code); return x && !alim.compte(a) ? x.sures.slice() : []; },
     frequents() { lire(); return new Map([...par].map(([k, x]) => [k, x.n])); },
     /* Les repas qu'il refait à ce moment-là : notés au moins deux fois sur les quinze derniers, à un aliment près. Le plus refait d'abord, avec ses dernières quantités. */
     courants(type, date, n = 2) {

@@ -2,7 +2,7 @@
 
 Une appli de nutrition et de musculation pour sports d'endurance, reliée à [Intervals.icu](https://intervals.icu).
 
-Tu dis ce que tu as mangé et bu, tu photographies ton plat, ou le code-barres d'un produit. L'appli mêle ce que tu dis et ce qu'elle voit, et retient tes aliments et tes quantités. Elle lit tes séances dans Intervals et répond à une question : est-ce que c'est suffisant, avant, pendant et après l'entraînement ?
+Tu dis ce que tu as mangé et bu, tu photographies ton plat, ou le code-barres d'un produit. L'appli mêle ce que tu dis et ce qu'elle voit, et retient tes aliments et tes quantités. Si tu corriges ce que la photo a vu, elle s'en souvient pour la fois d'après. Elle lit tes séances dans Intervals et répond à une question : est-ce que c'est suffisant, avant, pendant et après l'entraînement ?
 
 ## Installer
 

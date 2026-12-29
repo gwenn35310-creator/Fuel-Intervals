@@ -16,6 +16,7 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `retours.cjs` | la boîte à retours : ce qui y entre, ce qui est masqué, copie et fichier |
 | `scan.cjs` | vrais codes-barres, plat et étiquette lus par une IA gratuite, photo puis voix et voix puis photo, quota, hors ligne |
 | `ia.cjs` | clé Claude, photo et voix lues ensemble, pannes, étiquette |
+| `oeil.cjs` | la photo qui apprend : une assiette vue trop petite, un nom confondu, l'huile qui ne se voit pas, tout oublier |
 | `fusion.cjs`, `redit.cjs` | le même repas dit en plusieurs fois : complété, corrigé, jamais doublé |
 | `arrive.cjs` | ce qui est arrivé dans Intervals, relu et renvoyé s'il manque |
 | `comprendre.cjs [fichier]` | phrases dictées avec leur réponse attendue : `phrases-repas*.txt` |

@@ -10,7 +10,7 @@ let l = [], pret = false, minuterie = null, rang = 0, O = null, dictee = null, d
 const masquer = t => String(t == null ? '' : t).replace(/\b(?:gsk_|sk-|xai-|AIza)[\w-]+/g, '[clé]').replace(/[\w.+-]+@[\w-]+\.[a-z]{2,}\b/gi, '[adresse]')
   .replace(/\bhttps?:\/\/[^\s"')]+/g, u => { try { const x = new URL(u); return x.origin === location.origin ? x.pathname.split('/').pop() || 'index.html' : x.host + x.pathname; } catch { return '[lien]'; } })
   .replace(/\bi\d{4,}\b/g, '[id]').replace(/\b(?=[\w-]*\d)(?=[\w-]*[a-z])[\w-]{20,}\b/gi, '[code]').replace(/\s+/g, ' ').trim();
-const LONG = { dit: 500, phrase: 500, texte: 900, compris: 500, vu: 400, pile: 500 }, GESTES = new Set(['bug', 'note', 'micro', 'intervals', 'ia']);
+const LONG = { dit: 500, phrase: 500, texte: 900, compris: 500, vu: 400, garde: 700, pile: 500 }, GESTES = new Set(['bug', 'note', 'micro', 'intervals', 'ia']);
 /* Les derniers gestes : le nom des boutons et des écrans, jamais ce qui est écrit. */
 const geste = m => { pas.push([Date.now(), m]); if (pas.length > 30) pas.shift(); };
 const gestes = () => { const t = Date.now(); return pas.slice(-12).map(([q, m]) => m + ' (' + Math.round((t - q) / 1000) + ' s)').join(', '); };
@@ -48,7 +48,7 @@ function decrire({ g: k, d, n, pas: p }) {
   else if (k === 'aliment') L.push((d.dit ? g(d.dit) + ' : ' : '') + d.avant + ' → ' + d.apres, suite);
   else if (k === 'quantite') L.push(d.nom + ' : ' + d.de + ' → ' + d.a + (d.vu ? ' (' + (D_OU[d.vu] || d.vu) + ')' : ''), suite);
   else if (k === 'retire') L.push(d.nom + (d.dit ? ', pour ' + g(d.dit) : '') + (d.vu ? ' (' + (D_OU[d.vu] || d.vu) + ')' : ''), suite);
-  else if (k === 'photo') { if (d.vu) L.push('Vu : ' + d.vu); if (d.inconnus) L.push('Sans le connaître : ' + d.inconnus); if (d.probleme) L.push(d.probleme); if (d.phrase) L.push('Dit avec : ' + g(d.phrase)); if (d.s) L.push(d.s + ' s'); }
+  else if (k === 'photo') { if (d.vu) L.push('Vu : ' + d.vu); if (d.garde) L.push('Enregistré : ' + d.garde); if (d.inconnus) L.push('Sans le connaître : ' + d.inconnus); if (d.probleme) L.push(d.probleme); if (d.phrase) L.push('Dit avec : ' + g(d.phrase)); if (d.s) L.push(d.s + ' s'); }
   else if (k === 'code') L.push(d.ean + ' : ' + d.probleme);
   else if (k === 'note') L.push(g(d.texte), d.ecran ? 'Écran : ' + d.ecran : '');
   else L.push([d.message, d.quoi, d.code].filter(Boolean).join(', '), d.detail, d.ou ? 'Où : ' + d.ou : '', d.pile ? 'Pile : ' + d.pile : '');

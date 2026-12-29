@@ -23,6 +23,8 @@ body::before { content: ''; position: fixed; inset: 0 0 auto; height: env(safe-a
 #d-photo .d-corps img { width: 100%; max-height: 58dvh; object-fit: contain; border-radius: 14px; background: var(--panneau) }
 
 /* Ton appli, accueil, clés */
+#dr-dire.court > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } /* la photo vient de parler : la question et le micro d'abord */
+.appris ul { margin: 0 0 4px; padding-left: 18px } .appris li { margin: 4px 0 }
 .btn.grand { min-height: 56px; font-size: 18px; border-radius: 16px }
 .bloc { background: var(--panneau); border-radius: 14px; padding: 14px 16px; display: grid; gap: 8px } .bloc .btn.fin { margin-left: -4px } .etat-envoi { display: flex; gap: 8px; align-items: flex-start; flex: 1 1 14em } .etat-envoi svg { flex: none; margin-top: 3px }
 .verif { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px } .verif li { display: flex; gap: 8px; align-items: flex-start } .verif svg { flex: none; margin-top: 3px }
