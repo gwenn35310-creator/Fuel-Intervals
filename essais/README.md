@@ -22,8 +22,10 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `mots.cjs` | 823 aliments, plats et marques dits seuls, avec la réponse gardée dans `mots.txt` |
 | `eau.cjs`, `boire.cjs` | l'eau dite dans une phrase, les boutons, l'envoi |
 | `habitudes.cjs`, `precis.cjs` | aliment choisi ou changé, puis retrouvé ; « pareil », « comme d'habitude » |
+| `usuels.cjs` | le repas habituel noté d'un geste : ce qui fait une habitude, où le bouton paraît, ce qu'il enregistre |
 | `produits.cjs` | un fichier « mes aliments » repris et reconnu à la voix |
 | `morceaux.cjs` | échauffement et séance enregistrés à part : la question, la voix, les sensations, ce que reçoit Intervals |
+| `seances.cjs` | 120 phrases sur les séances (morceaux, effort, sensations), avec leur réponse : `phrases-seances.txt` |
 | `nage.cjs`, `recup.cjs` | séance venue de Strava, natation dite et envoyée ; les récupérations comptées dans la durée |
 | `muscu.cjs`, `dire-muscu.cjs` | séries venues d'Intervals, dites ou collées |
 | `reseau.cjs` | clé révoquée, pannes, coupure puis retour |

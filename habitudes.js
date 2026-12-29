@@ -39,11 +39,22 @@ function creer(e, alim) {
     /* Sa quantité habituelle pour cet aliment : la médiane des dernières qu'il a données lui-même. */
     portion(a) { lire(); const x = a && par.get(a.src + a.code); if (!x || !x.sures.length) return null; const v = mediane(x.sures); return alim.compte(a) ? Math.round(v * 100) / 100 : rond(v); },
     frequents() { lire(); return new Map([...par].map(([k, x]) => [k, x.n])); },
+    /* Les repas qu'il refait à ce moment-là : notés au moins deux fois sur les quinze derniers, à un aliment près. Le plus refait d'abord, avec ses dernières quantités. */
+    courants(type, date, n = 2) {
+      const jours = new Map(); for (const r of e.repas) if (r.type === type && r.date < date && (r.items || []).length) { const d = jours.get(r.date); if (d) d.items = d.items.concat(r.items); else jours.set(r.date, { date: r.date, type, hm: r.hm, items: r.items }); }
+      const l = [...jours.values()].sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 15), S = l.map(r => new Set(r.items.map(ident))), nom = s => [...s].sort().join(), pareil = (a, b) => { let c = 0; for (const x of a) if (b.has(x)) c++; return c / (a.size + b.size - c) >= 0.6; }, out = []; let libres = l.map((_, i) => i);
+      while (out.length < n) {
+        let g = []; for (const i of libres) { const v = libres.filter(j => pareil(S[i], S[j])); if (v.length > g.length) g = v; } if (g.length < 2) break;
+        const m = new Map(); for (const j of g) m.set(nom(S[j]), (m.get(nom(S[j])) || 0) + 1); const max = Math.max(...m.values()); out.push({ repas: l[g.find(j => m.get(nom(S[j])) === max)], fois: g.length }); libres = libres.filter(j => !g.includes(j));
+      } return out;
+    },
+    /* Sans habitude encore : le dernier repas de ce moment-là, s'il a moins d'une semaine. */
+    dernier(type, date, depuis) { return e.repas.filter(r => r.type === type && r.date < date && r.date >= depuis && (r.items || []).length).sort((a, b) => a.date !== b.date ? (a.date < b.date ? 1 : -1) : String(a.hm) < String(b.hm) ? 1 : -1)[0] || null; },
     /* Le repas à recopier : celui d'hier, celui de tout à l'heure, ou le plus fréquent de ce moment-là. */
     repas({ quand, type }, date, moment, decaler) {
       const plein = r => (r.items || []).length, t = type || moment; if (quand === 'hier') return e.repas.find(r => r.date === decaler(date, -1) && r.type === t && plein(r)) || null;
       if (quand === 'jour') { const l = e.repas.filter(r => r.date === date && plein(r) && r.type !== 'pendant' && r.type !== moment).sort((a, b) => a.hm < b.hm ? 1 : -1); return (type ? l.find(r => r.type === type) : l[0]) || null; }
-      const l = e.repas.filter(r => r.type === t && plein(r) && r.date < date).sort((a, b) => a.date < b.date ? 1 : -1), n = new Map(); for (const r of l.slice(0, 40)) { const k = r.items.map(ident).sort().join(); n.set(k, (n.get(k) || 0) + 1); } const top = [...n].sort((a, b) => b[1] - a[1])[0]; return top ? l.find(r => r.items.map(ident).sort().join() === top[0]) : null;
+      const [u] = this.courants(t, date, 1); if (u) return u.repas; const l = e.repas.filter(r => r.type === t && plein(r) && r.date < date).sort((a, b) => a.date < b.date ? 1 : -1), n = new Map(); for (const r of l.slice(0, 40)) { const k = r.items.map(ident).sort().join(); n.set(k, (n.get(k) || 0) + 1); } const top = [...n].sort((a, b) => b[1] - a[1])[0]; return top ? l.find(r => r.items.map(ident).sort().join() === top[0]) : null;
     },
     cle
   };

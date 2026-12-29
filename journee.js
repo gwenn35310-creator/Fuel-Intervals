@@ -21,7 +21,7 @@ function chiffrer(texte) {
 /* ───────── Les moments ───────── */
 const S_MOTS = 'seance|sortie|entrainement|effort|sport|enchainement|brick|velo|cyclisme|home[ -]?trainer|ht|vtt|gravel|course(?: a pied)?|footing|cap|fractionne|running|run|jogging|trail|piste|natation|nage|piscine|muscu(?:lation)?|renfo(?:rcement)?|ppg|salle|elliptique';
 const SPORT = '(?:petite? |grosse? |longue? |premiere? |deuxieme |seconde? )?(?:(?:seance|sortie|entrainement|session) (?:de |d\'|du |en |a )?)?(' + S_MOTS + ')', DET = '(?:la |le |l\'|ma |mon |mes |les |cette |cet |ce |une? )?', QUAND = '(?: (?:du|de ce|de cet|de l\'|d\')\\s?(matin|midi|apres[- ]midi|soir))?';
-const SPORTS = [['velo', /velo|cyclisme|trainer|^ht$|vtt|gravel|roul|pedal/], ['course', /course|footing|^cap$|fractionne|run|jogging|trail|piste|cour(?:u|ir)$/], ['natation', /natation|nage|piscine/], ['muscu', /muscu|renfo|ppg|salle/], ['elliptique', /elliptique/]];
+const SPORTS = [['velo', /velo|cyclisme|trainer|^ht$|vtt|gravel|roul|pedal/], ['course', /course|footing|^cap$|fractionne|run|jogging|trail|piste|cour(?:u|ir)$|^a pied$/], ['natation', /natation|nage|piscine/], ['muscu', /muscu|renfo|ppg|salle/], ['elliptique', /elliptique/]];
 const sportDe = x => (SPORTS.find(([, re]) => re.test(x || '')) || [null])[0];
 const APRES_A = '(?:a |au |aux |pour |pour le |pour l\'|en |de |du |mon |ma |ce |cet |le |la |l\'|vers |dans |jusqu\'a )*';
 /* [motif, moment, certain, jour] ; certain : le nom du repas est dit, il passe avant l'heure. */
@@ -41,7 +41,7 @@ const PENDANT = new RegExp('\\b(?:pendant|durant|au milieu de|au cours de) ' + D
 const SERIES = /\b\d{2,4}\b(?! ?(?:g|gr|grammes?|ml|cl|min|minutes)\b)|\d ?(?:x|fois) ?\d/, serie = x => SERIES.test(x.split(/\b(?:mange|bu|pris|avale|grignote)\b|\n/)[0].slice(0, 200).replace(/\d{1,2}h\d\d/g, ' '));
 const NAGE = /\b(?:en natation|a la natation|(?:ma |la )?natation(?= ?[:,])|a la piscine|j'ai nage|seance de natation|en nageant)\b/g;
 /* Une séance citée en passant, avec ses heures : « du vélo de 14 h à 16 h ». Ces heures ne sont pas celles d'un repas. */
-const CITE = new RegExp('\\b(?:' + S_MOTS + '|couru|roule|pedale|rouler|courir|nager)\\b', 'g'), PLAGE = /^(?: (?:facile|tranquille|cool|dure?|soutenue?|endurance|en z\d|z\d))*(?: (?:de|entre|des) \d{1,2}h\d\d (?:a|et|jusqu'a) \d{1,2}h\d\d| (?:a|vers|des) \d{1,2}h\d\d(?= ?(?:[,.;\n]|$|j'|on a |puis |ensuite |apres |et |pendant |avant |ou )))/;
+const CITE = new RegExp('\\b(?:' + S_MOTS + '|couru|roule|pedale|rouler|courir|nager|a pied)\\b', 'g'), PLAGE = /^(?: (?:facile|tranquille|cool|dure?|soutenue?|endurance|en z\d|z\d))*(?: (?:de|entre|des) \d{1,2}h\d\d (?:a|et|jusqu'a) \d{1,2}h\d\d| (?:a|vers|des) \d{1,2}h\d\d(?= ?(?:[,.;\n]|$|j'|on a |puis |ensuite |apres |et |pendant |avant |ou )))/;
 /* « après, un yaourt », « où j'ai pris un gel », « le vélo j'ai pris 2 gels » : la séance est celle qu'on vient de citer. */
 const SEUL = /\b(?:et |puis |juste |tout de suite )*(avant|apres)\b(?=,? ?(?:ca,? |cela,? )?(?:j'|on a |une?\b|des\b|du\b|de la\b|de l'|\d+ ?(?!h\d|km|min|x)[a-z]|rien\b))/g, DEDANS = /\b(?:et )?(?:ou|pendant laquelle|pendant lequel|pendant|dedans|dessus)(?=,? (?:j'ai|j'avais|on a) )|\b(?:et )?(?:pendant|dedans|dessus)(?=,? (?:une?|des|du|rien)\b)/g;
 const PLUS_TARD = new RegExp('\\b(?:j\'avais|j\'ai|on avait|il y avait|il me restait|avec|vu que) (?:encore |aussi |une? |la |le |l\'|ma |mon |du |de la )*' + SPORT + '\\s*$');
@@ -110,6 +110,7 @@ const enCas = x => { const L = plat(x).split(/,|\bet\b|\bavec\b|\bplus\b/).map(y
 const enNote = x => /tres,? (?:tres )?facile|(?:hyper|super) facile/.test(x) ? 1 : /facile|tranquille|cool|leger/.test(x) ? 2 : /moder|moyen/.test(x) ? 3 : /(?:un peu|assez|plutot) (?:dur|difficile)/.test(x) ? 4 : /(?:tres|hyper|super|vraiment|trop) (?:dur|difficile)|horrible/.test(x) ? 7 : /a fond|a bloc|maximal/.test(x) ? 10 : 5;
 const EFFORT = new RegExp('\\b(?:et |puis |mais )?' + DET + SPORT + QUAND + '(?:,? (?:c\'etait|etait|ca a ete)| ?:|,)? (?:(?:vraiment|plutot|assez|hyper|super|tres|un peu|trop) )*(?:facile|tranquille|cool|legere?|moderee?|moyen(?:ne)?|dure?|difficile|a fond|a bloc|maximale?|horrible)\\b(?= ?(?:[,.;\\n]|$|et |mais |j\'|on |puis |le |la |ma |mon ))', 'g');
 
+const SERIE = new RegExp('\\b' + DET + SPORT + QUAND + '(?: c\'etait| a| ?:)? (10|[1-9])(?= ?(?:$|[,;\\n]|\\.(?!\\d)|et |puis |(?:la |le |l\'|ma |mon )?(?:' + S_MOTS + ')\\b))', 'g');
 const NOTE = new RegExp('\\b(?:et |puis |mais )?' + DET + SPORT + QUAND + '(?:,? (?:c\'etait|etait|ca a ete|je (?:dirais|mets|mettrais|dis)|j\'ai mis|note|niveau|ressenti|vraiment|plutot|assez|hyper|super|tres|un peu|trop|facile|tranquille|cool|legere?|moderee?|moyen(?:ne)?|dure?|difficile|a fond|a bloc|genre|environ|a|en))+ (\\d{1,2})(?= ?(?:[,.;\\n]|$|et |mais |puis |le |la |ma |mon ))(?! ?(?:g|gr|ml|km|min)\\b)', 'g');
 
 /* ───────── « Pareil que ce midi », « comme d'habitude », « et un autre pendant la course » ───────── */
@@ -153,23 +154,32 @@ function lire(texte, o) {
   const effacer = (a, b) => { t = t.slice(0, a) + ' '.repeat(b - a) + t.slice(b); p = p.slice(0, a) + ' '.repeat(b - a) + p.slice(b); }, faites = sp => S.filter(s => s.faite !== false && (!sp || s.sport === sp) && !ressentis.some(r => r.seance === s.id));
 
   /* « ma chauffe 2 sur 10, la séance 5 sur 10, bonnes sensations » : une séance en plusieurs morceaux, et comment ils ont été vécus. */
-  const morceaux = racine.Roles ? racine.Roles.lire(p, S) : { roles: {}, notes: [], sensations: [], bouts: [] }; ressentis.push(...morceaux.notes);
-  if (morceaux.bouts.length) {
-    /* Autour de ces mots, ce qui ne parle que de sport part avec : « les 35 minutes de footing avec les jeunes ». Le repas dit juste avant reste. */
-    const W = '(?:' + SPORT + "|\\d+ ?(?:min(?:utes?)?|mn|h|km|bornes?)|les?|la|ma|mon|mes|une?|du|de|des|d'|l'|et|puis|donc|alors|du coup|en fait|enfin|apres|ensuite|a|en|sur|pour|comme|c'etait|c'est|etait|etaient|est|j'ai fait|j'ai|on a|fait|couru|premiere?|deuxieme|seconde?|derniere?|autre|partie|cote|tapis|dehors|piste|exterieur|jeunes?|club|groupe|copains?|copines?|avec|du|ressenti|rpe|tranquille|facile|cool|plutot|bien|sensations?|jambes?)", net = morceaux.bouts.slice();
-    for (const [a, b] of morceaux.bouts) { const g = new RegExp('(?:^|[ ,.;\\n])((?:' + W + '[ ,]+)+)$').exec(p.slice(0, a)), d = new RegExp('^((?:[ ,]+' + W + ')+)(?=$|[ ,.;\\n])').exec(p.slice(b)); const suite = d ? d[1].replace(/(?:[ ,]+(?:une?|du|des?|la|les?|l'|d'|et|avec|puis|a|en|sur|pour|ensuite|apres|mes|ma|mon))+$/, '') : ''; net.push([g ? a - g[1].length : a, b + suite.length]); }
+  const morceaux = racine.Roles ? racine.Roles.lire(p, S) : { roles: {}, notes: [], mots: [], sensations: [], bouts: [], vecu: [], nets: [] }; ressentis.push(...morceaux.notes, ...morceaux.mots.map(x => ({ seance: x.seance, note: enNote(x.texte) })));
+  /* Autour de ces mots, ce qui ne parle que de sport part avec : « les 35 minutes de footing avec les jeunes ». Le repas dit juste avant reste. */
+  const W = '(?:' + SPORT + "|\\d+ ?(?:min(?:utes?)?|mn|h|km|bornes?)|les?|la|ma|mon|mes|une?|du|de|des|d'|l'|et|puis|donc|alors|du coup|en fait|enfin|apres|ensuite|a|en|sur|pour|comme|c'etait|c'est|etait|etaient|est|j'ai fait|j'ai|on a|fait|couru|premiere?|deuxieme|seconde?|derniere?|autre|partie|cote|tapis|dehors|piste|exterieur|jeunes?|petits|gamins?|gosses|enfants|eleves|minimes|cadets|club|groupe|copains?|copines?|potes|avec|dans l'eau|\\d+ (?:parties?|morceaux|bouts|temps|activites?|seances?|footings?|courses?)|ressenti|rpe|effort|aujourd'hui|surtout|juste|par contre|sinon|tranquille|facile|cool|dure?|plutot|bien|sensations?|jambes?)";
+  const oter = l => {
+    const net = l.slice();
+    for (const [a, b] of l) { const g = new RegExp('(?:^|[ ,.;\\n])((?:' + W + '[ ,]+)+)$').exec(p.slice(0, a)), d = new RegExp('^((?:[ ,]+' + W + ')+)(?=$|[ ,.;\\n])').exec(p.slice(b)); const suite = d ? d[1].replace(/(?:[ ,]+(?:une?|du|des?|la|les?|l'|d'|et|avec|puis|a|en|sur|pour|ensuite|apres|mes|ma|mon))+$/, '') : ''; const de = g ? a - g[1].length : a, mais = /(?:^|\s)(?:(\S+) )?(mais ?)$/.exec(p.slice(0, de)); net.push([mais && !/^(?:du|de|le|au)$/.test(mais[1] || '') ? de - mais[2].length : de, b + suite.length]); } // « mais », pas le maïs
     for (const [a, b] of net) effacer(a, b);
-  }
+  };
+  oter(morceaux.bouts); for (const [a, b] of morceaux.nets) effacer(a, b);
+  /* « nage 3, vélo 4, course 6 » : plusieurs sports, chacun avec son chiffre. */
+  const chiffres = [...p.matchAll(SERIE)].filter(m => faites(sportDe(m[1])).length === 1); if (new Set(chiffres.map(m => sportDe(m[1]))).size > 1) for (const m of chiffres) { const l = faites(sportDe(m[1])); if (l.length === 1) ressentis.push({ seance: l[0].id, note: +m[3] }); effacer(m.index, m.index + m[0].length); }
+  for (const m of [...p.matchAll(/\b(?:a|au|pendant|durant|avant|apres) (?:la |l'|ma |mon )?(?:chauffe|echauffements?|decrassage|retour au calme)\b/g)]) effacer(m.index, m.index + m[0].length); // « une banane à l'échauffement » : il reste la banane
 
   /* Un ressenti donné en chiffres : « le vélo 7 sur 10 ». Il sort du texte, avec la séance nommée juste avant (ou juste après). */
-  for (let m; (m = /\b(?:ressenti|rpe)\D{0,18}?(\d{1,2})(?: ?(?:\/|sur) ?10)?\b|\b(\d{1,2}) ?(?:\/|sur) ?10\b/.exec(p));) {
-    const v = +(m[1] || m[2]), fin = m.index + m[0].length, c0 = Math.max(...['.', '\n', ';', ','].map(c => p.lastIndexOf(c, m.index))) + 1, dernier = (a, b) => { let r = null, y; CITE.lastIndex = a; while ((y = CITE.exec(p)) && y.index < b) if (sportDe(y[0])) r = y; return r; };
+  for (let m; (m = /\b(?:ressenti|rpe)\D{0,18}?(\d{1,2})(?: ?(?:\/|sur) ?10)?\b|\b(\d{1,2}) ?(?:\/|sur) ?10\b|\beffort(?: (?:de|a|c'etait|etait|percu))* ?:? ?(10|[1-9])\b(?![.,]\d)(?! ?(?:x|fois|g|gr|kg|min|mn|minutes?|km|m|h|heures?|bornes?|blocs?|series?)\b)/.exec(p));) {
+    const v = +(m[1] || m[2] || m[3]), fin = m.index + m[0].length, c0 = Math.max(...['.', '\n', ';', ','].map(c => p.lastIndexOf(c, m.index))) + 1, dernier = (a, b) => { let r = null, s = null, y; CITE.lastIndex = a; while ((y = CITE.exec(p)) && y.index < b) if (sportDe(y[0])) { r = y; if (!/\b(?:apres|avant|entre|depuis) (?:la |le |l'|ma |mon )?$/.test(p.slice(a, y.index))) s = y; } return s || r; };
     const apres = /^ ?(?:pour|sur|a|en|:)? ?/.exec(p.slice(fin))[0].length, suite = new RegExp('^' + DET + SPORT + '\\b').exec(p.slice(fin + apres)), y = dernier(c0, m.index), z = y ? null : suite && sportDe(suite[1]) && !/^[,.;\n]/.test(p.slice(fin)) ? suite : null, k = dernier(m.index, fin), w = k || y || z || dernier(Math.max(...['.', '\n', ';'].map(c => p.lastIndexOf(c, m.index))) + 1, m.index);
     const l = faites(w ? sportDe(z ? z[1] : w[0]) : null); if (v >= 1 && v <= 10 && l.length === 1) ressentis.push({ seance: l[0].id, note: v }); else sur = false;
-    let a = m.index; if (y) { a = y.index - /(?:et |puis |mais )?(?:la |le |l'|ma |mon |mes |une? |du |de |\d{1,2}h\d\d de |\d+ ?(?:min|km) de )*$/.exec(p.slice(c0, y.index))[0].length; } else if (vide(p.slice(c0, m.index).replace(/ressenti|rpe/g, ' '))) a = c0; effacer(a, z ? fin + apres + suite[0].length : fin);
+    let a = m.index; if (y) { a = y.index - /(?:et |puis |mais )?(?:la |le |l'|ma |mon |mes |une? |du |de |\d{1,2}h\d\d de |\d+ ?(?:min|km) de )*$/.exec(p.slice(c0, y.index))[0].length; } else if (vide(p.slice(c0, m.index).replace(/ressenti|rpe|effort/g, ' '))) a = c0; effacer(a, z ? fin + apres + suite[0].length : fin);
   }
   for (const m of [...p.matchAll(NOTE)]) { const l = faites(sportDe(m[1])), v = +m[3]; if (sportDe(m[1]) && l.length === 1 && v >= 1 && v <= 10) { ressentis.push({ seance: l[0].id, note: v }); effacer(m.index, m.index + m[0].length); } }
   for (const m of [...p.matchAll(EFFORT)]) { const sp = sportDe(m[1]), l = sp ? faites(sp) : []; if (l.length === 1) { ressentis.push({ seance: l[0].id, note: enNote(m[0]) }); effacer(m.index, m.index + m[0].length); } }
+
+  if (ressentis.length) for (const m of [...p.matchAll(/\b\d+ ?(?:km|bornes?|kilometres?)\b(?: (?:de la|de l'|des?|du|d')(?: ?[a-z-]{3,}))?/g)]) effacer(m.index, m.index + m[0].length); // « 10 km de la ville, 9 sur 10 »
+  for (const m of [...p.matchAll(/\ba (?:fond|bloc|donf)\b(?! d[eu]\b)/g)]) effacer(m.index, m.index + m[0].length);
+  oter(morceaux.vecu); // après les notes : « bonnes sensations, vélo 5 sur 10 » a encore besoin du vélo
 
   /* L'eau de la journée sort du texte. « J'ai bu 1 litre pendant le vélo » y reste, avec « d'eau » ajouté pour qu'on la reconnaisse. */
   let eau = null; const repere = marques(p).M.some(x => x.rel || x.type);

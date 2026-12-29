@@ -68,14 +68,17 @@ function avis() {
 }
 let patience = false; // au bout de 12 s, la page s'affiche avec ce qu'elle a
 const pretes = () => patience || etat.coros === 'absent' || coros.refus() || etat.lus.recentes || etat.erreurs.recentes;
+/* Le repas de tous les jours, sinon le dernier de la semaine : un geste suffit pour le noter. */
+const usuels = t => { const l = HA.courants(t, ui.date), r = l.length ? null : HA.dernier(t, ui.date, C.decaler(ui.date, -7)); return r ? [{ repas: r, comme: r.date === C.decaler(ui.date, -1) ? (ui.date === etat.auj ? 'hier' : 'la veille') : new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long' }) }] : l; };
 function rJour() {
   const d = ui.date, J = K.jour(d), rel = V.relatif(d, etat.auj);
   $('j-nom').textContent = rel ? rel + ', ' + V.jourCourt(d) : V.maj(V.jourLong(d)); $('j-auj').hidden = d === etat.auj; $('j-recit').hidden = d > etat.auj;
   if (!pretes()) return;
   const mur = empeche(), flou = sansPoids(), P = mur || K.phrase(d);
-  const G = K.reservoir(d), o = { now: d === etat.auj ? etat.now : -1, ouvertes, rangs, base: alim.courants, vege: K.q.regime === 'vege', intervals: etat.intervals, inconnu: inconnues(), muscu: MA.ligne, strava: !!etat.strava.lus.recentes && !strava.refus(), fichier: NA.peut(), recent: d <= etat.auj && d >= C.decaler(etat.auj, -2) };
+  const G = K.reservoir(d), o = { now: d === etat.auj ? etat.now : -1, ouvertes, rangs, base: alim.courants, vege: K.q.regime === 'vege', intervals: etat.intervals, inconnu: inconnues(), muscu: MA.ligne, strava: !!etat.strava.lus.recentes && !strava.refus(), fichier: NA.peut(), recent: d <= etat.auj && d >= C.decaler(etat.auj, -2), usuels };
   $('ph-titre').textContent = P.titre; $('ph-texte').textContent = P.texte || ''; $('ph-texte').hidden = !P.texte;
   $('ph-actions').innerHTML = mur ? mur.boutons : P.action === 'noter' ? T.boutonsJour || '<button class="btn jaune" type="button" data-a="noter">Noter ce que j\'ai mangé</button><button class="btn creux" type="button" data-a="recit">Raconter ma journée</button>' : P.action === 'complet' ? '<button class="btn jaune" type="button" data-a="tout-note">Tout est noté</button><button class="btn creux" type="button" data-a="noter">Ajouter</button>' : '';
+  if (!mur && P.action === 'noter') { const c = J.creneaux.find(x => ['petitdej', 'dejeuner', 'diner'].includes(x.id) && V.aNoter(x, J, o) && HA.courants(x.id, d, 1).length); if (c) $('ph-actions').insertAdjacentHTML('beforeend', V.usuel(c.id, HA.courants(c.id, d, 1), NOMS[c.id] + ' comme d\'habitude')); }
   $('apports').hidden = $('cuve').hidden = flou; $('apports').innerHTML = V.apports(J); $('pourquoi').innerHTML = flou ? '' : Preuves.pourquoiJour(J, K.q);
   Graphes.cuve($('cuve'), G, J, { now: etat.now }); $('cuve-cles').innerHTML = V.clesCuve(G); if ($('cuve').querySelector('details').open) $('cuve-table').innerHTML = Graphes.tableCuve(G, J);
   $('seances').innerHTML = (mur ? '' : avis()) + V.seances(J, K, G, o);
@@ -211,6 +214,10 @@ const A = {
     const l = v === 'avant' ? J.creneaux.filter(c => c.h < s.debut) : J.creneaux.filter(c => c.h >= s.fin - 10), c = v === 'avant' ? l[l.length - 1] : l[0]; A['noter-creneau']({ dataset: { v: c ? c.id : v === 'avant' ? 'petitdej' : 'diner' } }); },
   'ouvrir-repas': b => { const r = etat.repas.find(x => x.id === b.dataset.id); if (r) ouvrir({ id: r.id, type: r.type, seance: r.seance, date: r.date, hm: r.hm, items: JSON.parse(JSON.stringify(r.items || [])), cree: r.cree }); },
   'supprimer-repas': async () => { const r = etat.repas.find(x => x.id === f().id); fermer(); ui.f = vide(); if (r && await ecrire('repas', r.id, null)) bulle('Repas supprimé', () => ecrire('repas', r.id, nu(r))); },
+  habitude: async b => {
+    const t = b.dataset.v, x = usuels(t)[+b.dataset.n || 0], c = K.jour(ui.date).creneaux.find(y => y.id === t); if (!x || (c && c.note)) return; b.disabled = true; const h = c ? c.h : K.H[t], id = idNeuf('r'), quand = new Date().toISOString();
+    const d = { date: ui.date, type: t, seance: null, hm: hhmm(ui.date === etat.auj && Math.abs(etat.now - h) < 95 ? etat.now : h), items: x.repas.items.map(Noter.propre), cree: quand, maj: quand }; if (await ecrire('repas', id, d)) bulle(NOMS[t] + ' noté, comme ' + (x.comme || 'd\'habitude'), () => ecrire('repas', id, null)); else b.disabled = false;
+  },
   sauter: async b => { const t = b.dataset.v, id = idNeuf('r'); if (await ecrire('repas', id, { date: ui.date, type: t, hm: hhmm(K.H[t]), items: [], saute: true, cree: new Date().toISOString() })) bulle(NOMS[t] + ' sauté', () => ecrire('repas', id, null)); },
   remettre: async b => { for (const r of etat.repas.filter(x => x.date === ui.date && x.type === b.dataset.v && x.saute)) await ecrire('repas', r.id, null); },
   assiette: b => { const k = ui.date + b.dataset.v; ouvertes.has(k) ? ouvertes.delete(k) : ouvertes.add(k); rendre(); }, 'autre-assiette': b => { const k = ui.date + b.dataset.v; rangs[k] = (rangs[k] || 0) + 1; rendre(); },

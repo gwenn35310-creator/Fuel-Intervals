@@ -118,6 +118,9 @@ function assiette(x, o, q) {
   const p = A.composer(x.id, cible, o.rang, o.base, { vege: o.vege }); if (!p) return '';
   return '<div class="assiette"><h3>' + esc(p.nom) + '</h3><ul style="margin-top:6px">' + p.items.map(i => '<li><span>' + esc(i.nom) + '</span><span>' + esc(i.qte) + (i.cru ? '<br>soit ' + esc(i.cru) : '') + '</span></li>').join('') + '</ul><p>' + p.G + ' g de glucides, ' + p.P + ' g de protéines, ' + p.L + ' g de lipides.</p><div class="rang"><button class="btn" type="button" data-a="noter-assiette" data-v="' + x.id + '">Je mange ça</button><button class="btn creux" type="button" data-a="autre-assiette" data-v="' + x.id + '">Autre idée</button></div></div>';
 }
+/* Le repas qu'il refait à ce moment-là, à noter d'un geste. l : [{ repas, comme }]. Pas proposé avant l'heure. */
+const aNoter = (x, J, o) => !x.note && x.etat !== 'saute' && !J.futur && (J.passe || o.now >= x.h - 60);
+const usuel = (t, l, titre) => l.map((x, n) => '<button class="usuel" type="button" data-a="habitude" data-v="' + t + '" data-n="' + n + '"><b>' + (n ? 'Ou bien' : titre || 'Comme ' + (x.comme || 'd\'habitude')) + '</b><span>' + esc(maj(x.repas.items.map(i => i.nom.toLowerCase()).join(', '))) + '</span></button>').join('');
 function creneaux(J, K, o) {
   return J.creneaux.map(x => {
     const c = x.vise, r = c ? Math.min(100, x.mange.G / c * 100) : 0, etat = x.etat === 'vide' ? 'pas noté' : x.etat === 'saute' ? 'sauté' : '';
@@ -126,7 +129,7 @@ function creneaux(J, K, o) {
     const ouvert = o.ouvertes.has(J.date + x.id);
     return '<li class="creneau"><div class="l1"><h3>' + NOMS[x.id] + '<span>' + heure(x.h) + (etat ? ', ' + etat : '') + '</span></h3><span class="val">' + (x.note ? '<b>' + nb(x.mange.G) + '</b> / ' + c + ' g' : '<b>' + c + '</b> g') + '</span></div>' +
       '<div class="fil"><i style="width:' + r.toFixed(0) + '%"></i></div><div class="rang" style="justify-content:space-between;gap:4px 12px">' + code(x.niveau) + '<span class="doux" style="font-size:15px">' + (x.note ? nb(x.mange.P) + ' / ' : '') + x.P + ' g de protéines</span></div>' +
-      (info ? '<p class="doux" style="font-size:15px;margin-top:4px">' + info + '</p>' : '') + note + (T.photosDe ? T.photosDe(J.date, x.id) : '') +
+      (info ? '<p class="doux" style="font-size:15px;margin-top:4px">' + info + '</p>' : '') + note + (T.photosDe ? T.photosDe(J.date, x.id) : '') + (o.usuels && aNoter(x, J, o) ? usuel(x.id, o.usuels(x.id), '') : '') +
       '<div class="rang" style="margin-top:4px;gap:0 6px;margin-left:-12px"><button class="btn fin" type="button" data-a="noter-creneau" data-v="' + x.id + '">' + (x.note ? 'Compléter' : 'Noter') + '</button>' + (x.etat !== 'note' || x.mange.G < c * 0.8 ? '<button class="btn fin" type="button" data-a="assiette" data-v="' + x.id + '" aria-expanded="' + ouvert + '">' + (ouvert ? 'Fermer l\'idée' : 'Une idée ?') + '</button>' : '') + (x.etat === 'vide' ? '<button class="btn fin" type="button" data-a="sauter" data-v="' + x.id + '">Sauté</button>' : x.etat === 'saute' && !J.complet ? '<button class="btn fin" type="button" data-a="remettre" data-v="' + x.id + '">Remettre</button>' : '') + '</div>' +
       (ouvert ? assiette(x, { ...o, rang: o.rangs[J.date + x.id] || 0 }, K.q) : '') + '</li>';
   }).join('');
@@ -237,5 +240,5 @@ function tableProduits(l) {
   return '<table class="produits"><thead><tr><th>Produit, une unité</th><th>Glucides</th><th>Sodium</th><th>Source</th></tr></thead>' + marques.map(m => '<tbody><tr class="fabricant"><th colspan="4" scope="rowgroup">' + esc(m) + '</th></tr>' + l.filter(p => p.m === m).map(p => { const [u, t] = ORIGINE[p.src](p); return '<tr><td>' + esc(p.n) + '<small>' + esc(p.u) + (p.caf ? ', ' + nb(p.caf) + ' mg de caféine' : '') + (p.mix === 1 && p.t !== 'sel' ? ', glucose et fructose' : '') + '</small></td><td>' + nb(p.G, 1) + ' g</td><td>' + (p.Na == null ? 'non indiqué' : nb(p.Na) + ' mg') + '</td><td>' + (/^https:/.test(u) ? '<a href="' + esc(u) + '">' + t + '</a>' : t) + '</td></tr>'; }).join('') + '</tbody>').join('') + '</table>';
 }
 
-racine.Vues = { tempsDe, cinq, morceau, CR10, dix, nb, duree, jourLong, jourCourt, relatif, maj, apports, boire, litres, clesCuve, seances, creneaux, cloture, semaine, FORMATS, parties, segments, planCourse, SPORTS, mesures, connexions, ilya, resume, icone, tableProduits };
+racine.Vues = { tempsDe, cinq, morceau, usuel, aNoter, CR10, dix, nb, duree, jourLong, jourCourt, relatif, maj, apports, boire, litres, clesCuve, seances, creneaux, cloture, semaine, FORMATS, parties, segments, planCourse, SPORTS, mesures, connexions, ilya, resume, icone, tableProduits };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

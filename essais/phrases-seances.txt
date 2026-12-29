@@ -1,0 +1,128 @@
+# Phrases dictées sur les séances, inventées. Une par ligne : la journée | la phrase | ce qu'il faut comprendre.
+# Journées : deux (A 37 min, B 35 min de course), trois (A, B, C de course), fin (A 60, B 12 min de course), duo (Vélo puis Course), tri (Natation, Vélo, Course), salle (Muscu, Course), une (B de course).
+# Attendu : « A echauffement 2 ; B seance 5 s2 ». Le chiffre est l'effort sur 10. s1 à s5 : les sensations, 1 pour les meilleures. Rien : aucune séance n'est concernée.
+# série 1
+deux | du coup les 37 minutes c'était ma chauffe et le tapis c'était la séance | A echauffement ; B seance
+deux | le premier footing c'était juste l'échauffement ressenti 3 | A echauffement 3 ; B seance
+deux | premier footing échauffement deuxième footing séance | A echauffement ; B seance
+deux | échauffement 2 séance 6 | A echauffement 2 ; B seance 6
+deux | chauffe 2 sur 10 et la séance était dure 8 sur 10 mauvaises sensations | A echauffement 2 ; B seance 8 s5
+deux | j'ai fait 37 minutes d'échauffement puis 35 minutes de séance | A echauffement ; B seance
+deux | chauffe à part ce midi RPE 2 séance RPE 7 | A echauffement 2 ; B seance 7
+trois | la chauffe c'était 1 sur 10 la séance c'était 9 sur 10 et le retour au calme 2 sur 10 | A echauffement 1 ; B seance 9 ; C retour 2
+trois | échauffement 3 sur 10 la course 10 sur 10 retour au calme 2 sur 10 | A echauffement 3 ; B seance 10 ; C retour 2
+deux | j'ai couru avec les jeunes en échauffement 2 sur 10 | A echauffement 2 ; B seance
+deux | 2 sur 10 à l'échauffement et 5 sur 10 à la séance avec de bonnes jambes | A echauffement 2 ; B seance 5 s2
+fin | la séance 6 sur 10 puis petit décrassage 2 sur 10 | A seance 6 ; B retour 2
+fin | 12 minutes de retour au calme après la séance | A seance ; B retour
+deux | une banane à l'échauffement et un gel pendant la séance | 
+deux | j'ai pris un café avant l'échauffement | 
+deux | après l'échauffement une compote | 
+deux | à midi des pâtes et la chauffe 2 sur 10 | A echauffement 2 ; B seance
+une | séance 7 sur 10 super sensations | B 7 s1
+une | footing 3 sur 10 sensations normales | B 3 s3
+une | la course c'était dur 8 sur 10 j'avais pas de jambes | B 8 s5
+duo | bonnes sensations sur le vélo mais jambes lourdes en course à pied | V s2 ; C s4
+duo | vélo 4 sur 10 course 6 sur 10 bonnes sensations en course | V 4 ; C 6 s2
+salle | muscu 6 sur 10 bonnes sensations | M 6 s2
+salle | ressenti 5 sur 10 à la muscu et 3 sur 10 au footing | M 5 ; C 3
+salle | sensations pas terribles au footing | C s4
+salle | très bonnes sensations à la muscu | M s1
+salle | j'ai mangé une bonne salade | 
+une | mauvaises sensations aujourd'hui sur la course | B s5
+une | effort 6 sensations bonnes | B 6 s2
+une | je me suis senti bien 4 sur 10 | B 4 s2
+# série 2
+deux | alors aujourd'hui j'ai fait ma chauffe avec les petits 37 minutes facile 2 sur 10 et ensuite la séance sur le tapis 5 sur 10 j'avais de bonnes sensations | A echauffement 2 ; B seance 5 s2
+deux | échauffement à part, 2 sur 10. séance, 7 sur 10. jambes un peu lourdes. | A echauffement 2 ; B seance 7 s4
+deux | le footing c'était mon échauffement et la séance je mets 6 | A echauffement ; B seance 6
+deux | rpe 3 pour la chauffe et rpe 8 pour la séance | A echauffement 3 ; B seance 8
+deux | séance 8 sur 10 j'étais pas bien, chauffe 3 sur 10 | A echauffement 3 ; B seance 8
+trois | échauffement 28 minutes puis la course 31 minutes puis 14 minutes de récup ressenti 10 sur 10 pour la course | A echauffement ; B seance 10 ; C retour
+trois | la compète 10 sur 10 super sensations, échauffement 3 sur 10 | A echauffement 3 ; B seance 10 s1 ; C retour
+une | sensation de jambes lourdes sur la séance de course, ressenti 7 | B 7 s4
+duo | vélo tranquille 3 sur 10 rien à signaler | V 3
+duo | course à pied ressenti 7 avec de très bonnes jambes | C 7 s1
+duo | à vélo j'avais des jambes de feu | V s1
+duo | j'avais zéro jambe sur le vélo ce matin | V s5
+une | à midi riz poulet et la séance c'était 6 sur 10 avec des sensations moyennes | B 6 s3
+salle | muscu 7 sur 10, footing 3 sur 10, bonnes sensations partout | M 7 ; C 3 s2
+fin | petit footing de décrassage 12 minutes à 1 sur 10 après ma séance à 7 sur 10 | A seance 7 ; B retour 1
+une | ce soir soupe et pain, séance du jour 5 sur 10 sensations correctes | B 5 s3
+une | une compote pendant l'échauffement, puis séance 6 sur 10 | B 6
+deux | la première course c'était la chauffe la deuxième c'était la vraie séance | A echauffement ; B seance
+deux | mes deux footings c'était deux trucs séparés | 
+deux | j'ai eu du mal sur la séance 8 sur 10 chauffe nickel 2 sur 10 | A echauffement 2 ; B seance 8
+salle | sensations excellentes au footing | C s1
+une | effort 4 sur 10, des sensations ni bonnes ni mauvaises | B 4 s3
+une | séance 5 fois 1000 ressenti 8 | B 8
+deux | échauffement puis 6 fois 1000 en 3 10 ressenti 8 sur 10 pour la séance | A echauffement ; B seance 8
+deux | la chauffe 37 minutes à 6 au kilo et la séance en 4 28, 5 sur 10 la séance | A echauffement ; B seance 5
+# série 3
+deux | du coup là j'ai fait deux courses la première c'était pour m'échauffer 2 sur 10 et la deuxième la séance 6 sur 10 | A echauffement 2 ; B seance 6
+deux | ma chauffe tranquille 1 sur 10 ma séance bien dure 9 sur 10 avec des jambes lourdes à la fin | A echauffement 1 ; B seance 9 s4
+deux | j'ai séparé la chauffe et la séance la chauffe 2 la séance 7 | A echauffement 2 ; B seance 7
+deux | footing avec les jeunes 2 sur 10 c'était l'échauffement | A echauffement 2 ; B seance
+deux | 7 sur 10 la séance 2 sur 10 l'échauffement | A echauffement 2 ; B seance 7
+deux | la séance de tapis c'était 5 sur 10 et la partie dehors avec les jeunes c'était l'échauffement 2 sur 10 | A echauffement 2 ; B seance 5
+deux | ressenti de la chauffe 2 ressenti de la séance 6 sensations bonnes | A echauffement 2 ; B seance 6 s2
+deux | échauffement facile séance difficile | A echauffement 2 ; B seance 5
+trois | le cross 9 sur 10 mauvaises jambes, échauffement 2 sur 10, retour au calme 3 sur 10 | A echauffement 2 ; B seance 9 s5 ; C retour 3
+trois | j'ai fait 3 parties échauffement séance et retour au calme | A echauffement ; B seance ; C retour
+tri | natation 4 sur 10 vélo 5 sur 10 course 7 sur 10 | N 4 ; V 5 ; C 7
+tri | natation 4 sur 10 bonnes sensations, vélo 5 sur 10 sensations normales, course 7 sur 10 mauvaises sensations | N 4 s2 ; V 5 s3 ; C 7 s5
+tri | dans l'eau j'avais de super sensations | N s1
+tri | bonnes sensations en natation et à vélo | N s2 ; V s2
+tri | à vélo j'étais pas bien jambes lourdes 7 sur 10 | V 7 s4
+tri | ce matin bol de céréales avec du lait puis natation 5 sur 10 super sensations puis à midi pâtes bolo | N 5 s1
+une | après la séance j'ai mangé 200 g de pâtes et un yaourt, la séance c'était 6 sur 10 | B 6
+une | footing 45 minutes ressenti 3 bonnes sensations et ensuite une banane | B 3 s2
+une | bonne séance 6 sur 10 | B 6
+une | j'ai eu des bonnes sensations | B s2
+une | rien de spécial 4 sur 10 sensations habituelles | B 4 s3
+salle | muscu 8 sur 10 et course 3 sur 10 avec les jambes en compote | M 8 ; C 3 s5
+une | pendant la séance j'ai pris 2 gels et c'était 8 sur 10 | B 8
+deux | petit déj 80 g d'avoine, chauffe 2 sur 10 séance 5 sur 10, midi riz et œufs | A echauffement 2 ; B seance 5
+une | mes jambes étaient lourdes sur la séance mais 6 sur 10 | B 6 s4
+# série 4
+deux | alors ce matin 35 minutes avec le groupe c'était cool ça c'était l'échauffement et après j'ai enchaîné la séance sur tapis 6 sur 10 | A echauffement ; B seance 6
+deux | ressenti 2 pour l'échauffement ressenti 5 pour la séance et des bonnes sensations sur la séance | A echauffement 2 ; B seance 5 s2
+deux | la séance je dirais 7 la chauffe 3 | A echauffement 3 ; B seance 7
+deux | séance de seuil 8 sur 10 échauffement 2 sur 10 sensations pas ouf sur la séance | A echauffement 2 ; B seance 8 s4
+deux | échauffement avec les gamins puis ma séance à moi 5 sur 10 bien senti | A echauffement ; B seance 5
+deux | j'ai fait que la chauffe avec eux | A echauffement ; B seance
+trois | semi marathon 9 sur 10 échauffement 2 sur 10 récup 1 sur 10 | A echauffement 2 ; B seance 9 ; C retour 1
+trois | échauffement tranquille course à fond et décrassage tranquille | A echauffement 2 ; B seance 10 ; C retour 2
+duo | le vélo j'avais de bonnes jambes et à pied c'était plus compliqué 7 sur 10 | V s2 ; C 7
+tri | très bonnes sensations à la nage moins bonnes sur le vélo | N s1
+tri | nage 3 vélo 4 course 6 | N 3 ; V 4 ; C 6
+une | course 6 sur 10 au niveau des sensations c'était normal | B 6 s3
+une | niveau sensations c'était top 5 sur 10 | B 5 s1
+une | ressenti 6 sensation 2 | B 6
+une | au petit déj 2 tartines, footing 4 sur 10 super jambes, au déjeuner une omelette | B 4 s1
+salle | muscu ressenti 7 sur 10 sensations bonnes et course facile | M 7 s2 ; C 2
+salle | la salle 8 sur 10 le footing 2 sur 10 grosses jambes au footing | M 8 ; C 2 s1
+une | j'ai pas eu de bonnes sensations sur la course et pourtant 4 sur 10 | B 4 s4
+une | pas de sensations 6 sur 10 | B 6 s4
+une | 200 g de riz une séance à 6 sur 10 et un yaourt | B 6
+# série 5
+deux | aujourd'hui chauffe séparée de la séance, la chauffe avec le club 3 sur 10, la séance 7 sur 10, les sensations 8 sur 10 | A echauffement 3 ; B seance 7 s2
+deux | la séance m'a paru facile 4 sur 10 et l'échauffement 1 sur 10 | A echauffement 1 ; B seance 4
+deux | 4 sur 10 pour l'échauffement je l'ai trouvé dur et 6 sur 10 pour la séance ça allait mieux | A echauffement 4 ; B seance 6
+deux | échauffement au stade puis tapis, séance 5 sur 10 effort bien géré | A echauffement ; B seance 5
+deux | j'étais en charge des jeunes ça m'a fait la chauffe, effort 2 | A echauffement 2 ; B seance
+une | 10 km de la ville 9 sur 10, sensations 6 sur 10 | B 9 s3
+trois | compétition 10 sur 10 jambes de feu, échauffement 2 sur 10, retour au calme 1 sur 10 | A echauffement 2 ; B seance 10 s1 ; C retour 1
+trois | échauffement course retour au calme 2 9 1 | A echauffement ; B seance ; C retour
+duo | vélo 5 sur 10 et ça allait bien niveau jambes | V 5
+duo | course après le vélo 7 sur 10 les jambes lourdes au début | C 7 s4
+duo | enchaînement vélo 4 sur 10 course 6 sur 10 | V 4 ; C 6
+tri | la natation c'était mou 3 sur 10 pas de super sensations | N 3 s4
+tri | piscine 4 vélo 5 footing 3 | N 4 ; V 5 ; C 3
+une | petit déj deux œufs et du pain, à midi salade de lentilles, sensations bonnes ce matin au footing 3 sur 10 | B 3 s2
+une | un gel à 30 minutes, séance 7 sur 10 | B 7
+salle | séance muscu 6 sur 10 rien à dire | M 6
+salle | sensations nickel au footing | C s1
+salle | footing en dedans 5 sur 10 sensations mauvaises | C 5 s5
+salle | ressenti 3 sur 10 pour la course sensations 9 sur 10 | C 3 s1
+une | 100 g de pâtes avant la séance et 6 sur 10 au ressenti | B 6
