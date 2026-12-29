@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="593b230a">
+<meta name="version" content="57247413">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Fuel Intervals</title>
 <meta name="description" content="Tes repas et ta muscu, reliés à Intervals.icu. Parle ou prends en photo : l'appli dit si tu manges assez avant, pendant et après l'entraînement.">
@@ -429,7 +429,8 @@
   <div class="d-tete"><h2 id="ti-titre">Lire tes photos</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="d-corps">
     <p>Une IA regarde ton plat, reconnaît les aliments et estime les quantités. Celle de <b>Groq</b> est gratuite, sans carte bancaire : 100 photos par jour.</p>
-    <ol class="etapes-i"><li><b class="num">1</b><span>Ouvre <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a> et connecte-toi avec Google ou GitHub.</span></li><li><b class="num">2</b><span>Touche <b>Create API Key</b>, donne-lui un nom, puis copie la clé.</span></li><li><b class="num">3</b><span>Reviens ici et colle-la.</span></li></ol>
+    <ol class="etapes-i"><li><b class="num">1</b><span>Ouvre <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a> et connecte-toi avec Google ou GitHub.</span></li><li><b class="num">2</b><span>Touche <b>Create API Key</b>, donne-lui un nom, puis copie la clé tout de suite, en entier. Elle commence par <b>gsk_</b>.</span></li><li><b class="num">3</b><span>Reviens ici et colle-la.</span></li></ol>
+    <p class="info">Si la page se perd après la connexion, touche à nouveau le lien. C'est Groq avec un q : Grok, l'IA de X, c'est autre chose.</p>
     <p class="info">La photo et ta phrase partent chez Groq pour être lues. Groq dit ne pas les garder, sauf pour dépanner son service ou vérifier un abus.</p>
     <details><summary>Une autre IA</summary><p>Une clé <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a> marche aussi : gratuite, 50 photos par jour, mais certains de ses modèles peuvent apprendre de ce que tu envoies.</p><p>Une clé <a href="https://platform.claude.com/" target="_blank" rel="noopener">Claude</a> est payante à la lecture, et ton abonnement Claude ne la couvre pas.</p>
     <fieldset class="choix-modele"><legend>Avec une clé Claude, quel modèle ?</legend>

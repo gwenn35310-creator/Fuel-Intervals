@@ -235,13 +235,31 @@ async function validerCorps() {
 }
 
 /* ───────── Mises à jour ───────── */
-let neuve = null; // version prête, en attente
+/* « L'ouvrir », touché une seule fois, ouvre la version la plus récente, même si une autre est sortie entre-temps. L'appli dit ce qu'elle fait, puis que c'est fait. */
+let veille = null, prend = false; const MAJ = 'fuel-maj', pause = ms => new Promise(r => setTimeout(r, ms));
+const voulue = () => { try { const x = JSON.parse(sessionStorage.getItem(MAJ)); return x && Date.now() - x.t < 120000 ? x : null; } catch { return null; } };
+const vouloir = x => { try { if (x) sessionStorage.setItem(MAJ, JSON.stringify(x)); else sessionStorage.removeItem(MAJ); } catch { /* stockage refusé : la mise à jour se fait, sans message */ } };
+const annoncer = (t, bouton) => { const z = $('t-maj'); z.firstElementChild.textContent = t; z.lastElementChild.hidden = !bouton; z.hidden = false; };
 async function veiller() {
   if (!('serviceWorker' in navigator)) return; let recharge = false; const avait = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (avait && !recharge) { recharge = true; location.reload(); } });
-  try { const r = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }), pret = w => { neuve = w; $('t-maj').hidden = false; }; if (r.waiting && avait) pret(r.waiting); r.addEventListener('updatefound', () => { const w = r.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && avait) pret(w); }); }); setInterval(() => { if (!document.hidden) r.update().catch(() => {}); }, 3600000); } catch { /* sans lui, l'appli marche tant qu'il y a du réseau */ }
+  const pret = () => { if (!avait || prend) return; const x = voulue(); if (x && x.n < 3 && !document.querySelector('dialog[open]')) { vouloir({ ...x, n: x.n + 1 }); prendre(); } else annoncer('Une nouvelle version est prête', true); };
+  const suivre = w => { if (!w) return; if (w.state === 'installed') pret(); else w.addEventListener('statechange', () => { if (w.state === 'installed') pret(); }); };
+  try {
+    const r = veille = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }); if (voulue() && !r.waiting && !r.installing) { vouloir(null); L.bulle('L\'appli est à jour'); }
+    suivre(r.installing); suivre(r.waiting); r.addEventListener('updatefound', () => suivre(r.installing)); setInterval(() => { if (!document.hidden) r.update().catch(() => {}); }, 3600000);
+  } catch { /* sans lui, l'appli marche tant qu'il y a du réseau */ }
 }
-async function chercherVersion() { const r = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(); if (!r) return L.bulle('Les mises à jour arrivent toutes seules, avec le réseau.'); try { await r.update(); } catch { return L.bulle('Pas de réseau pour vérifier.'); } setTimeout(() => { if (!neuve && !r.installing) L.bulle('Tu as déjà la dernière version'); }, 1500); }
+async function prendre() {
+  if (prend) return; prend = true; annoncer('J\'ouvre la nouvelle version…', false); const r = veille || await navigator.serviceWorker.getRegistration().catch(() => null); if (!r) return location.reload();
+  await Promise.race([r.update().catch(() => {}), pause(5000)]); if (r.installing) annoncer('Je télécharge la nouvelle version…', false); for (let n = 0; r.installing && n < 80; n++) await pause(250); // une plus récente vient peut-être de sortir
+  while (document.querySelector('dialog[open]')) await pause(400); // un repas est en train d'être noté : la page ne se recharge pas sous ses doigts
+  if (r.waiting) { r.waiting.postMessage('prendre'); await pause(5000); } location.reload(); // si le téléphone n'annonce pas le changement, on recharge quand même
+}
+async function chercherVersion() {
+  const r = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(); if (!r) return L.bulle('Les mises à jour arrivent toutes seules, avec le réseau.'); try { await r.update(); } catch { return L.bulle('Pas de réseau pour vérifier.'); } await pause(800);
+  if (r.installing) L.bulle('Je télécharge la nouvelle version…'); else if (r.waiting) annoncer('Une nouvelle version est prête', true); else L.bulle('Tu as déjà la dernière version');
+}
 
 /* ───────── Clavier : la feuille reste au-dessus ───────── */
 if (racine.visualViewport) { const v = racine.visualViewport, r = () => document.documentElement.style.setProperty('--clavier', Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) + 'px'); v.addEventListener('resize', r); v.addEventListener('scroll', r); }
@@ -250,7 +268,7 @@ if (racine.visualViewport) { const v = racine.visualViewport, r = () => document
 SRC.actions = {
   't-parler': () => { L.fermer(); L.recit({ date: jourRacontable() }); parler(); }, 't-cle': ouvrirCle, 't-cle-ok': async () => { const r = await validerCle('tc-cle', 'tc-info', 'tc-ok'); if (r) { $('d-cle').close(); L.bulle(r.nom ? 'Relié au compte de ' + r.nom : 'Intervals est relié'); programmer(8000); } },
   't-cle-delier': async () => { $('d-cle').close(); await I.delier(); L.bulle('Intervals n\'est plus relié'); }, 't-ia': ouvrirIA, 't-ia-ok': validerIA, 't-ia-oter': async () => { await IA.delier(); await L.ouvrirIA(); L.demander(); L.bulle('Clé retirée'); }, 't-modele': async b => { await IA.choisir(b.dataset.v); L.demander(); },
-  't-donnees': ouvrirDonnees, 't-donnees-ok': async () => { if (await rempli('td-texte', 'td-info') && await reprendre('td-texte', 'td-info')) versJournee(); }, 't-sauver': sauver, 't-effacer': toutEffacer, 't-installer': installer, 't-version': chercherVersion, 't-maj': () => { if (neuve) neuve.postMessage('prendre'); $('t-maj').hidden = true; },
+  't-donnees': ouvrirDonnees, 't-donnees-ok': async () => { if (await rempli('td-texte', 'td-info') && await reprendre('td-texte', 'td-info')) versJournee(); }, 't-sauver': sauver, 't-effacer': toutEffacer, 't-installer': installer, 't-version': chercherVersion, 't-maj': () => { vouloir({ t: Date.now(), n: 0 }); prendre(); },
   't-verifier': verifierEtRenvoyer, 't-photo': b => ouvrirPhoto(b.dataset.id), 't-photo-oter': retirerPhoto, 't-photo-dire': decrirePhoto, 't-photo-lire': lirePhoto, 't-photo-fermer': () => $('d-photo').close(),
   't-suite': () => { if ($('ta-suite').textContent === 'Fermer') { etape = ''; $('d-accueil').close(); } else suite(etape); }, 't-acc-cle': async () => { const r = await validerCle('ta-cle', 'ta-info', 'ta-ok'); if (r) { L.bulle(r.nom ? 'Bonjour ' + r.nom + ', Intervals est relié' : 'Intervals est relié'); suite('cle'); } }, 't-acc-donnees': async () => { if (await rempli('ta-texte', 'ta-info') && await reprendre('ta-texte', 'ta-info')) suite('donnees'); }, 't-acc-corps': validerCorps,
   't-muette': async b => {

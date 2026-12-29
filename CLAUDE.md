@@ -33,7 +33,7 @@ cd essais && ./tout.sh
 
 ## Ce qui marche (29 décembre 2026)
 - Vérifié sur un vrai iPhone, avant le 29 décembre : installation, dictée, lien avec Intervals, lecture des séances, reprise des données par fichier.
-- Vérifié seulement en essai : envoi des totaux, de l'eau et des ressentis à Intervals, puis relecture de ce qui est arrivé (Profil, « Vérifier ce qui est arrivé ») ; envoi d'une natation ; codes-barres, plats et étiquettes lus par une IA (réponses jouées : aucune vraie clé essayée) ; mise à jour, hors ligne.
+- Vérifié seulement en essai : envoi des totaux, de l'eau et des ressentis à Intervals, puis relecture de ce qui est arrivé (Profil, « Vérifier ce qui est arrivé ») ; envoi d'une natation ; codes-barres, plats et étiquettes lus par une IA (réponses jouées : aucune vraie clé essayée) ; hors ligne ; mise à jour. Sur l'iPhone, « L'ouvrir » a paru sans effet le 29 décembre : rejoué ici, il ouvrait une version intermédiaire quand deux étaient sorties coup sur coup. Il ouvre maintenant la plus récente et le dit ; à confirmer sur le téléphone.
 - Codes-barres : 124 fiches sur 125 produits français donnent un aliment complet ; aucun faux code sur 90 images sans code.
 - Boire : repère du jour, boutons, total écrit ou dicté, moyenne de la semaine.
 - Voix sans Claude : `essais/comprendre.cjs` note des phrases dictées avec leur réponse attendue. Dernière mesure, sur 40 phrases bavardes jamais vues (série 9) : 31 entièrement justes à la première lecture, contre 6 avec le code du 28 décembre. Les phrases ratées sont ensuite corrigées et restent dans le banc : pour une nouvelle mesure honnête, écris-en de nouvelles. `essais/mots.cjs` garde aussi 823 aliments et plats dits seuls.

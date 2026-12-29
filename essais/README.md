@@ -12,6 +12,7 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 |---|---|
 | `accueil.cjs "iPhone 14"` | première ouverture, mauvaise clé puis bonne, reprise des données |
 | `parler.cjs simple\|cumul\|refus\|absent` | dictée, photo gardée, mélange des deux, envoi des totaux |
+| `micro.cjs` | le micro ne s'ouvre jamais sans le champ, et s'arrête même si le téléphone ne répond plus |
 | `scan.cjs` | vrais codes-barres, plat et étiquette lus par une IA gratuite, photo puis voix et voix puis photo, quota, hors ligne |
 | `ia.cjs` | clé Claude, photo et voix lues ensemble, pannes, étiquette |
 | `fusion.cjs`, `redit.cjs` | le même repas dit en plusieurs fois : complété, corrigé, jamais doublé |
@@ -24,7 +25,7 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `nage.cjs` | séance venue de Strava, natation dite et envoyée |
 | `muscu.cjs`, `dire-muscu.cjs` | séries venues d'Intervals, dites ou collées |
 | `reseau.cjs` | clé révoquée, pannes, coupure puis retour |
-| `maj.cjs` | hors ligne, nouvelle version annoncée puis ouverte, données gardées |
+| `maj.cjs` | hors ligne, nouvelle version annoncée puis ouverte, données gardées ; deux versions sorties coup sur coup |
 | `ecrans.cjs` | toutes les vues sur quatre tailles, clair et sombre |
 
 Ce qui ne se vérifie que sur un vrai téléphone : la dictée, l'installation et Safari. Avec une vraie clé : la qualité de ce qu'une IA reconnaît.

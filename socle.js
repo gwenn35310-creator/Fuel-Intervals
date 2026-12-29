@@ -61,7 +61,7 @@ function dictee() {
   function lancer(ok, ko) {
     const r = rec = new R(); r.lang = 'fr-FR'; r.interimResults = true; r.maxAlternatives = 1; r.continuous = APPLE; entendu = ''; let erreur = null;
     r.onstart = () => { if (!voulu) return r.stop(); dire('listening'); if (ok) { vibrer(18); ok(); ok = ko = null; } clearTimeout(garde); garde = setTimeout(() => { if (rec === r && muet) { erreur = 'muet'; voulu = false; try { r.stop(); } catch {} } }, 9000); };
-    r.onresult = e => { entendu = phrase(e.results); vides = 0; muet = false; clearTimeout(garde); if (f.partiel) f.partiel({ text: entendu }); };
+    r.onresult = e => { if (rec !== r) return; entendu = phrase(e.results); vides = 0; muet = false; clearTimeout(garde); if (f.partiel) f.partiel({ text: entendu }); };
     r.onerror = e => { if (!['no-speech', 'aborted'].includes(e.error)) { erreur = e.error; voulu = false; } };
     r.onend = () => {
       if (rec !== r) return; const t = entendu; entendu = ''; if (t && f.final) f.final({ text: t }); else if (!t) vides++;
@@ -69,12 +69,14 @@ function dictee() {
       if (voulu && muet && !erreur) erreur = 'muet';
       rec = null; fin(); if (erreur) { const x = Object.assign(new Error(erreur), { code: 'refuse', texte: SOURD[erreur] || 'La dictée s\'est arrêtée. ' + CLAVIER }); if (ko) ko(x); else racine.dispatchEvent(new CustomEvent('sourd', { detail: x.texte })); } else if (ko) ko({ code: 'stopped' });
     };
-    r.start();
+    r.start(); if (etat === 'starting') { clearTimeout(garde); garde = setTimeout(() => { if (rec !== r || etat !== 'starting') return; voulu = false; lacher(r); if (ko) ko(Object.assign(new Error('muet'), { code: 'refuse', texte: 'La dictée ne démarre pas. ' + CLAVIER })); }, 15000); }
   }
+  /* Certains téléphones ne rendent pas la main après « J'ai fini » : on la reprend, et ce qui a été entendu reste. */
+  function lacher(r) { if (rec !== r) return; const t = entendu; entendu = ''; rec = null; try { r.abort(); } catch {} if (t && f.final) f.final({ text: t }); fin(); }
   return !R ? null : {
     onFinal: g => { f.final = g; }, onPartial: g => { f.partiel = g; }, onState: g => { f.etat = g; }, active: () => etat !== 'idle',
     start: () => new Promise((ok, ko) => { if (etat !== 'idle') return ok(); voulu = true; vides = 0; muet = true; dire('starting'); try { lancer(ok, ko); } catch (x) { rec = null; fin(); ko(Object.assign(new Error('refuse'), { code: 'refuse', texte: SOURD['service-not-allowed'] })); } }),
-    async stop() { voulu = false; clearTimeout(garde); if (rec) { try { rec.stop(); } catch {} } else fin(); }
+    async stop() { voulu = false; clearTimeout(garde); const r = rec; if (!r) return fin(); try { r.stop(); } catch {} setTimeout(() => lacher(r), 1200); }
   };
 }
 
