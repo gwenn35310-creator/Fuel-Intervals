@@ -3,7 +3,7 @@
    Une phrase claire est comprise sur place (journee.js, saisie.js, nage.js) ; Claude lit le reste. */
 (function (racine) {
 'use strict';
-const S = racine.Saisie, J = racine.Journee, D = racine.Donnees, M = racine.Moteur, V = racine.Vues, C = racine.Coros, Nage = racine.Nage, N = racine.Noter, { esc } = racine.Graphes, { enMin, hhmm, heure, NOMS, ORDRE } = racine.Calcul, { puce, croix } = N;
+const S = racine.Saisie, J = racine.Journee, U = racine.Fusion, D = racine.Donnees, M = racine.Moteur, V = racine.Vues, C = racine.Coros, Nage = racine.Nage, N = racine.Noter, { esc } = racine.Graphes, { enMin, hhmm, heure, NOMS, ORDRE } = racine.Calcul, { puce, croix } = N;
 const neuf = date => ({ date, dit: '', texte: '', ecrire: true, repas: [], q: [], ressentis: {}, nages: {}, eau: null, passees: [], complet: false, n: 0, c: 0 });
 const MIENS = { velo: 'ton vélo', course: 'ta course', natation: 'ta natation', muscu: 'ta muscu', elliptique: 'ton elliptique' };
 const SEC = i => (V.nb(i.g) + ' g de ' + i.nom.replace(/\s*(?:blanc\s+)?cuite?s?\b.*$/i, '').toLowerCase());
@@ -19,26 +19,36 @@ function creer(o) {
 
   /* ───────── Les repas rangés ───────── */
   const heureDe = c => { if (c.hm) return enMin(c.hm); const j = K().jour(c.date); if (c.type === 'pendant') { const s = j.seances.find(x => x.id === c.seance); return s ? s.debut + s.min / 2 : 720; } const x = j.creneaux.find(y => y.id === c.type); return x ? x.h : K().H[c.type] || 720; };
-  const deja = c => etat.repas.filter(r => r.date === c.date && r.type === c.type && (c.type !== 'pendant' || r.seance === c.seance) && (r.items || []).length);
+  /* Ce qui est déjà noté pour ce moment-là. Une heure bien différente, c'est un autre repas. */
+  const voisins = c => !c.type ? [] : etat.repas.filter(r => r.date === c.date && r.type === c.type && (c.type !== 'pendant' || r.seance === c.seance) && ((r.items || []).length || r.saute || r.rien) && (c.type === 'pendant' || !c.dite || !c.hm || !r.hm || Math.abs(enMin(r.hm) - enMin(c.hm)) <= (['collation', 'gouter'].includes(c.type) ? 45 : 90)));
+  const deja = c => etat.repas.filter(r => (c.base || []).includes(r.id)), ligne = (e, v) => { const a = e.code && alim.un(e.src, e.code, etat.mesProduits); return a ? { ...alim.ligne(a, v), ...(e.dit ? { dit: e.dit } : {}), ...(e.choisi ? { choisi: true } : {}) } : racine.Habitudes.doser(e, v); };
   const trier = () => E().repas.sort((a, b) => (a.date === b.date ? heureDe(a) - heureDe(b) : a.date < b.date ? -1 : 1));
-  /* Un moment déjà noté : si un même aliment y est, le récit le remplace ; sinon il s'ajoute. */
-  const choisirMode = c => { const x = deja(c), k = new Set(x.flatMap(r => r.items.map(i => i.code || i.nom))); c.mode = x.length && c.items.some(i => k.has(i.code || i.nom)) ? 'remplace' : 'ajoute'; return c; };
-  function poser(x, lignes, choix = [], perdus = []) { // une suite rejoint le repas déjà là
+  /* La carte part de ce qui est déjà noté, puis chaque phrase la précise. c.zero : ne garder que ce qui vient d'être dit. */
+  function composer(c) {
+    const V0 = voisins(c), dits = c.dits || []; c.base = V0.map(r => r.id); const vieux = V0.flatMap(r => r.items || []); if (c.zero == null && vieux.length && dits.some(d => d.corrige) && !dits.some(d => d.otes.length || d.lignes.some(n => vieux.some(e => U.lien(n, e))))) c.zero = true;
+    let L0 = c.zero ? [] : vieux; const F = []; for (const d of dits) { const f = U.fusionner(L0, d.lignes, { ...d, ligne }); L0 = f.items; F.push(...f.faits); }
+    if (!c.saute) c.items = L0.map(i => marquer({ ...i })); c.faits = vieux.length && !c.zero ? F : []; if (V0.length && !c.dite && V0[0].hm) c.hm = V0[0].hm; return c;
+  }
+  /* La carte change de moment : elle rejoint ce qui y est noté. Les quantités corrigées à la main restent. */
+  const deplacer = c => { const avait = (c.base || []).length; if (!avait && !voisins(c).length) return; if (!avait) c.dits = [{ lignes: c.items.map(({ id: _, ...i }) => i), texte: (c.dits || []).map(d => d.texte).join(', '), otes: (c.dits || []).flatMap(d => d.otes) }]; composer(c); };
+  /* Le moment n'est pas redit : c'est celui du repas dont on reparle, s'il n'y en a qu'un qui colle. */
+  const deviner = (x, c, brut) => { if (x.type || !U.reprend(brut)) return; const tout = c.lignes.concat(c.otes), note = L0 => tout.filter(n => L0.some(i => U.lien(n, i))).length, e = E(), l = e.repas.filter(y => y.type && !y.saute).map(y => [note(y.items), y]).concat(etat.repas.filter(r => r.date === e.date && !e.repas.some(y => (y.base || []).includes(r.id))).map(r => [note(r.items || []), r])).filter(y => y[0]).sort((a, b) => b[0] - a[0]); if (l.length && (l.length === 1 || l[0][0] > l[1][0] || e.repas.includes(l[0][1]) && !e.repas.includes(l[1][1]))) { x.type = l[0][1].type; x.seance = l[0][1].seance || null; } };
+  function poser(x, lignes, choix = [], perdus = [], { texte = '', otes = [], corrige = false } = {}) { // une suite rejoint le repas déjà là
     const e = E(), date = x.jour ? C.decaler(e.date, x.jour) : e.date, c = e.repas.find(y => y.date === date && y.type === x.type && x.type && (y.type !== 'pendant' || y.seance === x.seance) && (!x.hm || !y.hm || y.hm === x.hm)), ch = choix.map(y => ({ texte: y.texte, n: y.n, options: y.options.map(([a, q]) => [a.src, a.code, q]) }));
-    if (c) { if (lignes.length || ch.length || perdus.length) c.saute = false; c.items.push(...lignes.map(marquer)); c.choix.push(...ch); (c.perdus ||= []).push(...perdus); if (x.hm && !c.dite) { c.hm = x.hm; c.dite = x.dite; } return choisirMode(c); }
-    const n = { id: 'c' + (++e.c), date, type: x.type, hm: x.hm || null, dite: !!x.dite, seance: x.seance || null, saute: !!x.saute, items: lignes.map(marquer), choix: ch, perdus: perdus.slice() }; e.repas.push(choisirMode(n)); return n;
+    if (c) { if (lignes.length || ch.length || perdus.length) c.saute = false; else if (x.saute) c.saute = true; const f = U.fusionner(c.items, lignes, { texte, otes, ligne }); c.items = f.items.map(marquer); (c.dits ||= []).push({ lignes, texte, otes }); if ((c.base || []).length && !c.zero) (c.faits ||= []).push(...f.faits); c.choix.push(...ch); (c.perdus ||= []).push(...perdus); if (x.hm && (x.heure || !c.dite)) { c.hm = x.hm; c.dite = x.dite; } return c; }
+    if (x.heure && !voisins({ date, type: x.type }).length) return null; const n = { id: 'c' + (++e.c), date, type: x.type, hm: x.hm || null, dite: !!x.dite, seance: x.seance || null, saute: !!x.saute, items: [], dits: [{ lignes, texte, otes, corrige }], choix: ch, perdus: perdus.slice() }; if (x.heure) { n.dite = false; composer(n); n.hm = x.hm; n.dite = true; } else composer(n); e.repas.push(n); return n;
   }
 
   /* ───────── Comprendre ───────── */
   const minutes = () => K().H, seances = () => jour().seances.map(s => ({ id: s.id, sport: s.sport, debut: s.debut, fin: s.fin, faite: s.statut === 'faite' }));
   const info = t => { message = t || ''; rDire(); };
   /* Ce que la page comprend seule entre tout de suite. Rend les mots restés sans réponse. */
-  function ranger(r, seul) { // seul : sans Claude, les mots inconnus attendent un choix dans la carte du repas
+  function ranger(r, seul, brut = '') { // seul : sans Claude, les mots inconnus attendent un choix dans la carte du repas
     const e = E(), reste = [];
     for (const x of r.repas) {
-      const c = x.texte ? S.comprendre(x.texte, alim, etat.mesProduits, usuels()) : { lignes: [], choix: [], inconnus: [] }; reste.push(...c.inconnus.map(t => ({ t, x })));
+      const c = U.assembler(x, t => S.comprendre(t, alim, etat.mesProduits, usuels())); deviner(x, c, brut); reste.push(...c.inconnus.map(t => ({ t, x })));
       if (x.copie) { const m = HA && HA.repas(x.copie, x.jour ? C.decaler(e.date, x.jour) : e.date, x.type || 'dejeuner', C.decaler); if (m) c.lignes.unshift(...m.items.map(i => { const y = JSON.parse(JSON.stringify(i)); delete y.id; return y; })); else (c.vide = true); }
-      if (c.vide && !c.lignes.length) message = 'Je n\'ai pas de repas d\'avant à recopier. Dis ce qu\'il y avait dedans.'; if (c.lignes.length || c.choix.length || x.saute || (seul && c.inconnus.length)) poser(x, c.lignes, c.choix, seul ? c.inconnus : []);
+      if (c.vide && !c.lignes.length) message = 'Je n\'ai pas de repas d\'avant à recopier. Dis ce qu\'il y avait dedans.'; if (c.lignes.length || c.choix.length || x.saute || x.heure || c.otes.length || (seul && c.inconnus.length)) poser(x, c.lignes, c.choix, seul ? c.inconnus : [], { texte: [x.texte].concat(x.suites || []).join(', '), otes: c.otes, corrige: x.corrige });
     }
     for (const x of r.ressentis) e.ressentis[x.seance] = x.note; for (const x of r.nages) if (Nage.lire(x.texte)) e.nages[x.seance] = x.texte; poserEau(r.eau); trier(); return reste;
   }
@@ -56,10 +66,10 @@ function creer(o) {
     if (!t && !photos.length) { info('Dis ce que tu as mangé, même en vrac.'); $('dr-texte').focus(); return; }
     const r = t ? J.lire(S.petitsNoms(t, etat.mesProduits), { H: minutes(), seances: seances() }) : { repas: [], ressentis: [], nages: [], eau: null, sur: false }, peut = claude && claude.texte, sur = r.sur && !photos.length;
     if (!peut) { // sans Claude : ce qui est compris entre, le reste retourne dans le champ
-      message = ''; ranger(r, true); e.dit = t; e.texte = dit = ''; $('dr-texte').value = ''; e.ecrire = !(e.repas.length || e.eau); if (!e.ecrire) haut();
+      message = ''; ranger(r, true, t); e.dit = t; e.texte = dit = ''; $('dr-texte').value = ''; e.ecrire = !(e.repas.length || e.eau); if (!e.ecrire) haut();
       info(message || (e.repas.length || r.ressentis.length || r.eau) ? message : 'Je n\'ai pas trouvé de repas. Donne le moment et les aliments, comme dans l\'exemple.'); return rendre();
     }
-    const reste = sur ? ranger(r) : [], doute = e.repas.some(c => c.items.some(i => i.loin && !i.vu)); if (sur && !reste.length && !doute) { e.dit = t; vider(); return rendre(); }
+    const reste = sur ? ranger(r, false, t) : [], doute = e.repas.some(c => c.items.some(i => i.loin && !i.vu)); if (sur && !reste.length && !doute) { e.dit = t; vider(); return rendre(); }
     /* Le message entier part chez Claude, avec ce qui est déjà rangé. S'il ne répond pas, il ne reste dans le champ que ce qui manque. */
     if (sur) rendreAuChamp(reste);
     const parties = photos.slice(), quoi = 'Claude lit ' + (t ? 'ton récit' : parties.length > 1 ? 'tes photos' : 'ta photo'), l = jour().seances, num = l.map((s, i) => ({ n: 's' + (i + 1), id: s.id, sport: s.sport, nom: s.nom, debut: hhmm(s.debut), fin: hhmm(s.fin) }));
@@ -70,7 +80,7 @@ function creer(o) {
         garder: (cle, v) => { for (const c of e.repas) { const n = c.items.findIndex(i => i.id === cle); if (n < 0) continue; if (v && v !== (N.parUnite(c.items[n]) ? c.items[n].qte : c.items[n].g)) L.refaire(c.items, n, v); return c.items[n]; } return null; } }, alim, etat.mesProduits, stop.signal, noms => { if (stop) { message = quoi + ' : ' + noms.slice(-6).join(', ') + '…'; $('dr-info').textContent = message; } });
       if (E() !== e) return; if (!x.repas.length && !x.ressentis.length && !x.nages.length && !x.eau) dire = 'Claude n\'a rien reconnu. Précise un peu ce que tu as mangé.';
       else {
-        const anciens = e.repas; e.repas = []; const cartes = x.repas.map(y => { const d = y.jour ? C.decaler(e.date, -1) : e.date, a = anciens.find(c => c.date === d && c.type === y.type && (c.type !== 'pendant' || c.seance === y.seance)), c = poser({ ...y, hm: a && a.dite && a.hm || y.hm, dite: !!(y.hm || (a && a.dite)) }, y.lignes); if (a && a.items.length) c.mode = a.mode; return c; });
+        const anciens = e.repas; e.repas = []; const cartes = x.repas.map(y => { const d = y.jour ? C.decaler(e.date, -1) : e.date, a = anciens.find(c => c.date === d && c.type === y.type && (c.type !== 'pendant' || c.seance === y.seance)), suite = { ...y, hm: a && a.dite && a.hm || y.hm, dite: !!(y.hm || (a && a.dite)) }; if (a && a.items.length) { const c = { ...a, hm: suite.hm || a.hm, dite: suite.dite, saute: !!y.saute, items: y.lignes.map(marquer), dits: [{ lignes: y.lignes, texte: '', otes: [] }], choix: [], perdus: [] }; e.repas.push(c); return c; } return poser(suite, y.lignes, [], [], { texte: t }); });
         e.q = x.questions.map(q => ({ ...q, i: (x.repas[q.r].lignes[q.n] || {}).id || (cartes[q.r].items.find(i => i.nom === x.repas[q.r].lignes[q.n].nom) || {}).id, v0: x.repas[q.r].lignes[q.n] ? (x.repas[q.r].lignes[q.n].qte ?? x.repas[q.r].lignes[q.n].g) : null })).filter(q => q.i);
         for (const y of x.ressentis) e.ressentis[y.seance] = y.note; for (const y of x.nages) if (Nage.lire(y.texte)) e.nages[y.seance] = y.texte; if (x.eau) e.eau = x.eau; trier(); e.dit = t; photos = photos.filter(p => !parties.includes(p)); vider();
         const reste = new Set(e.repas.flatMap(c => c.items.map(i => i.id))), otes = anciens.flatMap(c => c.items).filter(i => !i.loin && !reste.has(i.id) && !e.repas.some(c => c.items.some(y => (i.code && y.code === i.code) || y.nom === i.nom))); if (otes.length) e.avis = 'Retiré : ' + otes.map(i => i.nom).join(', ') + '.';
@@ -106,9 +116,9 @@ function creer(o) {
   async function repondre(v) {
     const e = E(), q = questions()[0]; if (!q) return; const suite = () => e.passees.push(q.cle), g = q.cle.split('-')[0];
     if (v === '') suite();
-    else if (g === 'choix') { const c = carte(q.c), x = c.choix[q.k], [s, code, n] = x.options[+v]; c.choix.splice(q.k, 1); c.items.push(marquer(alim.ligne(alim.un(s, code, etat.mesProduits), Math.round(x.n * n * 100) / 100))); choisirMode(c); }
-    else if (g === 'type') { const c = carte(q.c), d = e.repas.find(y => y !== c && y.type === v && y.date === c.date); if (d) { d.items.push(...c.items); d.choix.push(...c.choix); e.repas = e.repas.filter(y => y !== c); choisirMode(d); } else { c.type = v; choisirMode(c); } trier(); }
-    else if (g === 'seance') { const c = carte(q.c); c.seance = v; choisirMode(c); trier(); }
+    else if (g === 'choix') { const c = carte(q.c), x = c.choix[q.k], [s, code, n] = x.options[+v]; c.choix.splice(q.k, 1); const y = alim.ligne(alim.un(s, code, etat.mesProduits), Math.round(x.n * n * 100) / 100), f = U.fusionner(c.items, [y], { texte: x.texte, ligne }); c.items = f.items.map(marquer); (c.dits ||= []).push({ lignes: [y], texte: x.texte, otes: [] }); if ((c.base || []).length && !c.zero) (c.faits ||= []).push(...f.faits); }
+    else if (g === 'type') { const c = carte(q.c), d = e.repas.find(y => y !== c && y.type === v && y.date === c.date); if (d) { d.items = U.fusionner(d.items, c.items, { ligne }).items.map(marquer); (d.dits ||= []).push(...(c.dits || [])); d.choix.push(...c.choix); (d.perdus ||= []).push(...(c.perdus || [])); e.repas = e.repas.filter(y => y !== c); } else { c.type = v; deplacer(c); } trier(); }
+    else if (g === 'seance') { const c = carte(q.c); c.seance = v; deplacer(c); trier(); }
     else if (g === 'q') { for (const c of e.repas) { const n = c.items.findIndex(i => i.id === q.q.i); if (n >= 0) L.repondre(c.items, n, q.q.reponses[+v]); } suite(); }
     else if (g === 'cuit') { suite(); for (const c of e.repas) for (let n = 0; n < c.items.length; n++) if (c.items[n].flou) { await L.peser(c.items, n, v); delete c.items[n].flou; } if (E() !== e) return; }
     else if (g === 'qte') { suite(); const tous = e.repas.flatMap((c, r) => c.items.map((i, n) => ({ c, r, n, i }))), x = tous.find(y => y.i.id === q.i); if (x && v === 'dire') { rendre(); const z = $('r' + x.r + 'q-' + x.n); if (z) { z.focus(); z.select(); z.scrollIntoView({ block: 'center' }); } return; } if (x) for (const y of tous.filter(y => y === x || jumeau(y.i, x.i))) L.refaire(y.c.items, y.n, +v); }
@@ -151,10 +161,11 @@ function creer(o) {
     $('dr-repas').innerHTML = (e.avis ? '<p class="info" role="status">' + esc(e.avis) + '</p>' : '') + e.repas.map((c, r) => {
       const t = M.total(c.items), d = deja(c), opt = ORDRE.map(k => '<option value="' + k + '"' + (c.type === k ? ' selected' : '') + '>' + NOMS[k] + '</option>').join('') + S0.map(s => '<option value="' + esc(s.id) + '"' + (c.type === 'pendant' && c.seance === s.id ? ' selected' : '') + '>Pendant : ' + esc(s.nom.slice(0, 28)) + '</option>').join('') + (!c.type || (c.type === 'pendant' && !c.seance) ? '<option value="" selected>À préciser</option>' : '');
       return '<section class="carte"><div class="carte-t"><select data-moment="' + r + '" aria-label="Moment">' + opt + '</select>' + (c.type === 'pendant' || c.saute ? '<span></span>' : '<input type="time" data-heure="' + r + '" aria-label="Heure" value="' + hhmm(heureDe(c)) + '">') + '<button class="ote" type="button" data-a="dr-oter" data-v="' + r + '" aria-label="Retirer ce repas">' + croix + '</button></div>' + (c.date !== e.date ? '<p class="info">' + V.maj(V.jourLong(c.date)) + '</p>' : '') +
-        (c.saute ? '<p class="doux">' + (c.type === 'pendant' ? 'Rien pris' : 'Rien mangé') + '</p>' : L.html(c.items, { r, court: true }) + L.perdus(c.perdus, r) + '<p class="carte-g"><b id="dr-g-' + r + '">' + V.nb(t.G) + ' g</b> de glucides</p>') +
-        (d.length && !c.saute ? '<div class="rang"><span class="info">Déjà noté : ' + V.nb(M.total(d.flatMap(x => x.items)).G) + ' g.</span><span class="bascule" role="group" aria-label="Que faire de ce qui est déjà noté">' + [['ajoute', 'J\'ajoute'], ['remplace', 'Je remplace']].map(([v, m]) => puce('dr-mode', 'data-r="' + r + '" data-v="' + v + '"', m, ' aria-pressed="' + (c.mode === v) + '"')).join('') + '</span></div>' : '') + '</section>';
+        (c.saute ? '<p class="doux">' + (c.type === 'pendant' ? 'Rien pris' : 'Rien mangé') + (d.some(x => (x.items || []).length) ? '. Ce qui était noté sera retiré.' : '') + '</p>' : L.html(c.items, { r, court: true }) + L.perdus(c.perdus, r) + '<p class="carte-g"><b id="dr-g-' + r + '">' + V.nb(t.G) + ' g</b> de glucides</p>') +
+        (d.some(x => (x.items || []).length) && !c.saute ? '<div class="deja"><p class="info">' + (c.zero ? 'Ce repas était déjà noté. Je ne garde que ce que tu viens de dire.' : 'Déjà noté, je complète. ' + esc(changes(c))) + '</p>' + puce('dr-mode', 'data-r="' + r + '"', c.zero ? 'Compléter plutôt' : 'Garder seulement ce que je viens de dire') + '</div>' : '') + '</section>';
     }).join('') + bilan();
   }
+  const changes = c => { const l = [...new Map((c.faits || []).map(f => [f.nom + f.g, U.dire(f, v => V.nb(v))])).values()]; return l.length ? V.maj(l.slice(0, 4).join(', ')) + (l.length > 4 ? '…' : '.') : 'Rien de nouveau.'; };
   /* Ce qui n'est pas un repas, mais qui sera enregistré aussi. */
   function bilan() {
     const e = E(), S0 = jour().seances, x = S0.filter(s => e.ressentis[s.id] || e.nages[s.id]).map((s) => '<div class="ligne"><div><b>' + esc(s.nom) + '</b><p>' + [e.ressentis[s.id] ? 'ressenti ' + e.ressentis[s.id] + ' sur 10, ' + V.CR10[e.ressentis[s.id]] : '', e.nages[s.id] ? esc(Nage.dire(Nage.lire(e.nages[s.id]).series).join(' ; ')) : ''].filter(Boolean).join('<br>') + '</p></div><span></span><button class="ote" type="button" data-a="dr-oter-seance" data-id="' + esc(s.id) + '" aria-label="Refaire ' + esc(s.nom) + '">' + croix + '</button></div>').join('');
@@ -162,7 +173,7 @@ function creer(o) {
     return eau + (x ? '<section class="carte"><p class="petit-titre">Tes séances</p>' + x + '</section>' : '') + (e.complet ? '<p class="info">Journée complète : elle comptera dans ton bilan.</p>' : '');
   }
   function rTotal() {
-    const e = E(), l = e.repas.filter(c => c.items.length), t = M.total(l.flatMap(c => c.items)), j = jour(), enleve = M.total(l.filter(c => c.mode === 'remplace' && c.date === e.date).flatMap(c => deja(c)).flatMap(r => r.items)).G, total = j.mange.G - enleve + M.total(l.filter(c => c.date === e.date).flatMap(c => c.items)).G, n = l.length, s = Object.keys(e.ressentis).length + Object.keys(e.nages).length;
+    const e = E(), l = e.repas.filter(c => c.items.length), t = M.total(l.flatMap(c => c.items)), j = jour(), enleve = M.total(e.repas.filter(c => c.date === e.date).flatMap(c => deja(c)).flatMap(r => r.items || [])).G, total = j.mange.G - enleve + M.total(l.filter(c => c.date === e.date).flatMap(c => c.items)).G, n = l.length, s = Object.keys(e.ressentis).length + Object.keys(e.nages).length;
     $('dr-total').textContent = n ? V.nb(t.G) + ' g de glucides' : ''; $('dr-reste').textContent = n ? n + (n > 1 ? ' repas' : ' repas') + '. Total du jour : ' + V.nb(total) + ' g sur ' + V.nb(j.cible.G) + '.' : ''; $('dr-ok').hidden = !(n || e.repas.length || s || e.eau); $('dr-ok').disabled = !!stop;
     for (const [r, c] of e.repas.entries()) { const b = $('dr-g-' + r); if (b) b.textContent = V.nb(M.total(c.items).G) + ' g'; }
   }
@@ -178,9 +189,9 @@ function creer(o) {
     const attend = questions().find(q => q.oblige); if (attend) { $('dr-question').scrollIntoView({ block: 'center' }); return o.bulle('Il reste une réponse à donner : ' + attend.texte); }
     const F = [], maintenant = new Date().toISOString(), W = (g, i, d) => F.push([g, i, d]), avant = (g, i) => { const l = { repas: etat.repas, jours: etat.joursDoc }[g], x = l.find(y => y.id === i); return x ? o.nu(x) : null; }; let total = 0, n = 0;
     for (const c of e.repas) {
-      const items = c.items.filter(i => i.g > 0 || i.qte > 0).map(N.propre); if (!items.length && !c.saute) continue; if (c.mode === 'remplace' && !c.saute) for (const r of deja(c)) W('repas', r.id, null);
+      const items = c.items.filter(i => i.g > 0 || i.qte > 0).map(N.propre); const vieux = deja(c); if (!items.length && !c.saute) { if (vieux.length && (c.faits || []).some(f => f.g === 'ote')) for (const r of vieux) W('repas', r.id, null); continue; } for (const r of vieux.slice(1)) W('repas', r.id, null); if (vieux[0]) c.doc = vieux[0].id;
       let seance = c.seance; if (c.type === 'pendant' && !seance) { const s = K().jour(c.date).seances.slice().sort((a, b) => b.min - a.min)[0]; seance = s ? s.id : null; } c.doc ||= o.idNeuf('r'); total += M.total(items).G; n++;
-      W('repas', c.doc, { date: c.date, type: c.type, seance: c.type === 'pendant' ? seance : null, hm: c.hm || hhmm(heureDe(c)), items, ...(c.saute ? (c.type === 'pendant' ? { rien: true } : { saute: true }) : {}), cree: maintenant, maj: maintenant });
+      W('repas', c.doc, { date: c.date, type: c.type, seance: c.type === 'pendant' ? seance : null, hm: c.hm || hhmm(heureDe(c)), items, ...(c.saute ? (c.type === 'pendant' ? { rien: true } : { saute: true }) : {}), cree: (vieux[0] && vieux[0].cree) || maintenant, maj: maintenant });
     }
     if (e.complet || e.eau && e.eau.ml > 0) { const x = jour().eau, ml = e.eau && Math.min(12000, e.eau.tout ? e.eau.ml : (x.tout ? x.bu : x.dit) + e.eau.ml); await o.stock.attendre('jours'); W('jours', e.date, { ...(avant('jours', e.date) || {}), date: e.date, ...(e.complet ? { complet: true } : {}), ...(ml > 0 ? { eau: { ml, ...(e.eau.tout || x.tout ? { tout: true } : {}), maj: maintenant } } : {}) }); }
     const dates = [...new Set(Object.keys(e.ressentis).concat(Object.keys(e.nages)))]; if (!F.length && !dates.length) return; $('dr-ok').disabled = true; const D0 = F.map(([g, i]) => [g, i, avant(g, i)]), defaire = [];
@@ -197,7 +208,7 @@ function creer(o) {
   async function choisir(fichiers) {
     if (D.SRC.photoPrise) { const dire = await D.SRC.photoPrise(fichiers, { date: E().date }); if (!(claude && claude.images)) { E().ecrire = true; message = dire; rDire(); return $('dr-envoyer').scrollIntoView({ block: 'nearest' }); } }
     const max = (claude && claude.nb) || 1, l = fichiers.slice(0, Math.max(0, max - photos.length)); for (const b of l) photos.push({ blob: b, vue: await N.vignette(b) }); message = fichiers.length > l.length ? max + ' photos au plus à la fois.' : 'Ajoute un mot si tu veux, comme l\'heure ou les quantités, puis envoie.'; rDire(); }
-  const garde = c => c.items.length || c.choix.length || (c.perdus || []).length || c.saute, cible = b => { const c = E().repas[+b.dataset.r]; return c && c.items; };
+  const garde = c => c.items.length || c.choix.length || (c.perdus || []).length || c.saute || (c.base || []).length > 0 && (c.faits || []).length > 0, cible = b => { const c = E().repas[+b.dataset.r]; return c && c.items; };
   return {
     ouvrir, rendre, photos: choisir,
     actions: {
@@ -205,15 +216,15 @@ function creer(o) {
       'dr-veille': () => { const e = E(), t = e.texte, p = photos; o.ui().recit = { ...neuf(e.date === etat.auj ? C.decaler(etat.auj, -1) : etat.auj), texte: t }; ouvrir({ date: E().date }); photos = p; rDire(); },
       'dr-plus': () => { E().ecrire = true; message = ''; rDire(); $('dr-texte').focus(); }, 'dr-sauter': () => { E().direct = true; E().ecrire = false; rendre(); }, 'dr-recommencer': () => { const a = E(); o.ui().recit = neuf(a.date); ouvrir({ date: a.date }); o.bulle('Récit effacé', () => { o.ui().recit = a; if ($('d-recit').open) ouvrir({ date: a.date }); }); },
       'dr-oter': b => { const e = E(), [c] = e.repas.splice(+b.dataset.v, 1); if (c && !c.saute) for (const t of ['manque-' + c.type]) e.passees.push(t); rendre(); }, 'dr-oter-photo': b => { photos.splice(+b.dataset.v, 1); message = ''; rDire(); }, 'dr-oter-eau': () => { const e = E(); e.eau = null; e.passees.push('eau'); rendre(); }, 'dr-oter-seance': b => { const e = E(); delete e.ressentis[b.dataset.id]; delete e.nages[b.dataset.id]; rendre(); },
-      'dr-mode': b => { E().repas[+b.dataset.r].mode = b.dataset.v; rRepas(); rTotal(); }, 'r-oter': b => { cible(b).splice(+b.dataset.v, 1); const e = E(); L.replier(); e.repas = e.repas.filter(garde); rendre(); }, 'r-changer': b => { L.deplier(+b.dataset.r, +b.dataset.n); rRepas(); }, 'r-changer-ok': b => { const c = E().repas[+b.dataset.r]; L.changer(c.items, +b.dataset.n, L.pris(b)); choisirMode(c); rendre(); },
-      'r-perdu-ok': b => { const c = E().repas[+b.dataset.r], [t] = c.perdus.splice(+b.dataset.n, 1), a = L.pris(b); if (t && a) c.items.push(marquer(S.ligneDe(t, a, alim, etat.mesProduits))); choisirMode(c); rendre(); }, 'r-perdu-oter': b => { const e = E(); e.repas[+b.dataset.r].perdus.splice(+b.dataset.n, 1); e.repas = e.repas.filter(garde); rendre(); }, 'r-portion': b => { const l = cible(b), n = +b.dataset.n; L.refaire(l, n, +b.dataset.v); if (!N.parUnite(l[n])) l[n].defaut = true; rendre(); }, 'r-peser': async b => { const e = E(); if (await L.peser(cible(b), +b.dataset.n, b.dataset.v) && E() === e) rendre(); },
+      'dr-mode': b => { const c = E().repas[+b.dataset.r]; c.zero = !c.zero; composer(c); L.replier(); rendre(); }, 'r-oter': b => { cible(b).splice(+b.dataset.v, 1); const e = E(); L.replier(); e.repas = e.repas.filter(garde); rendre(); }, 'r-changer': b => { L.deplier(+b.dataset.r, +b.dataset.n); rRepas(); }, 'r-changer-ok': b => { const c = E().repas[+b.dataset.r]; L.changer(c.items, +b.dataset.n, L.pris(b)); rendre(); },
+      'r-perdu-ok': b => { const c = E().repas[+b.dataset.r], [t] = c.perdus.splice(+b.dataset.n, 1), a = L.pris(b); if (t && a) { const l = S.ligneDe(t, a, alim, etat.mesProduits); c.items.push(marquer(l)); (c.dits ||= []).push({ lignes: [l], texte: '', otes: [] }); } rendre(); }, 'r-perdu-oter': b => { const e = E(); e.repas[+b.dataset.r].perdus.splice(+b.dataset.n, 1); e.repas = e.repas.filter(garde); rendre(); }, 'r-portion': b => { const l = cible(b), n = +b.dataset.n; L.refaire(l, n, +b.dataset.v); if (!N.parUnite(l[n])) l[n].defaut = true; rendre(); }, 'r-peser': async b => { const e = E(); if (await L.peser(cible(b), +b.dataset.n, b.dataset.v) && E() === e) rendre(); },
       'dr-micro': () => { if (dictee.active()) { fini = D.SRC.mobile; dictee.stop(); return; } fini = false; taire(); dictee.start().catch(x => { if (x.code !== 'stopped') info(D.sourd(x)); }); }
     },
     taper(e) { if (e.id === 'dr-texte') { E().texte = dit = e.value; if (message) { message = ''; $('dr-info').textContent = ''; } return true; } if (e.id === 'dr-nage') return true; if (e.id === 'dr-eau') { const v = parseFloat(e.value.replace(',', '.')); if (v > 0 && v <= 12 && E().eau) E().eau.ml = Math.round(v * 1000); return true; } if (/^r\d+q-\d+$/.test(e.id || '')) { L.taper(cible(e), e); rTotal(); return true; } if (e.classList.contains('ch-cherche') && e.dataset.r != null) { L.chercher(e); return true; } return false; },
     changer(e) {
       if (e.id === 'dr-photo') { const l = [...e.files]; e.value = ''; if (l.length) choisir(l); return true; } if (e.id === 'dr-voix') { parle = e.checked; o.local('voix', parle ? '1' : ''); dite = ''; if (parle) { rQuestion(); if (!$('dr-question').firstElementChild) parler($('dr-label').textContent); } else taire(); return true; }
       if (e.dataset.heure != null) { const c = E().repas[+e.dataset.heure]; if (e.value) { c.hm = e.value; c.dite = true; } e.blur(); trier(); rendre(); return true; }
-      if (e.dataset.moment != null) { const c = E().repas[+e.dataset.moment], s = jour().seances.find(x => x.id === e.value); if (s) { c.type = 'pendant'; c.seance = s.id; } else if (e.value) { c.type = e.value; c.seance = null; if (!c.dite) c.hm = null; } choisirMode(c); e.blur(); trier(); rendre(); return true; }
+      if (e.dataset.moment != null) { const c = E().repas[+e.dataset.moment], s = jour().seances.find(x => x.id === e.value); if (s) { c.type = 'pendant'; c.seance = s.id; } else if (e.value) { c.type = e.value; c.seance = null; if (!c.dite) c.hm = null; } deplacer(c); e.blur(); trier(); rendre(); return true; }
       if (/^r\d+q-\d+$/.test(e.id || '')) { rQuestion(); return true; } return ['dr-texte', 'dr-nage', 'dr-eau'].includes(e.id) || e.classList.contains('ch-cherche');
     },
     claude(r) { claude = r; if ($('d-recit').open) rDire(); }, voix(v) { voix = v; parle = o.local('voix') === '1'; $('dr-voix').checked = parle; if ($('d-recit').open) rDire(); },

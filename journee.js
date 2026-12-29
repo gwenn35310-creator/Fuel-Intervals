@@ -140,7 +140,7 @@ function recopier(L) {
     const m = /\bcopie(hier)?(petitdej|collation|dejeuner|gouter|diner|habitude|avant|mot)?\b/.exec(r.texte || ''); if (!m) return; const avant = L.slice(0, i).reverse(), source = m[2] === 'avant' ? avant.find(x => x.texte && x.type !== 'pendant') || avant.find(x => x.texte) : m[1] || m[2] === 'habitude' ? null : m[2] === 'mot' ? avant.find(x => x.texte) : L.find((x, k) => k !== i && x.type === m[2] && !x.jour && x.texte && !/copie/.test(x.texte));
     const suite = r.texte.slice(m.index + m[0].length), dite = r.texte.slice(0, m.index) + suite; if (m[2] === 'habitude' && !/^ ?,? ?(?:mais|et|avec|plus|sauf|sans)\b|\ben plus\b/.test(plat(suite)) && dite.split(/,|\bet\b/).filter(y => /[a-z]{3}/i.test(y) && !horsSujet(y.trim())).length > 1) { r.texte = dite.replace(/^[\s,:]+|[\s,]+$/g, ''); return; } // « comme d'habitude, 80 g d'avoine, un kiwi » : tout est dit
     if (m[2] === 'mot') { r.texte = source ? r.texte.replace(/\bcopiemot\b/g, dernierMot(source.texte)) : r.texte.replace(/ ?\bcopiemot\b/g, ' autre'); return; }
-    const reste = (r.texte.slice(0, m.index) + ' ' + r.texte.slice(m.index + m[0].length)).replace(/\ben plus\b/g, ' ').replace(/\s+/g, ' ').replace(/^[ ,]*(?:(?:mais|et|avec|plus) )*|[ ,]+$/g, ''); if (source) r.texte = [source.texte, reste].filter(Boolean).join(', '); else { r.texte = reste; if (!reste || m[2] !== 'avant') r.copie = m[2] === 'habitude' ? { quand: 'habitude' } : { quand: m[1] ? 'hier' : 'jour', type: m[2] && m[2] !== 'avant' ? m[2] : null }; }
+    const reste = (r.texte.slice(0, m.index) + ' ' + r.texte.slice(m.index + m[0].length)).replace(/\ben plus\b/g, ' ').replace(/\s+/g, ' ').replace(/^[ ,]*(?:(?:mais|et|avec|plus) )*|[ ,]+$/g, ''); if (source) { r.texte = [source.texte, reste].filter(Boolean).join(', '); if (source.suites) r.suites = source.suites.concat(r.suites || []); } else { r.texte = reste; if (!reste || m[2] !== 'avant') r.copie = m[2] === 'habitude' ? { quand: 'habitude' } : { quand: m[1] ? 'hier' : 'jour', type: m[2] && m[2] !== 'avant' ? m[2] : null }; }
   });
 }
 
@@ -197,7 +197,7 @@ function lire(texte, o) {
   let style = null; const segs = [], neuf = x => { const s = { m: x, bouts: [] }; segs.push(s); return s; }; let cours = null, debut = 0, mange = false, cite = false, orphelin = null;
   const mettre = (s, a, b) => { // les bouts sans aliment (« je suis parti rouler ») tombent
     let i = a; const L = []; for (const m of [...p.slice(a, b).matchAll(/,(?!\d)/g), { index: b - a }]) { const j = a + m.index, x = p.slice(i, j); if (!vide(x) && !relance(x) && !muet(x)) { if (s.m.rel !== 'nage' && SEANCE.test(x)) sur = false; L.push(t.slice(i, j).trim()); } i = j + 1; }
-    if (L.length) s.bouts.push(L.join(', ').replace(/^[\s,:;–-]+|[\s,:;–-]+$/g, '').replace(/^(?:et|avec|puis|alors|donc)\s+|\s+(?:et|avec|puis)$/gi, '').replace(/^(?:[^,]*?\s)??(?:j'ai|jai|j'avais|on a|je me suis)\s+(?:aussi\s+|juste\s+|encore\s+)?(?:mang[ée]r?|bu|pris|fait|aval[ée]|grignot[ée]|oubli[ée])\s+/i, '').replace(/^(?:r?ajoute[rz]?|mets|oubli[ée])\s+/i, '')); };
+    if (L.length) s.bouts.push(L.join(', ').replace(/^[\s,:;–-]+|[\s,:;–-]+$/g, '').replace(/^(?:et|avec|puis|alors|donc)\s+|\s+(?:et|avec|puis)$/gi, '').replace(/^(?:[^,]*?\s)??(?:j'ai|jai|j'avais|on a|je me suis)\s+(?:aussi\s+|juste\s+|(encore\s+))?(?:mang[ée]r?|bu|pris|fait|aval[ée]|grignot[ée]|oubli[ée])\s+/i, '$1').replace(/^(?:r?ajoute[rz]?|mets|oubli[ée])\s+/i, '')); };
   for (const [fin, suite, verbe] of finPhrase) {
     const ms = M.filter(x => x.i >= debut && x.i < fin); let cree = false;
     ms.forEach((x, k) => {
@@ -244,9 +244,10 @@ function lire(texte, o) {
       if (r.hm && !x.certain) { const n = +r.hm.slice(0, 2) * 60 + +r.hm.slice(3); let m = momentDe(n, o.H); if (x.rel && !x.type && enCas(tx)) m = m === 'dejeuner' ? 'collation' : m === 'diner' ? 'gouter' : m; r.type = x.type === 'petitdej' && m === 'collation' && n < 600 ? 'petitdej' : m; }
     }
     if (r.type === 'pendant' && une) { const d = une.fin - une.debut; r.texte = r.texte.replace(/\b(une?|\d+) ([a-zà-ÿ' ]{3,40}?) (?:toutes? les (\d{1,3}) ?(?:min(?:utes?)?|mn)|toutes? les (?:(demi)[- ])?heures?|par heure|(?:à |a )?chaque (?:(demi)[- ])?heure)/gi, (y, q, quoi, min, d1, d2) => { const pas = min ? +min : d1 || d2 ? 30 : 60, par = /par heure/i.test(y); return (+q || 1) * Math.max(1, par ? Math.round(d / 60) : Math.ceil(d / pas) - 1) + ' ' + quoi; }); } // le compte d'après la durée de la séance
-    if (x.saute && !tx) r.saute = true; if (!r.texte && !r.saute) continue;
+    if (x.i != null) { const d = Math.max(p.lastIndexOf('\n', x.i), p.lastIndexOf('.', x.i)) + 1, f = p.slice(x.i).search(/[.\n]/); if (/\b(?:en fait|finalement|plutot|au lieu|me suis trompe)\b/.test(p.slice(d, f < 0 ? p.length : x.i + f))) r.corrige = true; }
+    if (x.saute && !tx) r.saute = true; if (!r.texte && !r.saute) { if (r.dite && x.type && !x.rel && /\b(?:c'etait|en fait|plutot|finalement)\b/.test(p)) { r.heure = true; repas.push(r); } continue; }
     const deja = repas.find(y => y.type === r.type && y.jour === r.jour && y.seance === r.seance && !y.saute && !r.saute && (y.hm === r.hm || !y.hm || !r.hm)); // la suite du même repas
-    if (deja && r.type) { deja.texte += ', ' + r.texte; if (!deja.hm) { deja.hm = r.hm; deja.dite = r.dite; } } else repas.push(r);
+    if (deja && r.type) { delete deja.heure; if (r.texte && deja.texte && r.type !== 'pendant' && (!r.hm || r.hm === deja.hm)) (deja.suites ||= []).push(r.texte); else deja.texte += (deja.texte ? ', ' : '') + r.texte; /* redit plus loin dans le récit : fusion.js en tient compte */ if (!deja.hm) { deja.hm = r.hm; deja.dite = r.dite; } } else repas.push(r);
   }
   recopier(repas);
   const tot = !repas.some(r => r.type === 'petitdej' && !r.jour) && repas.find(r => r.type === 'collation' && !r.jour && !r.rel && r.hm && r.hm < '10:00'); if (tot) tot.type = 'petitdej'; for (const r of repas) delete r.rel; // « à 9 h 30, deux croissants », sans rien avant

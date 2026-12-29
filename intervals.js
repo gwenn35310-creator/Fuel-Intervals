@@ -130,6 +130,9 @@ async function delier() { cle = qui = null; brut = {}; etat.erreurs = {}; etat.l
 /* ───────── Envoyer ───────── */
 /* m : les totaux des repas, ou null. eau : ce qui a été bu, en ml, ou null. Le volume d'eau d'Intervals est en litres. */
 const totaux = (date, m, eau = null) => appel('/athlete/0/wellness/' + date, { methode: 'PUT', json: { ...(m ? { kcalConsumed: Math.round(m.k), carbohydrates: Math.round(m.G), protein: Math.round(m.P), fatTotal: Math.round(m.L) } : {}), ...(eau != null ? { hydrationVolume: Math.round(eau / 10) / 100 } : {}) } });
+/* Relire chez Intervals ce qu'il a gardé : la seule preuve qu'un envoi est bien arrivé. */
+const relireTotaux = (de, a) => liste('/athlete/0/wellness?oldest=' + de + '&newest=' + a, 'id,kcalConsumed,carbohydrates,protein,fatTotal,hydrationVolume');
+const relireRessentis = (de, a) => liste('/athlete/0/activities?oldest=' + de + '&newest=' + a + 'T23:59:59', 'id,start_date_local,icu_rpe,carbs_ingested');
 const activite = (id, champs) => appel('/activity/' + encodeURIComponent(id), { methode: 'PUT', json: champs });
 async function deposer(fichier, nomFichier, titre) {
   const f = new FormData(); f.append('file', new Blob([fichier], { type: 'application/octet-stream' }), nomFichier); const r = await appel('/athlete/0/activities?name=' + encodeURIComponent(titre) + '&device_name=' + encodeURIComponent('Fuel Intervals'), { methode: 'POST', corps: f, delai: 60000 }), l = r && Array.isArray(r.activities) ? r.activities : []; return (l[0] && l[0].id) || (r && r.id) || null;
@@ -150,7 +153,7 @@ D.coros = (e, m) => {
 D.strava = () => ({ ouvrir() {}, relire: () => relire(true), changerJour() {}, refus: () => null });
 Object.assign(SRC, { montre: 'Intervals', muscu: 'Intervals', appli: 'Fuel Intervals', mobile: true, dicter: 'Parler', arreter: 'J\'ai fini',
   lien: id => /^\d+$/.test(id) ? '<a class="btn fin" href="https://www.strava.com/activities/' + id + '" target="_blank" rel="noopener">Voir dans Strava</a>' : /^i\d+$/.test(id) ? '<a class="btn fin" href="https://intervals.icu/activities/' + id + '" target="_blank" rel="noopener">Voir dans Intervals</a>' : '' });
-racine.Intervals = { essayer, relier, delier, relire, totaux, activite, deposer, panne, TEXTES, lireActivites, lirePlan, lireAthlete, lireBien, lireForce, commun, relie: () => !!cle, qui: () => qui, frais: () => (brut.recentes && brut.recentes.t) || 0,
+racine.Intervals = { essayer, relier, delier, relire, totaux, relireTotaux, relireRessentis, activite, deposer, panne, TEXTES, lireActivites, lirePlan, lireAthlete, lireBien, lireForce, commun, relie: () => !!cle, qui: () => qui, frais: () => (brut.recentes && brut.recentes.t) || 0,
   async reprendre(x) { importees = x; if (x) await S.ecrire('divers', 'importees', x); else await S.effacer('divers', 'importees'); assembler(); maj(); }, importees: () => importees,
   async ignorer(id) { ignorees.add(id); await S.ecrire('divers', 'ignorees', [...ignorees].slice(-200)); assembler(); maj(); } };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

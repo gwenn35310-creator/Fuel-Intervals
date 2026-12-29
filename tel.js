@@ -78,7 +78,7 @@ racine.addEventListener('sourd', ev => { const t = ev.detail; for (const [d, i] 
 
 /* ───────── Envoi automatique à Intervals ───────── */
 /* Totaux de repas dans le bien-être du jour ; ressenti et glucides pris pendant, dans l'activité. Un envoi raté repart plus tard. */
-let envois = {}, minuterie = null, occupe = false, dernier = null; const RIEN = '0|0|0|0', permis = () => I.relie() && L.etat.reglages.envoi !== false;
+let envois = {}, minuterie = null, occupe = false, dernier = null, releve = null, controle = null; /* releve : ce qu'Intervals a répondu, jour par jour */ const RIEN = '0|0|0|0', permis = () => I.relie() && L.etat.reglages.envoi !== false;
 const programmer = (ms = 3500) => { clearTimeout(minuterie); minuterie = setTimeout(envoyer, ms); };
 SRC.ecrit = genre => { if (['repas', 'seances', 'jours'].includes(genre)) programmer(); };
 /* Ce qui est parti pour un jour : les quatre totaux, puis l'eau s'il y en a. */
@@ -91,12 +91,41 @@ function aEnvoyer() {
 }
 async function envoyer() {
   if (occupe || !L) return; const l = aEnvoyer(); if (!l.length) return; occupe = true; dernier = null;
-  try { for (const x of l) { try { x.icu ? await I.activite(x.icu, x.c) : await I.totaux(x.d, x.m, x.eau); envois[x.k] = x.s; envois.t = Date.now(); } catch (e) { dernier = e; if (['erreur', 'introuvable'].includes(e.code)) envois[x.k] = x.s; else break; } } await S.ecrire('divers', 'envois', envois).catch(() => {}); } finally { occupe = false; L.demander(); }
+  const N = envois.non = envois.non || {}; /* ce qu'Intervals a refusé : gardé à part, pour ne jamais dire « c'est arrivé » à tort */
+  try { for (const x of l) { try { x.icu ? await I.activite(x.icu, x.c) : await I.totaux(x.d, x.m, x.eau); envois[x.k] = x.s; envois.t = Date.now(); delete N[x.k]; } catch (e) { dernier = e; if (!['erreur', 'introuvable'].includes(e.code)) break; envois[x.k] = x.s; N[x.k] = 'tout'; if (!x.icu && x.m && x.eau != null) try { await I.totaux(x.d, x.m, null); N[x.k] = 'eau'; dernier = null; } catch {} } } await S.ecrire('divers', 'envois', envois).catch(() => {}); } finally { occupe = false; L.demander(); }
+  if (l.some(x => envois[x.k] === x.s)) verifier().catch(() => {});
   if (dernier && ['reseau', 'trop'].includes(dernier.code)) programmer(90000);
+}
+/* Relit 15 jours chez Intervals et compare, chiffre par chiffre, avec ce qui est noté ici. Rend les jours et les séances, chacun avec ce qui manque. */
+const LUS = [['k', 'kcalConsumed', 'les calories', 1.5], ['G', 'carbohydrates', 'les glucides', 1.5], ['P', 'protein', 'les protéines', 1.5], ['L', 'fatTotal', 'les lipides', 1.5]];
+function verifier() {
+  if (controle) return controle; if (!L || !L.K() || !I.relie()) return Promise.resolve(null);
+  return controle = (async () => {
+    const a = L.etat.auj, de = C.decaler(a, -14), [W, A] = await Promise.all([I.relireTotaux(de, a), I.relireRessentis(de, a).catch(() => null)]), jours = [], seances = [];
+    for (let i = 0; i <= 14; i++) {
+      const d = C.decaler(a, -i), J = L.K().jour(d); if (!J.note && !J.eau.bu) continue; const w = W.find(x => String(x.id || '').slice(0, 10) === d) || {}, manque = [];
+      if (J.note) for (const [c, champ, nom, ecart] of LUS) if (!(Math.abs((w[champ] ?? -99) - Math.round(J.mange[c])) <= ecart)) manque.push(nom); if (J.eau.bu && !(Math.abs((w.hydrationVolume ?? -9) - J.eau.bu / 1000) <= 0.02)) manque.push('l\'eau');
+      jours.push({ d, manque, k: w.kcalConsumed, G: w.carbohydrates, eau: w.hydrationVolume, s: somme4(J) });
+    }
+    if (A) for (let i = 0; i <= 14; i++) for (const s of L.K().jour(C.decaler(a, -i)).seances) if (s.icu && !s.fermee && s.statut === 'faite') { const c = champsActivite(s), v = A.find(x => String(x.id) === String(s.icu)); if (c.icu_rpe && v) seances.push({ d: s.date || C.decaler(a, -i), nom: s.nom, r: c.icu_rpe, ok: Math.round(v.icu_rpe || 0) === c.icu_rpe, icu: s.icu }); }
+    releve = { t: Date.now(), jours, seances }; L.demander(); return releve;
+  })().finally(() => { controle = null; });
+}
+/* Ce qui n'est pas arrivé repart, puis tout est relu. */
+async function verifierEtRenvoyer() {
+  if (!I.relie()) return ouvrirCle(); L.bulle('Je relis ton compte Intervals…'); let r; try { r = await verifier(); } catch (x) { return L.bulle(x.message); } if (!r) return;
+  const rate = r.jours.filter(j => j.manque.length).map(j => 'j' + j.d).concat(r.seances.filter(s => !s.ok).map(s => 'a' + s.icu)); if (rate.length && permis()) { for (const k of rate) delete envois[k]; await envoyer(); if (controle) await controle.catch(() => {}); r = releve; }
+  const reste = r.jours.filter(j => j.manque.length).length + r.seances.filter(s => !s.ok).length; L.bulle(!r.jours.length && !r.seances.length ? 'Rien de noté ces 15 derniers jours : il n\'y a rien à vérifier.' : reste ? 'Il manque encore quelque chose. Regarde le détail dans ton profil.' : 'Tout est bien arrivé dans Intervals');
+}
+const lu = j => [j.k > 0 ? V.nb(j.k) + ' kcal' : '', j.G > 0 ? V.nb(j.G) + ' g de glucides' : '', j.eau > 0 ? V.litres(j.eau * 1000) + ' L d\'eau' : ''].filter(Boolean).join(', ');
+const liste = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
+function bilanVerif() {
+  if (!releve) return ''; const { jours: j, seances: s, t } = releve, ligne = (ok, titre, texte) => '<li>' + V.icone(ok ? 'ok' : 'manque') + '<span><b>' + titre + '</b> ' + texte + '</span></li>'; if (!j.length && !s.length) return '<p class="info">Rien de noté ces 15 derniers jours.</p>';
+  return '<p class="petit-titre">Relu dans Intervals ' + V.ilya(t) + '</p><ul class="verif">' + j.map(x => ligne(!x.manque.length, V.maj(V.jourCourt(x.d)), x.manque.length ? 'il manque ' + liste(x.manque) : lu(x))).join('') + s.map(x => ligne(x.ok, V.maj(V.jourCourt(x.d)), esc(x.nom.toLowerCase()) + ', ressenti ' + x.r + (x.ok ? '' : ' : pas arrivé'))).join('') + '</ul>';
 }
 SRC.envoi = J => {
   const copie = btn('copier', 'Copier', 'fin'); if (!I.relie()) return '<div class="rang">' + btn('t-cle', 'Relier Intervals') + copie + '</div>'; if (L && L.etat.reglages.envoi === false) return '<div class="rang"><p class="info">L\'envoi à Intervals est coupé dans ton profil.</p>' + copie + '</div>'; if (!J.note && !J.eau.bu) return '';
-  const fait = envois['j' + J.date] === somme4(J); return '<div class="rang"><p class="info etat-envoi">' + V.icone(fait ? 'ok' : 'avenir') + (fait ? 'Tes totaux du jour sont dans Intervals.' : occupe ? 'Envoi à Intervals…' : dernier ? esc(dernier.message) + ' L\'envoi repartira tout seul.' : 'Envoi à Intervals dans un instant.') + '</p>' + copie + '</div>';
+  const s = somme4(J), fait = envois['j' + J.date] === s, non = fait && (envois.non || {})['j' + J.date], x = fait && releve && releve.jours.find(y => y.d === J.date && y.s === s), sur = x && !x.manque.length; return '<div class="rang"><p class="info etat-envoi">' + V.icone(fait && !non && !(x && !sur) ? 'ok' : 'avenir') + (non ? 'Intervals a refusé ' + (non === 'eau' ? 'l\'eau de ce jour. Le reste y est.' : 'les totaux de ce jour.') : sur ? 'Relu dans Intervals : ' + lu(x) + '.' : x ? 'Envoyé, mais il manque ' + liste(x.manque) + ' dans Intervals.' : fait ? 'Tes totaux du jour sont partis vers Intervals.' : occupe ? 'Envoi à Intervals…' : dernier ? esc(dernier.message) + ' L\'envoi repartira tout seul.' : 'Envoi à Intervals dans un instant.') + '</p>' + copie + '</div>';
 };
 /* Une natation racontée devient une vraie activité dans Intervals, avec ses longueurs et ses repos. */
 SRC.envoyerNage = async ({ fit, zip, nom, seance }) => {
@@ -152,7 +181,7 @@ async function toutEffacer() { if (!racine.confirm('Effacer tes repas, tes photo
 let place = '', sauvegarde = 0;
 SRC.connexions = el => {
   const e = L.etat, q = I.qui(), t = I.frais(), prev = e.calendrier.filter(x => x.date >= e.auj).length, c = IA.compte(), l = [], coche = (id, v, t) => '<label class="coche petite"><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '> ' + t + '</label>';
-  l.push('<section class="bloc"><h3>Intervals.icu</h3>' + (I.relie() ? '<p>' + (q && q.nom ? 'Relié au compte de ' + esc(q.nom) + '. ' : 'Relié. ') + (t ? 'Relu ' + V.ilya(t) + ' : ' + e.seances.length + ' séances sur 10 jours, ' + prev + ' prévues.' : 'Lecture en cours…') + '</p>' + coche('t-envoi', e.reglages.envoi !== false, 'Y envoyer mes repas et mes ressentis') + '<div class="rang">' + btn('actualiser', 'Relire', 'creux') + btn('t-cle', 'Changer la clé', 'fin') + '</div>' : '<p>Pas encore relié. Avec ta clé, tes séances, ton plan et ton poids arrivent tout seuls.</p><div class="rang">' + btn('t-cle', 'Relier Intervals') + '</div>') + '</section>');
+  l.push('<section class="bloc"><h3>Intervals.icu</h3>' + (I.relie() ? '<p>' + (q && q.nom ? 'Relié au compte de ' + esc(q.nom) + '. ' : 'Relié. ') + (t ? 'Relu ' + V.ilya(t) + ' : ' + e.seances.length + ' séances sur 10 jours, ' + prev + ' prévues.' : 'Lecture en cours…') + '</p>' + coche('t-envoi', e.reglages.envoi !== false, 'Y envoyer mes repas, mon eau et mes ressentis') + bilanVerif() + '<div class="rang">' + btn('t-verifier', 'Vérifier ce qui est arrivé', 'creux') + btn('actualiser', 'Relire mes séances', 'fin') + btn('t-cle', 'Changer la clé', 'fin') + '</div>' : '<p>Pas encore relié. Avec ta clé, tes séances, ton plan et ton poids arrivent tout seuls.</p><div class="rang">' + btn('t-cle', 'Relier Intervals') + '</div>') + '</section>');
   l.push('<section class="bloc"><h3>Photos lues par Claude</h3>' + (IA.reliee() ? '<p>Claude reconnaît ce qu\'il y a sur tes photos. ' + (c.n ? 'Ce mois-ci : ' + c.n + ' lecture' + (c.n > 1 ? 's' : '') + ', environ ' + V.nb(c.d, c.d < 1 ? 3 : 2) + ' $.' : 'Pas encore de lecture ce mois-ci.') + '</p><div class="puces" role="group" aria-label="Modèle">' + Object.entries(IA.MODELES).map(([k, m]) => '<button class="puce" type="button" data-a="t-modele" data-v="' + k + '" aria-pressed="' + (IA.modele() === k) + '">' + m.nom + '</button>').join('') + '</div><div class="rang">' + btn('t-ia-oter', 'Retirer la clé', 'fin') + '</div>' : '<p>Sans rien faire, tes photos restent un pense-bête : elles t\'aident à dire ce que tu as mangé. Pour que Claude les lise, il faut une clé payante, à l\'usage.</p><div class="rang">' + btn('t-ia', 'Voir comment', 'creux') + '</div>') + '</section>');
   l.push('<section class="bloc"><h3>Tes données</h3><p>Repas, photos et réglages sont sur ce téléphone, nulle part ailleurs' + (place ? ' (' + place + ')' : '') + '. ' + (sauvegarde ? 'Dernière sauvegarde ' + V.ilya(sauvegarde) + '.' : 'Fais une sauvegarde de temps en temps : si tu perds le téléphone, elles partent avec.') + '</p><div class="rang">' + btn('t-sauver', 'Sauvegarder', 'creux') + btn('t-donnees', 'Reprendre des données', 'fin') + btn('t-effacer', 'Tout effacer', 'fin') + '</div></section>');
   if (!S.installee()) l.push('<section class="bloc"><h3>Installer l\'appli</h3><p>Avec son icône, elle s\'ouvre en plein écran, même sans réseau.</p><div class="rang">' + btn('t-installer', 'Installer') + '</div></section>');
@@ -201,7 +230,7 @@ SRC.actions = {
   't-parler': () => { L.fermer(); L.recit({ date: jourRacontable() }); parler(); }, 't-cle': ouvrirCle, 't-cle-ok': async () => { const r = await validerCle('tc-cle', 'tc-info', 'tc-ok'); if (r) { $('d-cle').close(); L.bulle(r.nom ? 'Relié au compte de ' + r.nom : 'Intervals est relié'); programmer(8000); } },
   't-cle-delier': async () => { $('d-cle').close(); await I.delier(); L.bulle('Intervals n\'est plus relié'); }, 't-ia': ouvrirIA, 't-ia-ok': validerIA, 't-ia-oter': async () => { await IA.delier(); await L.ouvrirIA(); L.demander(); L.bulle('Clé retirée'); }, 't-modele': async b => { await IA.choisir(b.dataset.v); L.demander(); },
   't-donnees': ouvrirDonnees, 't-donnees-ok': async () => { if (await rempli('td-texte', 'td-info') && await reprendre('td-texte', 'td-info')) versJournee(); }, 't-sauver': sauver, 't-effacer': toutEffacer, 't-installer': installer, 't-version': chercherVersion, 't-maj': () => { if (neuve) neuve.postMessage('prendre'); $('t-maj').hidden = true; },
-  't-photo': b => ouvrirPhoto(b.dataset.id), 't-photo-oter': retirerPhoto, 't-photo-dire': decrirePhoto, 't-photo-fermer': () => $('d-photo').close(),
+  't-verifier': verifierEtRenvoyer, 't-photo': b => ouvrirPhoto(b.dataset.id), 't-photo-oter': retirerPhoto, 't-photo-dire': decrirePhoto, 't-photo-fermer': () => $('d-photo').close(),
   't-suite': () => { if ($('ta-suite').textContent === 'Fermer') { etape = ''; $('d-accueil').close(); } else suite(etape); }, 't-acc-cle': async () => { const r = await validerCle('ta-cle', 'ta-info', 'ta-ok'); if (r) { L.bulle(r.nom ? 'Bonjour ' + r.nom + ', Intervals est relié' : 'Intervals est relié'); suite('cle'); } }, 't-acc-donnees': async () => { if (await rempli('ta-texte', 'ta-info') && await reprendre('ta-texte', 'ta-info')) suite('donnees'); }, 't-acc-corps': validerCorps,
   't-muette': async b => {
     const id = b.dataset.id, v = b.dataset.v, m = L.etat.muettes.find(x => x.id === id); if (!m) return; if (!v) return I.ignorer(id);
@@ -222,5 +251,5 @@ SRC.brancher = o => {
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(x => { place = x.usage ? octets(x.usage) : ''; }).catch(() => {});
   })();
 };
-racine.Tel = { VERSION, importer, sauver, aEnvoyer, envoyer, suite, photos: () => photos };
+racine.Tel = { VERSION, importer, sauver, aEnvoyer, envoyer, verifier, releve: () => releve, suite, photos: () => photos };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
