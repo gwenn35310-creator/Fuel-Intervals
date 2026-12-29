@@ -348,7 +348,8 @@
       <div class="champ fs-toi"><label for="fs-km">Distance, en km</label><input id="fs-km" inputmode="decimal" placeholder="Facultatif"></div>
       <div class="champ"><label for="fs-kcal">Calories de la montre</label><input id="fs-kcal" inputmode="numeric" placeholder="Estimées si vide"></div>
     </div>
-    <div class="champ" id="fs-dur" hidden><span>Ressenti, de 1 à 10</span><div id="fs-ressenti"></div></div>
+    <div class="champ" id="fs-dur" hidden><span>Ressenti, de 1 à 10</span><div id="fs-ressenti"></div><span style="margin-top:10px">Sensations</span><div id="fs-sens"></div></div>
+    <div class="champ" id="fs-role-b" hidden><label for="fs-role">C'était</label><select id="fs-role"><option value="">Une séance à part</option><option value="echauffement">L'échauffement de ma séance</option><option value="seance">La séance, sans son échauffement</option><option value="retour">Le retour au calme de ma séance</option></select></div>
     <label class="coche"><input type="checkbox" id="fs-ajeun"> À jeun ou avec peu de glucides, c'est voulu</label>
     <p class="info" id="fs-info"></p>
   </form>
@@ -412,6 +413,7 @@
 <script src="muscu-app.js"></script>
 <script src="entendre.js"></script>
 <script src="saisie.js"></script>
+<script src="roles.js"></script>
 <script src="habitudes.js"></script>
 <script src="fusion.js"></script>
 <script src="journee.js"></script>

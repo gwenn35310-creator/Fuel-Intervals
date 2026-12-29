@@ -10,7 +10,7 @@ avec ce qui change au téléphone : textes, polices locales, sécurité, boutons
 import hashlib, json, pathlib, re, shutil, sys
 
 R = pathlib.Path(__file__).resolve().parent.parent
-COMMUNS = 'moteur nage coros assiettes calcul preuves graphes donnees vues exos strava muscu-dite muscu muscu-vues muscu-app entendre saisie habitudes fusion journee noter nage-app transfert recit app'.split()
+COMMUNS = 'moteur nage coros assiettes calcul preuves graphes donnees vues exos strava muscu-dite muscu muscu-vues muscu-app entendre saisie roles habitudes fusion journee noter nage-app transfert recit app'.split()
 TELEPHONE = 'socle retours intervals ia scan tel'.split()
 DONNEES = ['courants.json', 'produits.json', 'aliments.json']
 
@@ -166,7 +166,7 @@ INDEX = [
     ("Lues dans Strava, ou dans tes notes quand Strava n'a pas les séries.", "Lues dans Intervals quand une appli comme Hevy les y envoie, sinon dans ce que tu dis ou colles."),
     ('    <section><h2>Ce que tu notes</h2>', '''    <section><h2>Où vont tes données</h2><ul class="points">
       <li>Repas, photos, réglages et clés restent sur ton téléphone. L'appli n'a ni serveur, ni compte, ni mesure d'audience.</li>
-      <li>Avec ta clé, elle parle directement à Intervals.icu : elle y lit tes séances, ton plan et ton poids, et y range tes totaux de repas et tes ressentis. Tu peux couper l'envoi dans le Profil.</li>
+      <li>Avec ta clé, elle parle directement à Intervals.icu : elle y lit tes séances, ton plan et ton poids, et y range tes totaux de repas, ton effort ressenti et tes sensations. Si tu dis qu'une activité était ton échauffement, elle la marque et la renomme aussi. Tu peux couper l'envoi dans le Profil.</li>
       <li>Un code-barres se lit sur ton téléphone. Seul son numéro part, chez Open Food Facts, pour trouver le produit.</li>
       <li>Avec une IA reliée, la photo et ce que tu en dis partent chez elle : Groq, OpenRouter ou Anthropic, selon ta clé. Sans clé, rien n'y va.</li>
       <li>La boîte à retours reste sur ton téléphone. Elle ne part que si tu la copies.</li>

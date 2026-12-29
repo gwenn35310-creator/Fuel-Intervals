@@ -151,20 +151,21 @@ function fermer() { ui.feuille = false; N.arreter(); NA.arreter(); RE.arreter();
 /* ───────── Séances ───────── */
 let enSeance = null;
 function editerSeance(id) {
-  const J = K.jour(ui.date), s = [...J.seances, ...J.ecartees].find(x => x.id === id), neuf = !s, toi = neuf || s.source === 'toi'; enSeance = { id: neuf ? null : id, toi, s, ressenti: (s && s.ressenti) || 0 };
+  const J = K.jour(ui.date), s = [...J.seances, ...J.ecartees].find(x => x.id === id), neuf = !s, toi = neuf || s.source === 'toi'; enSeance = { id: neuf ? null : id, toi, s, ressenti: (s && s.ressenti) || 0, sensation: (s && s.sensation) || 0 };
   $('fs-dur').hidden = neuf ? ui.date > etat.auj : s.statut !== 'faite'; rDix();
+  $('fs-role-b').hidden = neuf || toi || s.statut !== 'faite' || !Roles.groupes; $('fs-role').value = s && ['echauffement', 'seance', 'retour'].includes(s.role) ? s.role : '';
   $('ds-titre').textContent = neuf ? 'Ajouter une séance' : s.nom; for (const e of document.querySelectorAll('.fs-toi')) e.hidden = !toi;
   $('fs-sport').value = neuf ? 'course' : s.sport; $('fs-nom').value = neuf ? '' : s.nom; $('fs-debut').value = hhmm(neuf ? (ui.date === etat.auj ? Math.ceil(etat.now / 15) * 15 : 1050) : s.debut); $('fs-min').value = neuf ? '' : Math.round(s.min); $('fs-effort').value = (s && s.effort) || 'facile'; $('fs-km').value = s && s.km && toi ? s.km : ''; $('fs-kcal').value = s && s.kcal ? Math.round(s.kcal) : ''; $('fs-ajeun').checked = !!(s && s.ajeun);
   $('fs-info').textContent = neuf ? '' : s.source === 'coros' || s.source === 'intervals' ? 'Durée et calories viennent de ta montre. Une correction ici ne change rien dans ' + T.montre + '.' : s.source === 'plan' ? 'Séance du plan Intervals.icu. Une correction ici ne change rien dans Intervals.' : ''; $('fs-suppr').hidden = neuf; $('fs-suppr').textContent = toi ? 'Supprimer' : 'Pas faite';
   $('d-seance').showModal();
 }
-const rDix = () => { $('fs-ressenti').innerHTML = V.dix('fs-dix', enSeance.ressenti); };
+const rDix = () => { $('fs-ressenti').innerHTML = V.dix('fs-dix', enSeance.ressenti); $('fs-sens').innerHTML = V.cinq('fs-cinq', enSeance.sensation || 0); };
 async function validerSeance(ev) {
   ev.preventDefault(); const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) && x > 0 ? x : null; }, min = Math.min(1440, num($('fs-min').value) || 0), debut = enMin($('fs-debut').value); if (!min || debut == null) { $('fs-info').textContent = 'Donne une heure et une durée.'; return; }
   await stock.attendre('seances'); const { id, toi, s } = enSeance, avant = id && etat.reglagesSeances.find(x => x.id === id), kcal = num($('fs-kcal').value), ajeun = $('fs-ajeun').checked; let d, cle = id;
   if (toi) { cle = id || idNeuf('m'); const sport = $('fs-sport').value; d = { ...(avant || {}), genre: 'manuelle', date: ui.date, sport, nom: $('fs-nom').value.trim() || { course: 'Course', velo: 'Vélo', natation: 'Natation', muscu: 'Muscu', elliptique: 'Elliptique', autre: 'Séance' }[sport], debut, min, effort: $('fs-effort').value, km: num($('fs-km').value), kcal, ajeun }; }
   else { d = { ...(avant || {}), genre: 'ajust', date: ui.date, debut, ajeun }; if (Math.abs(min - Math.round(s.min)) >= 1) d.min = min; if (kcal && Math.abs(kcal - (s.kcal || 0)) > 1) d.kcal = kcal; if (['absente', 'aconfirmer'].includes(s.statut)) d.statut = ui.date < etat.auj || (ui.date === etat.auj && debut + min <= etat.now) ? 'faite' : 'prevue'; }
-  if (enSeance.ressenti || (s && s.ressenti)) d.ressenti = enSeance.ressenti;
+  if (enSeance.ressenti || (s && s.ressenti)) d.ressenti = enSeance.ressenti; if (enSeance.sensation || (s && s.sensation)) d.sensation = enSeance.sensation; if (!$('fs-role-b').hidden && $('fs-role').value !== ((s && s.role) || '')) d.role = $('fs-role').value || 'apart';
   fermer(); if (await ecrire('seances', cle, d)) bulle('Séance enregistrée', () => ecrire('seances', cle, avant ? nu(avant) : null));
 }
 const nu = d => { const x = { ...d }; delete x.id; return x; };
@@ -219,6 +220,11 @@ const A = {
   'eau-ok': () => { const e = $('eau-total'), v = enMl(e.value || '0'); if (v == null) return bulle('Donne une quantité en litres, comme 2,5.'); e.blur(); eauOuverte = ''; noterEau(v, true); },
   'ajouter-seance': () => editerSeance(null), 'editer-seance': b => editerSeance(b.dataset.id), statut: b => statut(b.dataset.id, b.dataset.v),
   'retirer-seance': async () => { const { id, toi } = enSeance, a = etat.reglagesSeances.find(x => x.id === id); fermer(); if (!toi) return statut(id, 'pasfaite'); if (await ecrire('seances', id, null)) bulle('Séance supprimée', () => ecrire('seances', id, nu(a))); },
+  role: async b => {
+    const J = K.jour(ui.date), ids = b.dataset.ids.split(' '), l = ids.map(i => J.seances.find(s => s.id === i)).filter(Boolean), r = Roles.ranger(l, b.dataset.v), D0 = []; for (const s of l) { const d = await completer(s.id, { role: r[s.id] }); if (!d) return; D0.push(d); }
+    const n = Object.values(r); bulle(b.dataset.v ? 'Rangé : ' + (n.includes('echauffement') ? 'échauffement, ' : '') + 'séance' + (n.includes('retour') ? ', retour au calme' : '') : 'Gardées comme des séances à part', async () => { for (const f of D0.reverse()) await f(); });
+  },
+  sensation: async b => { const v = +b.dataset.v, d = await completer(b.dataset.id, { sensation: v }); if (d) bulle('Noté : ' + Roles.DITES[v], d); }, 'fs-cinq': b => { const v = +b.dataset.v; enSeance.sensation = enSeance.sensation === v ? 0 : v; rDix(); },
   ressenti: async b => { const v = +b.dataset.v, d = await completer(b.dataset.id, { ressenti: v }); if (d) bulle('Ressenti noté : ' + v + ' sur 10, ' + V.CR10[v], d); }, 'fs-dix': b => { const v = +b.dataset.v; enSeance.ressenti = enSeance.ressenti === v ? 0 : v; rDix(); const e = $('fs-ressenti').querySelector('[data-v="' + v + '"]'); if (e) e.focus(); },
   'emporter-fichier': async b => {
     const mot = b.textContent; b.disabled = true; b.textContent = 'Je rassemble tes données…';
@@ -270,7 +276,7 @@ setInterval(() => { const d = new Date(), j = C.jourLocal(d); etat.now = d.getHo
 const CHAMPS_SEANCE = ['fs-sport', 'fs-nom', 'fs-debut', 'fs-min', 'fs-effort', 'fs-km', 'fs-kcal', 'fs-ajeun'];
 const releve = l => Object.fromEntries(l.map(i => [i, $(i).type === 'checkbox' ? $(i).checked : $(i).value])), remplir = o => { for (const i in o) if ($(i)) $(i).type === 'checkbox' ? $(i).checked = o[i] : $(i).value = o[i]; };
 let reprise = null; // séance en cours de saisie, rouverte dès que ses données sont là
-function reprendreSeance() { if (reprise && reprise.nage) { if (NA.rouvrir(reprise.nage)) reprise = null; return; } if (!reprise) return; const J = K.jour(ui.date); if (reprise.id && ![...J.seances, ...J.ecartees].some(x => x.id === reprise.id)) return; const r = reprise; reprise = null; editerSeance(r.id); remplir(r.champs); enSeance.ressenti = r.ressenti || 0; rDix(); }
+function reprendreSeance() { if (reprise && reprise.nage) { if (NA.rouvrir(reprise.nage)) reprise = null; return; } if (!reprise) return; const J = K.jour(ui.date); if (reprise.id && ![...J.seances, ...J.ecartees].some(x => x.id === reprise.id)) return; const r = reprise; reprise = null; editerSeance(r.id); remplir(r.champs); enSeance.ressenti = r.ressenti || 0; enSeance.sensation = r.sensation || 0; rDix(); }
 function partir(garde) {
   if (garde && garde.v === 1) { ui = { ...ui, ...garde.ui, f: { ...vide(), ...(garde.ui.f || {}) }, m: { ...MuscuApp.neuf(), ...(garde.ui.m || {}) } }; if (ui.date < C.decaler(etat.auj, -60)) ui.date = etat.auj; }
   if (garde && garde.v === 1) reprise = garde.seance || null;
@@ -284,6 +290,6 @@ function partir(garde) {
 const ouvrirIA = () => lecteur.ouvrir().then(r => { N.claude(r); NA.claude(r); RE.claude(r); return r; });
 if (T.brancher) T.brancher({ etat, ui: () => ui, K: () => K, stock, alim, ecrire, bulle, demander, rendre: () => rendre(), fermer: () => fermer(), ouvrirIA, recit: g => RE.ouvrir(g), photos: l => RE.photos(l), relirePhoto: p => RE.relire(p), recitRendre: () => RE.rendre(), noter: g => ouvrir(g), fiche: g => N.fiche.ouvrir(g), actions: A, nu, idNeuf, coros, strava, regler });
 const hot = window.claude && window.claude.hot;
-if (hot && hot.snapshot) hot.snapshot(() => ({ v: 1, ui: JSON.parse(JSON.stringify(ui)), fiche: N.fiche.garde(), recit: $('d-recit').open, seance: $('d-nage').open ? { nage: NA.garde() } : $('d-seance').open ? { id: enSeance.id, champs: releve(CHAMPS_SEANCE), ressenti: enSeance.ressenti } : null }));
+if (hot && hot.snapshot) hot.snapshot(() => ({ v: 1, ui: JSON.parse(JSON.stringify(ui)), fiche: N.fiche.garde(), recit: $('d-recit').open, seance: $('d-nage').open ? { nage: NA.garde() } : $('d-seance').open ? { id: enSeance.id, champs: releve(CHAMPS_SEANCE), ressenti: enSeance.ressenti, sensation: enSeance.sensation } : null }));
 if (hot && hot.ready) hot.ready(partir); else partir((hot && hot.data) || null);
 }

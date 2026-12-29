@@ -152,6 +152,15 @@ function lire(texte, o) {
   const trouver = (x, tous) => { const part = x.part, l = S.filter(s => (!x.sport || s.sport === x.sport) && (tous || s.faite !== false) && (!part || (/matin/.test(part) ? s.debut < 720 : /soir/.test(part) ? s.debut >= 1020 : s.debut >= 690))); return x.min != null && l.length > 1 ? l.filter(s => x.min >= s.debut - 20 && x.min <= s.fin + 20) : l; };
   const effacer = (a, b) => { t = t.slice(0, a) + ' '.repeat(b - a) + t.slice(b); p = p.slice(0, a) + ' '.repeat(b - a) + p.slice(b); }, faites = sp => S.filter(s => s.faite !== false && (!sp || s.sport === sp) && !ressentis.some(r => r.seance === s.id));
 
+  /* « ma chauffe 2 sur 10, la séance 5 sur 10, bonnes sensations » : une séance en plusieurs morceaux, et comment ils ont été vécus. */
+  const morceaux = racine.Roles ? racine.Roles.lire(p, S) : { roles: {}, notes: [], sensations: [], bouts: [] }; ressentis.push(...morceaux.notes);
+  if (morceaux.bouts.length) {
+    /* Autour de ces mots, ce qui ne parle que de sport part avec : « les 35 minutes de footing avec les jeunes ». Le repas dit juste avant reste. */
+    const W = '(?:' + SPORT + "|\\d+ ?(?:min(?:utes?)?|mn|h|km|bornes?)|les?|la|ma|mon|mes|une?|du|de|des|d'|l'|et|puis|donc|alors|du coup|en fait|enfin|apres|ensuite|a|en|sur|pour|comme|c'etait|c'est|etait|etaient|est|j'ai fait|j'ai|on a|fait|couru|premiere?|deuxieme|seconde?|derniere?|autre|partie|cote|tapis|dehors|piste|exterieur|jeunes?|club|groupe|copains?|copines?|avec|du|ressenti|rpe|tranquille|facile|cool|plutot|bien|sensations?|jambes?)", net = morceaux.bouts.slice();
+    for (const [a, b] of morceaux.bouts) { const g = new RegExp('(?:^|[ ,.;\\n])((?:' + W + '[ ,]+)+)$').exec(p.slice(0, a)), d = new RegExp('^((?:[ ,]+' + W + ')+)(?=$|[ ,.;\\n])').exec(p.slice(b)); const suite = d ? d[1].replace(/(?:[ ,]+(?:une?|du|des?|la|les?|l'|d'|et|avec|puis|a|en|sur|pour|ensuite|apres|mes|ma|mon))+$/, '') : ''; net.push([g ? a - g[1].length : a, b + suite.length]); }
+    for (const [a, b] of net) effacer(a, b);
+  }
+
   /* Un ressenti donné en chiffres : « le vélo 7 sur 10 ». Il sort du texte, avec la séance nommée juste avant (ou juste après). */
   for (let m; (m = /\b(?:ressenti|rpe)\D{0,18}?(\d{1,2})(?: ?(?:\/|sur) ?10)?\b|\b(\d{1,2}) ?(?:\/|sur) ?10\b/.exec(p));) {
     const v = +(m[1] || m[2]), fin = m.index + m[0].length, c0 = Math.max(...['.', '\n', ';', ','].map(c => p.lastIndexOf(c, m.index))) + 1, dernier = (a, b) => { let r = null, y; CITE.lastIndex = a; while ((y = CITE.exec(p)) && y.index < b) if (sportDe(y[0])) r = y; return r; };
@@ -251,8 +260,8 @@ function lire(texte, o) {
   }
   recopier(repas);
   const tot = !repas.some(r => r.type === 'petitdej' && !r.jour) && repas.find(r => r.type === 'collation' && !r.jour && !r.rel && r.hm && r.hm < '10:00'); if (tot) tot.type = 'petitdej'; for (const r of repas) delete r.rel; // « à 9 h 30, deux croissants », sans rien avant
-  if (!repas.length && !ressentis.length && !nages.length && !eau) sur = false;
-  return { repas, ressentis, nages, eau, sur };
+  const vecu = morceaux.sensations.length || Object.keys(morceaux.roles).length; if (!repas.length && !ressentis.length && !nages.length && !eau && !vecu) sur = false;
+  return { repas, ressentis, nages, eau, sur, roles: morceaux.roles, sensations: morceaux.sensations };
 }
 
 racine.Journee = { lire, chiffrer, momentDe, modeles };

@@ -60,9 +60,10 @@ function creer(e) {
   };
 
   /* Séances d'un jour : faites, à venir, à confirmer, écartées. */
+  const roleDe = s => aj(s.id).role ?? s.role; // dit par l'athlète, sinon déjà marqué dans Intervals
   const seancesDe = date => une('s' + date, () => {
     const passe = date < e.auj, auj = date === e.auj;
-    const regler = s => { const a = aj(s.id), b = s.prevue ? aj(s.prevue.id) : {}; return decrire({ ...s, debut: a.debut ?? s.debut, min: a.min ?? s.min, dureeDite: a.min != null, kcal: a.kcal ?? s.kcal, ajeun: !!(a.ajeun ?? s.ajeun), confort: a.confort, ressenti: a.ressenti ?? b.ressenti ?? s.ressenti ?? null, nage: a.nage ?? b.nage ?? s.nage ?? null, heureSure: s.heureSure || a.debut != null }); }; // ce qui a été dit d'une séance prévue suit la séance faite
+    const regler = s => { const a = aj(s.id), b = s.prevue ? aj(s.prevue.id) : {}; return decrire({ ...s, debut: a.debut ?? s.debut, min: a.min ?? s.min, dureeDite: a.min != null, kcal: a.kcal ?? s.kcal, ajeun: !!(a.ajeun ?? s.ajeun), confort: a.confort, ressenti: a.ressenti ?? b.ressenti ?? s.ressenti ?? null, sensation: a.sensation ?? b.sensation ?? s.sensation ?? null, role: roleDe(s) || null, nage: a.nage ?? b.nage ?? s.nage ?? null, heureSure: s.heureSure || a.debut != null }); }; // ce qui a été dit d'une séance prévue suit la séance faite
     const toi = (e.manuelles || []).filter(m => m.date === date).map(m => regler({ ...m, source: 'toi', heureSure: true, blocs: m.segments ? m.segments.filter(x => x.p).map(x => ({ min: x.min, p: x.p * (x.sport === 'natation' ? M.K.VO2_NAGE : 1) })) : null, statut: passe || (auj && m.debut + m.min <= e.now) ? 'faite' : 'prevue' }));
     const coros = e.seances.filter(s => s.date === date && s.min >= 8 && aj(s.id).statut !== 'pasfaite' && !(s.source === 'import' && (e.manuelles || []).some(m => m.date === date && m.sport === s.sport && Math.abs(m.debut - s.debut) <= 90))).map(s => ({ ...s, ...((e.puissances || {})[s.label]) }));
     /* Strava ajoute ce que Coros n'a pas, la natation surtout. Même moment : c'est la même séance. */
@@ -71,7 +72,9 @@ function creer(e) {
       const c = brut.find(s => commun(a, s)), k = c && coros.find(s => s.id === c.id); if (k) Object.assign(k, { strava: a.id, texte: a.texte });
       if (!c && aj('s' + a.id).statut !== 'pasfaite' && !(e.manuelles || []).some(m => m.date === date && m.sport === a.sport && Math.abs(m.debut - a.debut) <= 90)) coros.push({ id: 's' + a.id, strava: a.id, date, debut: a.debut, sec: a.sec, texte: a.texte, min: a.min, ecoule: a.ecoule, km: a.km, kcal: a.kcal, sport: a.sport, nom: a.genre, statut: 'faite', source: 'strava', heureSure: true });
     }
-    const r = C.rapprocher(coros, prevues.filter(p => p.date === date));
+    /* L'échauffement et le retour au calme enregistrés à part ne prennent pas la place de la séance prévue : elle va au morceau principal. */
+    const RO = racine.Roles, morceaux = coros.filter(s => RO.annexe({ role: roleDe(s) })), parts = {}; for (const s of coros) if (roleDe(s) === 'seance' || !roleDe(s) && morceaux.some(x => x.sport === s.sport) && coros.filter(x => x.sport === s.sport && !morceaux.includes(x)).length === 1) { const l = morceaux.filter(x => x.sport === s.sport); parts[s.id] = { min: s.min + l.reduce((a, x) => a + x.min, 0), avant: l.some(x => roleDe(x) === 'echauffement'), apres: l.some(x => roleDe(x) === 'retour') }; }
+    const r = C.rapprocher(coros.filter(s => !morceaux.includes(s)), prevues.filter(p => p.date === date), parts); r.faites = r.faites.concat(morceaux.map(s => ({ ...s, nom: RO.NOMS[roleDe(s)] })));
     const faites = r.faites.map(regler), ecartees = [], nages = [], reste = [];
     for (const p0 of r.restantes) {
       const p = regler(p0), a = aj(p.id);
@@ -86,7 +89,8 @@ function creer(e) {
     const eau = C.placer(nages, base, hab.heures, {}, 0).map(s => s.statut === 'faite' ? s : { ...s, statut: auj && s.debut + s.min < e.now ? 'aconfirmer' : 'prevue' });
     const terre = C.placer(reste, [...base, ...eau], hab.heures, {}, auj ? e.now + 45 : 0).filter(s => s.heureSure || s.debut + s.min <= 1365 || (ecartees.push({ ...s, statut: 'absente' }), false));
     const liste = [...base, ...eau, ...terre].sort((x, y) => x.debut - y.debut).map(s => ({ ...s, fin: s.debut + s.min }));
-    return { liste, ecartees };
+    const auPlan = {}; for (const p of prevues) if (p.date === date) auPlan[p.sport] = (auPlan[p.sport] || 0) + 1;
+    return { liste, ecartees, doubles: racine.Roles.groupes(liste, auPlan) };
   });
 
   /* ───── Repas notés ───── */
@@ -181,7 +185,7 @@ function creer(e) {
     const mange = M.total(R0.flatMap(r => r.items || [])), aNote = R0.some(r => (r.items || []).length);
     const net = somme(S, s => s.a.net);
     const events = manges.map(r => ({ t: r.t, k: r.tot.k })).concat(R0.filter(r => r.type === 'pendant').map(r => ({ t: r.t, k: r.tot.k })));
-    return { date, passe, auj, futur, seances, ecartees: seancesDe(date).ecartees, cible: c, creneaux, mange, eau: boire(date, S, R0), note: aNote, complet: fini, net, course: course(date),
+    return { date, passe, auj, futur, seances, ecartees: seancesDe(date).ecartees, doubles: seancesDe(date).doubles, cible: c, creneaux, mange, eau: boire(date, S, R0), note: aNote, complet: fini, net, course: course(date),
       dispo: fini && aNote ? M.disponibilite(mange.k, net, q) : null, deficit: fini && aNote ? M.deficitHoraire(q, events, S.map(s => ({ t: s.debut, min: s.min, a: s.a }))) : null };
   });
 

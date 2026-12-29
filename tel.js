@@ -16,7 +16,7 @@ function etatRetours() {
   const u = navigator.userAgent, os = /OS (\d+[_\d]*) like Mac/.exec(u) || /Android ([\d.]+)/.exec(u), nav = /(?:Version|Chrome)\/(\d+[.\d]*)/.exec(u), e = L.etat, t = I.frais(), non = Object.entries(envois.non || {}), er = Object.entries(e.erreurs || {}).filter(([, x]) => x).map(([k, x]) => k + ' (' + (x.code || x.message) + ')');
   return ['Version ' + VERSION + (S.installee() ? ', installée' : ', dans le navigateur') + '. ' + (S.APPLE ? 'iPhone ou iPad, iOS ' : Android ? 'Android ' : 'Autre appareil ') + (os ? os[1].replace(/_/g, '.') : '') + (nav ? ', navigateur ' + nav[1] : '') + ', écran ' + innerWidth + ' × ' + innerHeight + '. Réseau : ' + (navigator.onLine === false ? 'non' : 'oui') + '.',
     'Intervals : ' + (I.relie() ? 'relié' + (t ? ', lu ' + V.ilya(t) : '') + (e.reglages.envoi === false ? ', envoi coupé' : '') : 'pas relié') + (er.length ? '. Erreurs : ' + er.join(', ') : '') + '.',
-    releve ? 'Relu dans Intervals ' + V.ilya(releve.t) + ' : ' + (releve.jours.map(j => V.jourCourt(j.d) + ', ' + (j.manque.length ? 'il manque ' + liste(j.manque) : 'tout y est')).concat(releve.seances.map(s => 'ressenti du ' + V.jourCourt(s.d) + (s.ok ? ' arrivé' : ' pas arrivé'))).join(' ; ') || 'rien de noté') + '.' : I.relie() ? 'Pas encore relu dans Intervals.' : '',
+    releve ? 'Relu dans Intervals ' + V.ilya(releve.t) + ' : ' + (releve.jours.map(j => V.jourCourt(j.d) + ', ' + (j.manque.length ? 'il manque ' + liste(j.manque) : 'tout y est')).concat(releve.seances.map(s => 'séance du ' + V.jourCourt(s.d) + (s.ok ? ' arrivé' : ' pas arrivé'))).join(' ; ') || 'rien de noté') + '.' : I.relie() ? 'Pas encore relu dans Intervals.' : '',
     non.length ? 'Refusé par Intervals : ' + non.map(([k, x]) => (k[0] === 'a' ? 'une séance' : k.slice(1)) + ' (' + x + ')').join(', ') + '.' : '',
     'IA : ' + (IA.chez() ? IA.chez() + ', ' + (IA.compte().jourDe === new Date().toISOString().slice(0, 10) ? IA.compte().jour || 0 : 0) + ' lectures aujourd\'hui' : 'aucune') + '. Dictée : ' + (racine.SpeechRecognition || racine.webkitSpeechRecognition ? 'oui' : 'non') + '. Questions à voix haute : ' + (document.getElementById('dr-voix').checked ? 'oui' : 'non') + '.'].filter(Boolean);
 }
@@ -117,7 +117,24 @@ const programmer = (ms = 3500) => { clearTimeout(minuterie); minuterie = setTime
 SRC.ecrit = genre => { if (['repas', 'seances', 'jours'].includes(genre)) programmer(); };
 /* Ce qui est parti pour un jour : les quatre totaux, puis l'eau s'il y en a. */
 const somme4 = J => (J.note ? [J.mange.k, J.mange.G, J.mange.P, J.mange.L].map(Math.round).join('|') : RIEN) + (J.eau.bu ? '|' + J.eau.bu : '');
-function champsActivite(s) { const a = L.etat.reglagesSeances.find(x => x.id === s.id), c = {}; if (a && a.ressenti > 0) c.icu_rpe = a.ressenti; if (s.pendant.repas.length) c.carbs_ingested = Math.round(s.pendant.mange); return c; }
+/* Ce qu'une activité reçoit : l'effort (icu_rpe), les sensations (feel), les glucides pris pendant, et, si l'athlète l'a dit, son rôle.
+   Intervals a un genre pour l'échauffement et le retour au calme : il les affiche en petit et garde la séance prévue pour le vrai morceau. */
+const SOUS = { echauffement: 'WARMUP', retour: 'COOLDOWN' };
+function champsActivite(s) {
+  const a = L.etat.reglagesSeances.find(x => x.id === s.id) || {}, c = {}; if (a.ressenti > 0) c.icu_rpe = a.ressenti; if (a.sensation > 0) c.feel = a.sensation; if (s.pendant.repas.length) c.carbs_ingested = Math.round(s.pendant.mange);
+  const avant = envois['a' + s.icu] || '', genre = SOUS[a.role] || (/"sub_type":"(?:WARMUP|COOLDOWN)"/.test(avant) || a.role && /^(?:WARMUP|COOLDOWN)$/.test(s.sous || '') ? 'NONE' : ''); if (genre) c.sub_type = genre;
+  if (a.role && a.role !== 'apart') { const n = racine.Roles.NOMS[a.role] || (s.prevue ? s.nom : ''), n0 = String(s.nomI || '').trim(); if (n && (!n0 || n0 === n || racine.Roles.banal(n0))) c.name = n; } // un nom que l'athlète a écrit reste
+  return c;
+}
+/* La séance prévue doit être reliée au vrai morceau, pas à l'échauffement. Un essai par séance, relu ensuite : ce chemin-là n'est pas décrit dans la documentation d'Intervals. */
+async function associer() {
+  if (!permis()) return; for (let i = 0; i <= 7; i++) { const J = L.K().jour(C.decaler(L.etat.auj, -i)); for (const s of J.seances) {
+    const n = s.role === 'seance' && s.icu && !s.fermee && s.prevue && s.prevue.num, p = n && L.etat.calendrier.some(x => x.num === n && x.plan === 'intervals') ? n : '', k = 'p' + s.icu; if (!p || envois[k] === p || s.lieA === p) continue;
+    try { for (const x of J.seances) if (x !== s && x.icu && x.lieA === p) await I.activite(x.icu, { paired_event_id: null }); await I.activite(s.icu, { paired_event_id: +p }); const A = await I.relireRessentis(J.date, J.date), y = A.find(x => String(x.id) === String(s.icu)); if (!y || String(y.paired_event_id) !== p) RT.noter('intervals', { quoi: 'séance prévue pas reliée', detail: 'reçu ' + (y ? y.paired_event_id : 'rien') }); }
+    catch (x) { if (['reseau', 'hors_ligne', 'trop'].includes(x.code)) return; RT.noter('intervals', { quoi: 'séance prévue pas reliée', code: x.code, detail: x.detail }); }
+    envois[k] = p; await S.ecrire('divers', 'envois', envois).catch(() => {});
+  } }
+}
 function aEnvoyer() {
   const l = []; if (!L || !L.K() || !permis()) return l;
   for (let i = 0; i <= 14; i++) { const d = C.decaler(L.etat.auj, -i), J = L.K().jour(d), s = somme4(J), k = 'j' + d, a = envois[k] || '', plein = a.split('|').slice(0, 4).some(x => +x > 0); if (J.note || J.eau.bu ? a !== s : a && a !== s) l.push({ k, s, d, m: J.note ? J.mange : plein ? { k: 0, G: 0, P: 0, L: 0 } : null, eau: J.eau.bu || (a.split('|').length > 4 ? 0 : null) }); for (const x of J.seances) if (x.icu && !x.fermee && x.statut === 'faite') { const c = champsActivite(x), t = JSON.stringify(c); if (t !== '{}' && envois['a' + x.icu] !== t) l.push({ k: 'a' + x.icu, s: t, d, icu: x.icu, c }); } }
@@ -127,7 +144,7 @@ async function envoyer() {
   if (occupe || !L) return; const l = aEnvoyer(); if (!l.length) { if (!releve && permis()) verifier().catch(() => {}); return; } /* rien à envoyer : on regarde une fois ce qui est déjà arrivé */ occupe = true; dernier = null;
   const N = envois.non = envois.non || {}; /* ce qu'Intervals a refusé : gardé à part, pour ne jamais dire « c'est arrivé » à tort */
   try { for (const x of l) { try { x.icu ? await I.activite(x.icu, x.c) : await I.totaux(x.d, x.m, x.eau); envois[x.k] = x.s; envois.t = Date.now(); delete N[x.k]; } catch (e) { dernier = e; if (!['reseau', 'hors_ligne', 'trop'].includes(e.code)) RT.noter('intervals', { quoi: x.icu ? 'séance refusée' : 'totaux du ' + x.d + ' refusés', code: e.code, detail: e.detail }); if (!['erreur', 'introuvable'].includes(e.code)) break; envois[x.k] = x.s; N[x.k] = 'tout'; if (!x.icu && x.m && x.eau != null) try { await I.totaux(x.d, x.m, null); N[x.k] = 'eau'; dernier = null; } catch {} } } await S.ecrire('divers', 'envois', envois).catch(() => {}); } finally { occupe = false; L.demander(); }
-  if (l.some(x => envois[x.k] === x.s)) verifier().catch(() => {});
+  if (l.some(x => envois[x.k] === x.s)) { verifier().catch(() => {}); associer().catch(() => {}); }
   if (dernier && ['reseau', 'trop'].includes(dernier.code)) programmer(90000);
 }
 /* Relit 15 jours chez Intervals et compare, chiffre par chiffre, avec ce qui est noté ici. Rend les jours et les séances, chacun avec ce qui manque. */
@@ -141,7 +158,7 @@ function verifier() {
       if (J.note) for (const [c, champ, nom, ecart] of LUS) if (!(Math.abs((w[champ] ?? -99) - Math.round(J.mange[c])) <= ecart)) manque.push(nom); if (J.eau.bu && !(Math.abs((w.hydrationVolume ?? -9) - J.eau.bu / 1000) <= 0.02)) manque.push('l\'eau');
       jours.push({ d, manque, k: w.kcalConsumed, G: w.carbohydrates, eau: w.hydrationVolume, s: somme4(J) });
     }
-    if (A) for (let i = 0; i <= 14; i++) for (const s of L.K().jour(C.decaler(a, -i)).seances) if (s.icu && !s.fermee && s.statut === 'faite') { const c = champsActivite(s), v = A.find(x => String(x.id) === String(s.icu)); if (c.icu_rpe && v) seances.push({ d: s.date || C.decaler(a, -i), nom: s.nom, r: c.icu_rpe, ok: Math.round(v.icu_rpe || 0) === c.icu_rpe, icu: s.icu }); }
+    if (A) for (let i = 0; i <= 14; i++) for (const s of L.K().jour(C.decaler(a, -i)).seances) if (s.icu && !s.fermee && s.statut === 'faite') { const c = champsActivite(s), v = A.find(x => String(x.id) === String(s.icu)); if ((c.icu_rpe || c.feel || c.sub_type) && v) seances.push({ d: s.date || C.decaler(a, -i), nom: s.nom, r: c.icu_rpe || 0, f: c.feel || 0, ok: (!c.icu_rpe || Math.round(v.icu_rpe || 0) === c.icu_rpe) && (!c.feel || Math.round(v.feel || 0) === c.feel) && (!c.sub_type || (v.sub_type || 'NONE') === c.sub_type), icu: s.icu }); }
     releve = { t: Date.now(), jours, seances }; L.demander(); return releve;
   })().finally(() => { controle = null; });
 }
@@ -155,7 +172,7 @@ const lu = j => [j.k > 0 ? V.nb(j.k) + ' kcal' : '', j.G > 0 ? V.nb(j.G) + ' g d
 const liste = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
 function bilanVerif() {
   if (!releve) return ''; const { jours: j, seances: s, t } = releve, ligne = (ok, titre, texte) => '<li>' + V.icone(ok ? 'ok' : 'manque') + '<span><b>' + titre + '</b> ' + texte + '</span></li>'; if (!j.length && !s.length) return '<p class="info">Rien de noté ces 15 derniers jours.</p>';
-  return '<p class="petit-titre">Relu dans Intervals ' + V.ilya(t) + '</p><ul class="verif">' + j.map(x => ligne(!x.manque.length, V.maj(V.jourCourt(x.d)), x.manque.length ? 'il manque ' + liste(x.manque) : lu(x))).join('') + s.map(x => ligne(x.ok, V.maj(V.jourCourt(x.d)), esc(x.nom.toLowerCase()) + ', ressenti ' + x.r + (x.ok ? '' : ' : pas arrivé'))).join('') + '</ul>';
+  return '<p class="petit-titre">Relu dans Intervals ' + V.ilya(t) + '</p><ul class="verif">' + j.map(x => ligne(!x.manque.length, V.maj(V.jourCourt(x.d)), x.manque.length ? 'il manque ' + liste(x.manque) : lu(x))).join('') + s.map(x => ligne(x.ok, V.maj(V.jourCourt(x.d)), esc(x.nom.toLowerCase()) + (x.r ? ', ressenti ' + x.r : '') + (x.f ? ', ' + racine.Roles.DITES[x.f] : '') + (x.ok ? '' : ' : pas arrivé'))).join('') + '</ul>';
 }
 SRC.envoi = J => {
   const copie = btn('copier', 'Copier', 'fin'); if (!I.relie()) return '<div class="rang">' + btn('t-cle', 'Relier Intervals') + copie + '</div>'; if (L && L.etat.reglages.envoi === false) return '<div class="rang"><p class="info">L\'envoi à Intervals est coupé dans ton profil.</p>' + copie + '</div>'; if (!J.note && !J.eau.bu) return '';
@@ -305,5 +322,5 @@ SRC.brancher = o => {
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(x => { place = x.usage ? octets(x.usage) : ''; }).catch(() => {});
   })();
 };
-racine.Tel = { VERSION, importer, sauver, aEnvoyer, envoyer, verifier, releve: () => releve, suite, photos: () => photos };
+racine.Tel = { VERSION, importer, sauver, aEnvoyer, envoyer, associer, verifier, releve: () => releve, suite, photos: () => photos };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

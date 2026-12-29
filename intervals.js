@@ -34,6 +34,7 @@ const TYPES = {
   Run: ['course', 'Course'], TrailRun: ['course', 'Trail'], VirtualRun: ['course', 'Course sur tapis'], Ride: ['velo', 'Vélo'], VirtualRide: ['velo', 'Home trainer'], GravelRide: ['velo', 'Gravel'], MountainBikeRide: ['velo', 'VTT'], TrackRide: ['velo', 'Piste'], Cyclocross: ['velo', 'Cyclo-cross'], EBikeRide: ['velo', 'Vélo électrique'], EMountainBikeRide: ['velo', 'VTT électrique'], Handcycle: ['velo', 'Handbike'],
   Swim: ['natation', 'Natation'], OpenWaterSwim: ['natation', 'Eau libre'], WeightTraining: ['muscu', 'Muscu'], Crossfit: ['muscu', 'CrossFit'], Elliptical: ['elliptique', 'Elliptique'], Workout: ['autre', 'Renforcement'], HighIntensityIntervalTraining: ['autre', 'HIIT'], Rowing: ['autre', 'Aviron'], VirtualRow: ['autre', 'Rameur'], Walk: ['autre', 'Marche'], Hike: ['autre', 'Randonnée'], Yoga: ['autre', 'Yoga'], Pilates: ['autre', 'Pilates'], NordicSki: ['autre', 'Ski de fond'], BackcountrySki: ['autre', 'Ski de rando'], Triathlon: ['autre', 'Triathlon'], Transition: ['autre', 'Transition']
 };
+const ROLES_I = { WARMUP: 'echauffement', COOLDOWN: 'retour' }; // le genre qu'Intervals donne lui-même à une activité
 const RENFO = /muscu|renfo|force|gainage|circuit|strength/i, INTERIEUR = /^Virtual|^Elliptical|^WeightTraining|^Crossfit/;
 const local = t => { const m = /^(\d{4}-\d\d-\d\d)(?:T(\d\d):(\d\d)(?::(\d\d))?)?/.exec(String(t || '')); return m ? { date: m[1], debut: m[2] == null ? null : +m[2] * 60 + +m[3], sec: +m[4] || 0 } : null; };
 /* Une activité venue de Strava n'a que son heure : Strava interdit à Intervals de la transmettre. */
@@ -47,7 +48,7 @@ function lireActivites(l) {
     const bouge = (nb(a.moving_time) || 0) / 60, total = (nb(a.elapsed_time) || nb(a.moving_time) || 0) / 60, min = ['muscu', 'autre'].includes(sport) && bouge < total * 0.6 ? Math.min(total, 240) : bouge || total; if (!(min > 0)) continue;
     const w = plusque(a.icu_average_watts, 0) || plusque(a.average_watts, 0), rpe = nb(a.icu_rpe) || nb(a.perceived_exertion);
     vues.push({ id: 'a' + id, icu: id, strava: id, date: t.date, debut: t.debut, sec: t.sec, min, ecoule: Math.max(total, min), km: plusque(a.distance, 0) ? a.distance / 1000 : null, kcal: plusque(a.calories, 0), fc: plusque(a.average_heartrate, 0), sport, nom: genre, titre: nom === a.type || /^(?:Morning|Lunch|Afternoon|Evening|Night) /.test(nom) ? genre : nom, texte: String(a.description || ''), interieur: a.trainer === true || INTERIEUR.test(a.type || ''), statut: 'faite', source: 'intervals', heureSure: true,
-      ...(w && sport === 'velo' ? { watts: w, np: plusque(a.icu_weighted_avg_watts, 0) } : {}), ...(rpe >= 1 && rpe <= 10 ? { ressenti: Math.round(rpe) } : {}), ...(a.strength && Array.isArray(a.strength.exercises) ? { force: a.strength.exercises } : {}), fermee: a.source === 'STRAVA' });
+      ...(w && sport === 'velo' ? { watts: w, np: plusque(a.icu_weighted_avg_watts, 0) } : {}), ...(rpe >= 1 && rpe <= 10 ? { ressenti: Math.round(rpe) } : {}), ...(a.feel >= 1 && a.feel <= 5 ? { sensation: Math.round(a.feel) } : {}), ...(ROLES_I[a.sub_type] ? { role: ROLES_I[a.sub_type] } : {}), sous: a.sub_type || '', nomI: nom, lieA: a.paired_event_id != null ? String(a.paired_event_id) : '', ...(a.strength && Array.isArray(a.strength.exercises) ? { force: a.strength.exercises } : {}), fermee: a.source === 'STRAVA' });
   }
   return { vues: vues.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.debut - b.debut), muettes };
 }
@@ -83,7 +84,7 @@ const commun = (a, b) => a.date === b.date && (a.sport === b.sport || a.sport ==
 
 /* ───────── Lecture, réserve et relecture ───────── */
 /* nom : [chemin selon le jour, champs, fraîcheur]. La dernière réponse reste sur le téléphone : l'appli s'ouvre aussi sans réseau. */
-const CHAMPS_A = 'id,start_date_local,type,name,description,moving_time,elapsed_time,distance,calories,average_heartrate,icu_average_watts,icu_weighted_avg_watts,icu_rpe,perceived_exertion,trainer,source,strength,_note';
+const CHAMPS_A = 'id,start_date_local,type,name,description,moving_time,elapsed_time,distance,calories,average_heartrate,icu_average_watts,icu_weighted_avg_watts,icu_rpe,perceived_exertion,feel,sub_type,paired_event_id,trainer,source,strength,_note';
 const LECTURES = {
   athlete: [() => '/athlete/0', null, 12 * H], bien: [j => '/athlete/0/wellness?oldest=' + C.decaler(j, -365) + '&newest=' + j, 'id,weight,steps,sleepSecs,vo2max', 3 * H],
   recentes: [j => '/athlete/0/activities?oldest=' + C.decaler(j, -10) + '&newest=' + C.decaler(j, 1), CHAMPS_A, 4 * MIN], anciennes: [j => '/athlete/0/activities?oldest=' + C.decaler(j, -190) + '&newest=' + C.decaler(j, -11) + 'T23:59:59', CHAMPS_A, 5 * 24 * H],
@@ -132,7 +133,7 @@ async function delier() { cle = qui = null; brut = {}; etat.erreurs = {}; etat.l
 const totaux = (date, m, eau = null) => appel('/athlete/0/wellness/' + date, { methode: 'PUT', json: { ...(m ? { kcalConsumed: Math.round(m.k), carbohydrates: Math.round(m.G), protein: Math.round(m.P), fatTotal: Math.round(m.L) } : {}), ...(eau != null ? { hydrationVolume: Math.round(eau / 10) / 100 } : {}) } });
 /* Relire chez Intervals ce qu'il a gardé : la seule preuve qu'un envoi est bien arrivé. */
 const relireTotaux = (de, a) => liste('/athlete/0/wellness?oldest=' + de + '&newest=' + a, 'id,kcalConsumed,carbohydrates,protein,fatTotal,hydrationVolume');
-const relireRessentis = (de, a) => liste('/athlete/0/activities?oldest=' + de + '&newest=' + a + 'T23:59:59', 'id,start_date_local,icu_rpe,carbs_ingested');
+const relireRessentis = (de, a) => liste('/athlete/0/activities?oldest=' + de + '&newest=' + a + 'T23:59:59', 'id,start_date_local,name,icu_rpe,feel,sub_type,paired_event_id,carbs_ingested');
 const activite = (id, champs) => appel('/activity/' + encodeURIComponent(id), { methode: 'PUT', json: champs });
 async function deposer(fichier, nomFichier, titre) {
   const f = new FormData(); f.append('file', new Blob([fichier], { type: 'application/octet-stream' }), nomFichier); const r = await appel('/athlete/0/activities?name=' + encodeURIComponent(titre) + '&device_name=' + encodeURIComponent('Fuel Intervals'), { methode: 'POST', corps: f, delai: 60000 }), l = r && Array.isArray(r.activities) ? r.activities : []; return (l[0] && l[0].id) || (r && r.id) || null;

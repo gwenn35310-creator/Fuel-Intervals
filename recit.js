@@ -4,7 +4,7 @@
 (function (racine) {
 'use strict';
 const S = racine.Saisie, J = racine.Journee, U = racine.Fusion, D = racine.Donnees, M = racine.Moteur, V = racine.Vues, C = racine.Coros, Nage = racine.Nage, N = racine.Noter, { esc } = racine.Graphes, { enMin, hhmm, heure, NOMS, ORDRE } = racine.Calcul, { puce, croix } = N;
-const neuf = date => ({ date, dit: '', texte: '', ecrire: true, repas: [], q: [], ressentis: {}, nages: {}, eau: null, passees: [], complet: false, n: 0, c: 0 });
+const neuf = date => ({ date, dit: '', texte: '', ecrire: true, repas: [], q: [], ressentis: {}, nages: {}, roles: {}, sensations: {}, eau: null, passees: [], complet: false, n: 0, c: 0 });
 const MIENS = { velo: 'ton vélo', course: 'ta course', natation: 'ta natation', muscu: 'ta muscu', elliptique: 'ton elliptique' };
 const SEC = i => (V.nb(i.g) + ' g de ' + i.nom.replace(/\s*(?:blanc\s+)?cuite?s?\b.*$/i, '').toLowerCase());
 
@@ -14,7 +14,7 @@ function creer(o) {
   let claude = null, dictee = null, voix = null, parle = false, stop = null, photos = [], cliches = [], occupe = false, message = '', dit = '', dite = '', fini = false;
   const usuels = () => { const R = etat.reglages, u = c => c && (alim.un('produit', c) || alim.un('perso', c, etat.mesProduits)); return { gel: u(R.gel), bidon: u(R.bidon), ...(HA ? { memoire: (n, d) => HA.pour(n, d()), portion: a => HA.portion(a) } : {}) }; };
   const jour = () => K().jour(E().date), faites = () => jour().seances.filter(s => s.statut === 'faite'), passe = () => E().date < etat.auj;
-  const mienne = s => { const j = jour().seances.filter(x => x.sport === s.sport), n = MIENS[s.sport]; return (n || 'ta séance') + ' de ' + V.duree(s.min) + (j.length > 1 ? ', à ' + heure(s.debut) : ''); };
+  const roleDe = s => E().roles[s.id] || s.role, mienne = s => { const j = jour().seances.filter(x => x.sport === s.sport), n = { echauffement: 'ton échauffement', retour: 'ton retour au calme' }[roleDe(s)] || MIENS[s.sport]; return (n || 'ta séance') + ' de ' + V.duree(s.min) + (j.length > 1 ? ', à ' + heure(s.debut) : ''); };
   const id = () => 'a' + (++E().n), marquer = i => (i.id ? i : { ...i, id: id() });
 
   /* ───────── Les repas rangés ───────── */
@@ -46,13 +46,13 @@ function creer(o) {
   }
 
   /* ───────── Comprendre ───────── */
-  const minutes = () => K().H, seances = () => jour().seances.map(s => ({ id: s.id, sport: s.sport, debut: s.debut, fin: s.fin, faite: s.statut === 'faite' }));
+  const minutes = () => K().H, seances = () => jour().seances.map(s => ({ id: s.id, sport: s.sport, debut: s.debut, fin: s.fin, min: s.min, role: roleDe(s), faite: s.statut === 'faite' }));
   const info = t => { message = t || ''; rDire(); };
   /* Le repas que la dernière photo a rempli. */
   const laPhoto = () => { const v = E().vise || []; return v.length ? E().repas.find(c => c.items.some(i => v.includes(i.id))) || null : null; };
   /* Une phrase dite avec une photo, qui ne nomme aucun aliment : « c'était ce matin », « j'en ai mangé 60 g au goûter ». Rend { q, x } : la quantité et le moment, ou null. */
   function propos(t) {
-    const q0 = U.quantite(t); if (q0) return { q: q0 }; const lire = y => J.lire(y, { H: minutes(), seances: seances() }), r = lire(S.petitsNoms(t, etat.mesProduits)); if (r.eau || r.ressentis.length || r.nages.length) return null;
+    const q0 = U.quantite(t); if (q0) return { q: q0 }; const lire = y => J.lire(y, { H: minutes(), seances: seances() }), r = lire(S.petitsNoms(t, etat.mesProduits)); if (r.eau || r.ressentis.length || r.nages.length || (r.sensations || []).length || Object.keys(r.roles || {}).length) return null;
     const C1 = r.repas.map(x => [x, U.assembler(x, y => S.comprendre(y, alim, etat.mesProduits, usuels()))]), mots = C1.flatMap(([, c]) => c.inconnus); if (C1.some(([x, c]) => c.lignes.length || c.choix.length || c.otes.length || x.saute || x.copie || x.heure) || mots.length > 1) return null;
     const q = mots.length ? U.quantite(mots[0]) : null; if (mots.length && !q) return null; const dit = C1.map(([x]) => x).find(x => x.type); if (dit) return { q, x: dit };
     const m = lire(t.replace(/[\s.!?]+$/, '') + ', du riz').repas.filter(x => x.type || x.hm); return m.length === 1 ? { q, x: m[0] } : m.length ? null : { q }; // le moment seul : on lui donne un aliment à lire
@@ -73,7 +73,7 @@ function creer(o) {
       if (x.copie) { const m = HA && HA.repas(x.copie, x.jour ? C.decaler(e.date, x.jour) : e.date, x.type || 'dejeuner', C.decaler); if (m) c.lignes.unshift(...m.items.map(i => { const y = JSON.parse(JSON.stringify(i)); delete y.id; return y; })); else (c.vide = true); }
       if (c.vide && !c.lignes.length) message = 'Je n\'ai pas de repas d\'avant à recopier. Dis ce qu\'il y avait dedans.'; if (c.lignes.length || c.choix.length || x.saute || x.heure || c.otes.length || (seul && c.inconnus.length)) poser(x, c.lignes, c.choix, seul ? c.inconnus : [], { texte: [x.texte].concat(x.suites || []).join(', '), otes: c.otes, corrige: x.corrige });
     }
-    for (const x of r.ressentis) e.ressentis[x.seance] = x.note; for (const x of r.nages) if (Nage.lire(x.texte)) e.nages[x.seance] = x.texte; poserEau(r.eau); trier(); return reste;
+    for (const x of r.ressentis) e.ressentis[x.seance] = x.note; Object.assign(e.roles, r.roles || {}); for (const x of r.sensations || []) e.sensations[x.seance] = x.v; for (const x of r.nages) if (Nage.lire(x.texte)) e.nages[x.seance] = x.texte; poserEau(r.eau); trier(); return reste;
   }
   /* L'eau dite pour la journée. Un total remplace ce qui était là, une quantité de plus s'y ajoute. */
   const poserEau = x => { const e = E(); if (x) e.eau = x.tout || !e.eau ? { ml: x.ml, tout: x.tout } : { ml: e.eau.ml + x.ml, tout: e.eau.tout }; };
@@ -91,8 +91,8 @@ function creer(o) {
     if (t && !photos.length) { if (quantifier(t)) return; const p = laPhoto() && propos(t); if (p && preciser(p, t)) return; }
     const r = t ? J.lire(S.petitsNoms(t, etat.mesProduits), { H: minutes(), seances: seances() }) : { repas: [], ressentis: [], nages: [], eau: null, sur: false }, peut = claude && claude.texte, sur = r.sur && !photos.length;
     if (!peut) { // sans Claude : ce qui est compris entre, le reste retourne dans le champ
-      message = ''; const manque = ranger(r, true, t), rien = !r.repas.length && !r.ressentis.length && !r.nages.length && !r.eau; if (manque.length || rien) signaler('phrase', { dit: t, mots: [...new Set(manque.map(y => y.t))].join(', '), compris: rien ? '' : resumer() }); e.dit = t; e.texte = dit = ''; $('dr-texte').value = ''; e.ecrire = !(e.repas.length || e.eau); if (!e.ecrire) haut();
-      info(message || (e.repas.length || r.ressentis.length || r.eau) ? message : 'Je n\'ai pas trouvé de repas. Donne le moment et les aliments, comme dans l\'exemple.'); return rendre();
+      message = ''; const manque = ranger(r, true, t), vecu = !!(r.sensations || []).length || Object.keys(r.roles || {}).length > 0, rien = !r.repas.length && !r.ressentis.length && !r.nages.length && !r.eau && !vecu; if (manque.length || rien) signaler('phrase', { dit: t, mots: [...new Set(manque.map(y => y.t))].join(', '), compris: rien ? '' : resumer() }); e.dit = t; e.texte = dit = ''; $('dr-texte').value = ''; e.ecrire = !(e.repas.length || e.eau || vecu || r.ressentis.length); if (!e.ecrire) haut();
+      info(message || (e.repas.length || r.ressentis.length || r.eau || vecu) ? message : 'Je n\'ai pas trouvé de repas. Donne le moment et les aliments, comme dans l\'exemple.'); return rendre();
     }
     const reste = sur ? ranger(r, false, t) : [], doute = e.repas.some(c => c.items.some(i => i.loin && !i.vu)); if (sur && !reste.length && !doute) { e.dit = t; vider(); return rendre(); }
     /* Le message entier part chez Claude, avec ce qui est déjà rangé. S'il ne répond pas, il ne reste dans le champ que ce qui manque. */
@@ -168,7 +168,9 @@ function creer(o) {
     for (const c of e.repas) if (c.type && c.type !== 'pendant' && !c.dite && !c.saute && c.date === e.date) { const t = heureDe(c); if (j.seances.some(s => s.debut - t > -20 && s.debut - t < 200 || t - s.fin > -20 && t - s.fin < 120)) { const b = Math.round(t / 30) * 30; add('heure-' + c.id, 'Ton ' + NOMS[c.type].toLowerCase().replace(/^collation/, 'en-cas') + ', vers quelle heure ?', [b - 30, b, b + 30, b + 60].map(m => [hhmm(m), heure(m)]), { c: c.id }); } }
     if (raconte) for (const t of ['petitdej', 'dejeuner', 'diner']) { const x = j.creneaux.find(y => y.id === t); if (x && !x.note && x.etat !== 'saute' && courant(x.h + 60) && !e.repas.some(c => c.type === t && c.date === e.date)) add('manque-' + t, 'Tu n\'as rien dit pour le ' + NOMS[t].toLowerCase() + '. Tu as mangé quelque chose ?', [['rien', 'Non, rien'], ['dire', 'Oui, je le dis']], { t }); }
     const F = photos1 ? [] : faites(); for (const s of F) if (s.min >= 60 && s.pendant.cible >= 10 && !s.pendant.repas.length && !e.repas.some(c => c.type === 'pendant' && (c.seance === s.id || !c.seance))) add('pendant-' + s.id, 'Pendant ' + mienne(s) + ', tu as pris quelque chose ?', [['rien', 'Rien'], ['gel1', '1 gel'], ['gel2', '2 gels'], ['bidon', '1 bidon sucré'], ['dire', 'Autre chose']], { s: s.id });
+    for (const g of photos1 ? [] : j.doubles || []) if (!g.l.some(s => e.roles[s.id])) add('roles-' + g.sport, racine.Roles.question(g, nomDuJour(e.date)), g.l.map(s => [s.id, V.morceau(s)]).concat([['', (g.l.length > 2 ? 'Des' : 'Deux') + ' séances à part']]), { g });
     for (const s of F) if (s.min >= 20 && !s.ressenti && !e.ressentis[s.id]) add('ressenti-' + s.id, V.maj(mienne(s)) + ', c\'était dur comment ?', null, { s: s.id, genre: 'dix' });
+    for (const s of F) if (s.min >= 20 && !s.sensation && !e.sensations[s.id] && !racine.Roles.annexe({ role: roleDe(s) }) && (s.ressenti || e.ressentis[s.id])) add('sensation-' + s.id, 'Et tes sensations, pendant ' + mienne(s) + ' ?', racine.Roles.SENSATIONS.slice(1).map((t, i) => [i + 1, t]), { s: s.id });
     for (const s of F) if (s.sport === 'natation' && (!s.series || s.series.de === 'plan') && !e.nages[s.id]) add('nage-' + s.id, V.maj(mienne(s)) + (s.km ? ', ' + V.nb(s.km, 2) + ' km' : '') + ' : c\'était quoi, les séries ?', null, { s: s.id, genre: 'nage' });
     if (raconte && !e.eau && !j.eau.dit && courant(1140)) add('eau', 'Tu as bu combien ' + nomDuJour(e.date) + ', en comptant tout ?', [1000, 1500, 2000, 2500, 3000].map(v => [v, V.litres(v) + ' L']));
     if (raconte && !j.complet && !e.complet && courant(1260)) add('fin', 'C\'est tout ce que tu as mangé ' + nomDuJour(e.date) + ' ?', [['oui', 'Oui, c\'est tout'], ['non', 'Non, il en manque']]);
@@ -178,7 +180,7 @@ function creer(o) {
   const carte = i => E().repas.find(c => c.id === i), reprendre = t => { const e = E(); e.ecrire = true; e.texte = dit = t; rendre(); const z = $('dr-texte'); z.value = t; z.focus(); z.setSelectionRange(t.length, t.length); z.scrollIntoView({ block: 'center' }); };
   async function repondre(v) {
     const e = E(), q = questions()[0]; if (!q) return; const suite = () => e.passees.push(q.cle), g = q.cle.split('-')[0];
-    if (v === '') suite();
+    if (g === 'roles' && v !== '-') Object.assign(e.roles, racine.Roles.ranger(q.g.l, v)); else if (v === '' || v === '-') suite();
     else if (g === 'choix') { const c = carte(q.c), x = c.choix[q.k], [s, code, n] = x.options[+v]; c.choix.splice(q.k, 1); const y = alim.ligne(alim.un(s, code, etat.mesProduits), Math.round(x.n * n * 100) / 100), f = U.fusionner(c.items, [y], { texte: x.texte, ligne }); c.items = f.items.map(marquer); (c.dits ||= []).push({ lignes: [y], texte: x.texte, otes: [] }); if ((c.base || []).length && !c.zero) (c.faits ||= []).push(...f.faits); }
     else if (g === 'type') { const c = carte(q.c); bouger(c, { type: v, seance: c.seance, hm: c.hm, dite: c.dite }); }
     else if (g === 'seance') { const c = carte(q.c); c.seance = v; deplacer(c); trier(); }
@@ -191,7 +193,7 @@ function creer(o) {
       const s = faites().find(x => x.id === q.s), u = usuels(); if (v === 'dire') { suite(); return reprendre('Pendant ' + MIENS[s.sport]?.replace(/^ton /, 'le ').replace(/^ta /, 'la ') + ', '); }
       poser({ type: 'pendant', seance: q.s, dite: true, saute: v === 'rien' }, v === 'rien' ? [] : [v === 'bidon' ? alim.ligne(u.bidon || alim.un('produit', 'xx-boisson'), 1) : alim.ligne(u.gel || alim.un('produit', 'xx-gel'), +v.slice(3))]); trier();
     }
-    else if (g === 'ressenti') e.ressentis[q.s] = +v; else if (g === 'eau') e.eau = { ml: +v, tout: true };
+    else if (g === 'ressenti') e.ressentis[q.s] = +v; else if (g === 'sensation') e.sensations[q.s] = +v; else if (g === 'eau') e.eau = { ml: +v, tout: true };
     else if (g === 'fin') { suite(); if (v === 'oui') e.complet = true; else return reprendre(''); }
     rendre();
   }
@@ -205,7 +207,7 @@ function creer(o) {
   /* ───────── Affichage ───────── */
   function rendre() { if (!E() || !$('d-recit').open) return; rDire(); rQuestion(); rRepas(); rTotal(); }
   function rDire() {
-    const e = E(), plein = e.repas.length || e.eau || Object.keys(e.ressentis).length || Object.keys(e.nages).length; if (!plein && !e.direct) e.ecrire = true; $('dr-jour').textContent = V.maj([V.relatif(e.date, etat.auj), V.jourLong(e.date)].filter(Boolean).join(', '));
+    const e = E(), plein = e.repas.length || e.eau || [e.ressentis, e.nages, e.roles, e.sensations].some(x => Object.keys(x).length); if (!plein && !e.direct) e.ecrire = true; $('dr-jour').textContent = V.maj([V.relatif(e.date, etat.auj), V.jourLong(e.date)].filter(Boolean).join(', '));
     $('dr-veille').hidden = !!plein || !!stop || e.date < C.decaler(etat.auj, -1); $('dr-veille').textContent = e.date === etat.auj ? 'Plutôt hier' : 'Plutôt aujourd\'hui'; $('dr-dire').hidden = !e.ecrire; $('dr-dire').classList.toggle('court', e.ecrire === 'court'); $('dr-plus').hidden = e.ecrire === true; $('dr-plus').firstElementChild.textContent = e.ecrire === 'court' ? 'Écrire' : 'Ajouter ou corriger'; $('dr-label').textContent = plein ? 'Qu\'est-ce que tu ajoutes ou corriges ?' : 'Qu\'est-ce que tu as mangé ' + nomDuJour(e.date) + ', et à quelle heure ?';
     $('dr-texte').placeholder = plein ? 'Et une pomme à 16 h. En fait, 200 g de riz, pas 250.' : 'À 8 h, 80 g de flocons d\'avoine et une banane. À midi, 250 g de pâtes cuites avec du poulet. Pendant le vélo, 2 gels.'; $('dr-texte').disabled = !!stop;
     $('dr-envoyer').textContent = stop ? 'Arrêter' : 'Envoyer'; $('dr-envoyer').className = 'btn' + (stop ? ' creux' : ''); $('dr-photo-l').hidden = !(claude && claude.images || D.SRC.photoPrise) || !!stop; if (D.SRC.memo) D.SRC.memo($('dr-memo'), e.date); if (claude && claude.types) $('dr-photo').accept = claude.types; $('dr-micro').hidden = !dictee || !!stop; $('dr-voix-l').hidden = !voix;
@@ -213,10 +215,10 @@ function creer(o) {
     $('dr-sauter').hidden = !!plein || !!stop || !questions().length;
   }
   function rQuestion() {
-    const e = E(), plein = e.repas.length || e.eau || e.direct, Q = plein && !stop ? questions() : [], q = Q[0], z = $('dr-question'), b = (v, t) => puce('dr-repondre', 'data-v="' + esc(String(v)) + '"', esc(t)); if (!q) { z.innerHTML = plein && !stop && e.ecrire !== 'court' ? '<p class="fini">C\'est tout bon. Vérifie les quantités, puis enregistre.</p>' : ''; dite = ''; return; }
+    const e = E(), plein = e.repas.length || e.eau || e.direct || [e.ressentis, e.roles, e.sensations].some(x => Object.keys(x).length), Q = plein && !stop ? questions() : [], q = Q[0], z = $('dr-question'), b = (v, t) => puce('dr-repondre', 'data-v="' + esc(String(v)) + '"', esc(t)); if (!q) { z.innerHTML = plein && !stop && e.ecrire !== 'court' ? '<p class="fini">C\'est tout bon. Vérifie' + (e.repas.length ? ' les quantités' : '') + ', puis enregistre.</p>' : ''; dite = ''; return; }
     if (q.genre === 'nage' && $('dr-nage') && $('dr-nage').dataset.s === q.s) return; // une réponse est en train d'être écrite
     z.innerHTML = '<div class="question demande"><p>' + esc(q.texte) + '</p>' + (q.genre === 'dix' ? V.dix('dr-repondre', 0) : q.genre === 'nage' ? '<textarea id="dr-nage" rows="2" data-s="' + esc(q.s) + '" aria-label="Tes séries" placeholder="400 souple, 8 fois 50 éducatif repos 15 secondes, 10 fois 100 seuil repos 20 secondes"></textarea><p class="info" id="dr-nage-info" role="status"></p>' : '<div class="puces">' + q.reponses.map(([v, t]) => b(v, t)).join('') + '</div>') +
-      '<div class="rang"><span class="info">' + (Q.length > 1 ? 'Encore ' + Q.length + ' questions' : 'Dernière question') + '</span>' + (q.genre === 'nage' ? '<button class="btn" type="button" data-a="dr-nage-ok">Valider</button>' : '') + (q.oblige ? '' : '<button class="btn fin" type="button" data-a="dr-repondre" data-v="">Passer</button>') + '</div></div>';
+      '<div class="rang"><span class="info">' + (Q.length > 1 ? 'Encore ' + Q.length + ' questions' : 'Dernière question') + '</span>' + (q.genre === 'nage' ? '<button class="btn" type="button" data-a="dr-nage-ok">Valider</button>' : '') + (q.oblige ? '' : '<button class="btn fin" type="button" data-a="dr-repondre" data-v="' + (/^roles/.test(q.cle) ? '-' : '') + '">Passer</button>') + '</div></div>';
     if (dite !== q.cle) { dite = q.cle; if (parle) parler(q.texte + (q.genre === 'dix' ? ' De 1, très facile, à 10, maximal.' : q.reponses ? ' ' + q.reponses.map(r => r[1]).join(', ') + ' ?' : '')); }
   }
   function rRepas() {
@@ -231,12 +233,12 @@ function creer(o) {
   const changes = c => { const l = [...new Map((c.faits || []).map(f => [f.nom + f.g, U.dire(f, v => V.nb(v))])).values()]; return l.length ? V.maj(l.slice(0, 4).join(', ')) + (l.length > 4 ? '…' : '.') : 'Rien de nouveau.'; };
   /* Ce qui n'est pas un repas, mais qui sera enregistré aussi. */
   function bilan() {
-    const e = E(), S0 = jour().seances, x = S0.filter(s => e.ressentis[s.id] || e.nages[s.id]).map((s) => '<div class="ligne"><div><b>' + esc(s.nom) + '</b><p>' + [e.ressentis[s.id] ? 'ressenti ' + e.ressentis[s.id] + ' sur 10, ' + V.CR10[e.ressentis[s.id]] : '', e.nages[s.id] ? esc(Nage.dire(Nage.lire(e.nages[s.id]).series).join(' ; ')) : ''].filter(Boolean).join('<br>') + '</p></div><span></span><button class="ote" type="button" data-a="dr-oter-seance" data-id="' + esc(s.id) + '" aria-label="Refaire ' + esc(s.nom) + '">' + croix + '</button></div>').join('');
+    const e = E(), S0 = jour().seances, x = S0.filter(s => e.ressentis[s.id] || e.nages[s.id] || e.roles[s.id] || e.sensations[s.id]).map((s) => '<div class="ligne"><div><b>' + esc(racine.Roles.NOMS[roleDe(s)] || (e.roles[s.id] === 'seance' ? 'Séance' : s.nom)) + '</b><p>' + [e.roles[s.id] ? V.morceau(s) : '', e.ressentis[s.id] ? 'ressenti ' + e.ressentis[s.id] + ' sur 10, ' + V.CR10[e.ressentis[s.id]] : '', e.sensations[s.id] ? racine.Roles.DITES[e.sensations[s.id]] : '', e.nages[s.id] ? esc(Nage.dire(Nage.lire(e.nages[s.id]).series).join(' ; ')) : ''].filter(Boolean).join('<br>') + '</p></div><span></span><button class="ote" type="button" data-a="dr-oter-seance" data-id="' + esc(s.id) + '" aria-label="Refaire ' + esc(s.nom) + '">' + croix + '</button></div>').join('');
     const eau = e.eau ? '<section class="carte"><div class="ligne"><div><b>Eau</b><p id="dr-eau-l">' + (e.eau.tout ? 'bue dans la journée, en tout' : 'de plus dans la journée') + '</p></div><div class="qte"><input id="dr-eau" inputmode="decimal" autocomplete="off" aria-label="Eau bue, en litres" value="' + V.nb(e.eau.ml / 1000, 2) + '"><span>L</span></div><button class="ote" type="button" data-a="dr-oter-eau" aria-label="Retirer l\'eau">' + croix + '</button></div></section>' : '';
     return eau + (x ? '<section class="carte"><p class="petit-titre">Tes séances</p>' + x + '</section>' : '') + (e.complet ? '<p class="info">Journée complète : elle comptera dans ton bilan.</p>' : '');
   }
   function rTotal() {
-    const e = E(), l = e.repas.filter(c => c.items.length), t = M.total(l.flatMap(c => c.items)), j = jour(), enleve = M.total(e.repas.filter(c => c.date === e.date).flatMap(c => deja(c)).flatMap(r => r.items || [])).G, total = j.mange.G - enleve + M.total(l.filter(c => c.date === e.date).flatMap(c => c.items)).G, n = l.length, s = Object.keys(e.ressentis).length + Object.keys(e.nages).length;
+    const e = E(), l = e.repas.filter(c => c.items.length), t = M.total(l.flatMap(c => c.items)), j = jour(), enleve = M.total(e.repas.filter(c => c.date === e.date).flatMap(c => deja(c)).flatMap(r => r.items || [])).G, total = j.mange.G - enleve + M.total(l.filter(c => c.date === e.date).flatMap(c => c.items)).G, n = l.length, s = [e.ressentis, e.nages, e.roles, e.sensations].reduce((a, x) => a + Object.keys(x).length, 0);
     $('dr-total').textContent = n ? V.nb(t.G) + ' g de glucides' : ''; $('dr-reste').textContent = n ? n + (n > 1 ? ' repas' : ' repas') + '. Total du jour : ' + V.nb(total) + ' g sur ' + V.nb(j.cible.G) + '.' : ''; $('dr-ok').hidden = !(n || e.repas.length || s || e.eau); $('dr-ok').disabled = !!stop;
     for (const [r, c] of e.repas.entries()) { const b = $('dr-g-' + r); if (b) b.textContent = V.nb(M.total(c.items).G) + ' g'; }
   }
@@ -257,9 +259,9 @@ function creer(o) {
       W('repas', c.doc, { date: c.date, type: c.type, seance: c.type === 'pendant' ? seance : null, hm: c.hm || hhmm(heureDe(c)), items, ...(c.saute ? (c.type === 'pendant' ? { rien: true } : { saute: true }) : {}), cree: (vieux[0] && vieux[0].cree) || maintenant, maj: maintenant });
     }
     if (e.complet || e.eau && e.eau.ml > 0) { const x = jour().eau, ml = e.eau && Math.min(12000, e.eau.tout ? e.eau.ml : (x.tout ? x.bu : x.dit) + e.eau.ml); await o.stock.attendre('jours'); W('jours', e.date, { ...(avant('jours', e.date) || {}), date: e.date, ...(e.complet ? { complet: true } : {}), ...(ml > 0 ? { eau: { ml, ...(e.eau.tout || x.tout ? { tout: true } : {}), maj: maintenant } } : {}) }); }
-    const dates = [...new Set(Object.keys(e.ressentis).concat(Object.keys(e.nages)))]; if (!F.length && !dates.length) return; $('dr-ok').disabled = true; const D0 = F.map(([g, i]) => [g, i, avant(g, i)]), defaire = [];
+    const dates = [...new Set([e.ressentis, e.nages, e.roles, e.sensations].flatMap(x => Object.keys(x)))]; if (!F.length && !dates.length) return; $('dr-ok').disabled = true; const D0 = F.map(([g, i]) => [g, i, avant(g, i)]), defaire = [];
     for (const [k, [g, i, d]] of F.entries()) { if (!await o.ecrire(g, i, d)) { $('dr-ok').disabled = false; return; } defaire.push(() => o.ecrire(g, i, D0[k][2])); }
-    for (const i of dates) { const x = await o.completer(i, { ...(e.ressentis[i] ? { ressenti: e.ressentis[i] } : {}), ...(e.nages[i] ? { nage: e.nages[i] } : {}) }, e.date); if (!x) { $('dr-ok').disabled = false; return; } defaire.push(x); }
+    for (const i of dates) { const x = await o.completer(i, { ...(e.ressentis[i] ? { ressenti: e.ressentis[i] } : {}), ...(e.nages[i] ? { nage: e.nages[i] } : {}), ...(e.roles[i] ? { role: e.roles[i] } : {}), ...(e.sensations[i] ? { sensation: e.sensations[i] } : {}) }, e.date); if (!x) { $('dr-ok').disabled = false; return; } defaire.push(x); }
     o.ui().recit = null; taire(); o.fermer(); o.bulle(n ? 'Journée notée : ' + n + ' repas, ' + V.nb(total) + ' g de glucides' + (e.eau ? ', ' + V.litres(e.eau.ml) + ' L d\'eau' : '') : e.eau ? V.litres(e.eau.ml) + ' L d\'eau notés' : 'Séances mises à jour', async () => { for (const f of defaire.reverse()) await f(); });
   }
 
@@ -279,7 +281,7 @@ function creer(o) {
       recit: () => { o.fermer(); ouvrir(); }, 'dr-envoyer': envoyer, 'dr-repondre': b => repondre(b.dataset.v), 'dr-nage-ok': validerNage, 'dr-enregistrer': enregistrer,
       'dr-veille': () => { const e = E(), t = e.texte, p = photos; o.ui().recit = { ...neuf(e.date === etat.auj ? C.decaler(etat.auj, -1) : etat.auj), texte: t }; ouvrir({ date: E().date }); photos = p; rDire(); },
       'dr-plus': () => { E().ecrire = true; message = ''; rDire(); $('dr-texte').focus(); }, 'dr-sauter': () => { E().direct = true; E().ecrire = false; rendre(); }, 'dr-recommencer': () => { const a = E(); o.ui().recit = neuf(a.date); ouvrir({ date: a.date }); o.bulle('Récit effacé', () => { o.ui().recit = a; if ($('d-recit').open) ouvrir({ date: a.date }); }); },
-      'dr-oter': b => { const e = E(), [c] = e.repas.splice(+b.dataset.v, 1); if (c && !c.saute) for (const t of ['manque-' + c.type]) e.passees.push(t); rendre(); }, 'dr-oter-photo': b => { const n = +b.dataset.v; if (n < photos.length) photos.splice(n, 1); else cliches.splice(n - photos.length, 1); message = ''; rDire(); }, 'dr-oter-eau': () => { const e = E(); e.eau = null; e.passees.push('eau'); rendre(); }, 'dr-oter-seance': b => { const e = E(); delete e.ressentis[b.dataset.id]; delete e.nages[b.dataset.id]; rendre(); },
+      'dr-oter': b => { const e = E(), [c] = e.repas.splice(+b.dataset.v, 1); if (c && !c.saute) for (const t of ['manque-' + c.type]) e.passees.push(t); rendre(); }, 'dr-oter-photo': b => { const n = +b.dataset.v; if (n < photos.length) photos.splice(n, 1); else cliches.splice(n - photos.length, 1); message = ''; rDire(); }, 'dr-oter-eau': () => { const e = E(); e.eau = null; e.passees.push('eau'); rendre(); }, 'dr-oter-seance': b => { const e = E(); for (const x of [e.ressentis, e.nages, e.sensations]) delete x[b.dataset.id]; if (e.roles[b.dataset.id]) e.roles = {}; rendre(); },
       'dr-mode': b => { const c = E().repas[+b.dataset.r]; c.zero = !c.zero; composer(c); L.replier(); rendre(); }, 'r-oter': b => { const [i0] = cible(b).splice(+b.dataset.v, 1); if (i0 && (i0.vu || i0.dit)) signaler('retire', { nom: N.nomDe(i0), dit: i0.dit, vu: i0.vu, phrase: E().dit }); const e = E(); L.replier(); e.repas = e.repas.filter(garde); rendre(); }, 'r-changer': b => { L.deplier(+b.dataset.r, +b.dataset.n); rRepas(); }, 'r-changer-ok': b => { const c = E().repas[+b.dataset.r]; L.changer(c.items, +b.dataset.n, L.pris(b), E().dit); rendre(); },
       'r-perdu-ok': b => { const c = E().repas[+b.dataset.r], [t] = c.perdus.splice(+b.dataset.n, 1), a = L.pris(b); if (t && a) { signaler('aliment', { dit: t, avant: 'pas trouvé', apres: N.nomDe(a), phrase: E().dit }); const l = S.ligneDe(t, a, alim, etat.mesProduits); c.items.push(marquer(l)); (c.dits ||= []).push({ lignes: [l], texte: '', otes: [] }); } rendre(); }, 'r-perdu-oter': b => { const e = E(); e.repas[+b.dataset.r].perdus.splice(+b.dataset.n, 1); e.repas = e.repas.filter(garde); rendre(); }, 'r-portion': b => { const l = cible(b), n = +b.dataset.n; L.refaire(l, n, +b.dataset.v); if (!N.parUnite(l[n])) l[n].defaut = true; rendre(); }, 'r-peser': async b => { const e = E(); if (await L.peser(cible(b), +b.dataset.n, b.dataset.v) && E() === e) rendre(); },
       'dr-micro': () => { if (dictee.active()) { fini = D.SRC.mobile; dictee.stop(); return; } fini = false; if (E().ecrire !== true) { E().ecrire = true; message = ''; rDire(); } /* jamais de micro ouvert sans le champ et « J'ai fini » sous les yeux */ taire(); dictee.start().catch(x => { if (x.code !== 'stopped') info(D.sourd(x)); }); }

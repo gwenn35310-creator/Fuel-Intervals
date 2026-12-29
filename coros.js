@@ -65,7 +65,7 @@ function lireSeances(p) {
     const cle = d + '|' + Math.round(min); if (vus.has(cle)) continue; vus.add(cle); // doublons de synchronisation
     const h = new Date(d * 1000), fin = +lire(b, /endTimestamp=(\d+)/);
     out.push({ id: 'c' + lire(b, /LabelId:\s*(\d+)/), label: lire(b, /LabelId:\s*(\d+)/), code, date: jourLocal(h), debut: h.getHours() * 60 + h.getMinutes(), min, ecoule: fin > d ? (fin - d) / 60 : min,
-      km: di ? nb(di[1]) / (di[2] === 'm' ? 1000 : 1) : null, kcal: nb(lire(b, /Calories:\s*([\d,]+)\s*kcal/)), fc: nb(lire(b, /Avg HR:\s*(\d+)/)), sport: sportDe(code, m[1]), nom: NOMS[m[1]] || m[1], interieur: /indoor|gym/i.test(m[1]), statut: 'faite', source: 'coros', heureSure: true });
+      km: di ? nb(di[1]) / (di[2] === 'm' ? 1000 : 1) : null, kcal: nb(lire(b, /Calories:\s*([\d,]+)\s*kcal/)), fc: nb(lire(b, /Avg HR:\s*(\d+)/)), sport: sportDe(code, m[1]), nom: NOMS[m[1]] || m[1], titre: lire(b, /Location:[ \t]*(\S.*)/) || '', interieur: /indoor|gym/i.test(m[1]), statut: 'faite', source: 'coros', heureSure: true });
   }
   return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.debut - b.debut);
 }
@@ -176,13 +176,15 @@ function seancesPrevues(cal, plan, q) {
 
 /* ───────── Rapprocher prévu et fait ───────── */
 /* Renvoie les séances d'un jour : les faites (enrichies de la structure prévue) et les prévues restantes. */
-function rapprocher(faites, prevues) {
+/* parts[id] : { min, avant, apres }, pour une séance dont l'échauffement ou le retour au calme ont été enregistrés à part. Le plan se compare au total, et ces morceaux en sont ôtés. */
+function rapprocher(faites, prevues, parts = {}) {
   const reste = prevues.slice(), out = [];
-  const tri = faites.slice().sort((a, b) => b.min - a.min);
+  const meme = (f, p) => p.sport === f.sport && !!f.titre && f.titre.trim().toLowerCase() === p.nom.trim().toLowerCase(), dite = f => prevues.some(p => meme(f, p)); // la montre a suivi cette séance-là : elle en porte le nom
+  const tri = faites.slice().sort((a, b) => !!parts[b.id] - !!parts[a.id] || dite(b) - dite(a) || b.min - a.min);
   for (const f of tri) {
-    let k = -1, best = 1e9;
-    reste.forEach((p, i) => { if (p.sport !== f.sport) return; const e = Math.abs(Math.log(p.min / f.min)); if (e < best && e < 0.75) { best = e; k = i; } });
-    if (k >= 0) { const p = reste.splice(k, 1)[0]; out.push({ ...f, nom: p.nom, prevue: { id: p.id, min: p.min, km: p.km }, blocs: p.blocs && best < 0.35 && p.blocs.length > 1 ? p.blocs : null, description: p.description }); }
+    const q = parts[f.id]; let k = -1, best = 1e9;
+    reste.forEach((p, i) => { if (p.sport !== f.sport) return; const e = meme(f, p) ? -1 : Math.abs(Math.log(p.min / (q ? q.min : f.min))); if (e < best && e < (q ? 1.4 : 0.75)) { best = e; k = i; } });
+    if (k >= 0) { const p = reste.splice(k, 1)[0]; let B = p.blocs; if (q && B && B.length > 1) { const x = racine.Roles.partager(B); B = (q.avant ? [] : x.avant).concat(x.seance, q.apres ? [] : x.apres); } best = Math.abs(Math.log((q && B && B.length > 1 ? B.reduce((a, b) => a + b.min, 0) : p.min) / f.min)); out.push({ ...f, nom: p.nom, prevue: { id: p.id, num: p.num, min: p.min, km: p.km }, blocs: B && best < 0.35 && B.length > 1 ? B : null, description: p.description }); }
     else out.push(f);
   }
   return { faites: out.sort((a, b) => a.debut - b.debut), restantes: reste };

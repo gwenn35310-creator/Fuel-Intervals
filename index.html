@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="7d6db546">
+<meta name="version" content="c2fc2806">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Fuel Intervals</title>
 <meta name="description" content="Tes repas et ta muscu, reliés à Intervals.icu. Parle ou prends en photo : l'appli dit si tu manges assez avant, pendant et après l'entraînement.">
@@ -233,7 +233,7 @@
     </ul></section>
     <section><h2>Où vont tes données</h2><ul class="points">
       <li>Repas, photos, réglages et clés restent sur ton téléphone. L'appli n'a ni serveur, ni compte, ni mesure d'audience.</li>
-      <li>Avec ta clé, elle parle directement à Intervals.icu : elle y lit tes séances, ton plan et ton poids, et y range tes totaux de repas et tes ressentis. Tu peux couper l'envoi dans le Profil.</li>
+      <li>Avec ta clé, elle parle directement à Intervals.icu : elle y lit tes séances, ton plan et ton poids, et y range tes totaux de repas, ton effort ressenti et tes sensations. Si tu dis qu'une activité était ton échauffement, elle la marque et la renomme aussi. Tu peux couper l'envoi dans le Profil.</li>
       <li>Un code-barres se lit sur ton téléphone. Seul son numéro part, chez Open Food Facts, pour trouver le produit.</li>
       <li>Avec une IA reliée, la photo et ce que tu en dis partent chez elle : Groq, OpenRouter ou Anthropic, selon ta clé. Sans clé, rien n'y va.</li>
       <li>La boîte à retours reste sur ton téléphone. Elle ne part que si tu la copies.</li>
@@ -368,7 +368,8 @@
       <div class="champ fs-toi"><label for="fs-km">Distance, en km</label><input id="fs-km" inputmode="decimal" placeholder="Facultatif"></div>
       <div class="champ"><label for="fs-kcal">Calories de la montre</label><input id="fs-kcal" inputmode="numeric" placeholder="Estimées si vide"></div>
     </div>
-    <div class="champ" id="fs-dur" hidden><span>Ressenti, de 1 à 10</span><div id="fs-ressenti"></div></div>
+    <div class="champ" id="fs-dur" hidden><span>Ressenti, de 1 à 10</span><div id="fs-ressenti"></div><span style="margin-top:10px">Sensations</span><div id="fs-sens"></div></div>
+    <div class="champ" id="fs-role-b" hidden><label for="fs-role">C'était</label><select id="fs-role"><option value="">Une séance à part</option><option value="echauffement">L'échauffement de ma séance</option><option value="seance">La séance, sans son échauffement</option><option value="retour">Le retour au calme de ma séance</option></select></div>
     <label class="coche"><input type="checkbox" id="fs-ajeun"> À jeun ou avec peu de glucides, c'est voulu</label>
     <p class="info" id="fs-info"></p>
   </form>
@@ -509,6 +510,7 @@
 <script src="muscu-app.js"></script>
 <script src="entendre.js"></script>
 <script src="saisie.js"></script>
+<script src="roles.js"></script>
 <script src="habitudes.js"></script>
 <script src="fusion.js"></script>
 <script src="journee.js"></script>

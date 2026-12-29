@@ -12,6 +12,7 @@ HTML, CSS et JavaScript simples : ni framework, ni compilation, ni serveur. Donn
 
 - `.js` à la racine : le code commun. Chaque fichier s'annonce en tête.
 - Comprendre une phrase, dans l'ordre : `entendre.js` (ce que la dictée déforme), `journee.js` (qui va dans quel repas), `saisie.js` (l'aliment et la quantité), `habitudes.js` (ce que l'athlète mange d'habitude).
+- `roles.js` : une séance enregistrée en plusieurs morceaux (échauffement, séance, retour au calme), et les sensations de 1 à 5. Le morceau principal prend la séance prévue ; Intervals reçoit `icu_rpe`, `feel` (1 la meilleure), `sub_type` (`WARMUP`, `COOLDOWN`), un nom, et `paired_event_id`.
 - `fusion.js` : le même repas dit en plusieurs fois, ou dit et photographié. Le dit l'emporte, la photo donne les quantités qui manquent, rien n'est doublé.
 - `retours.js` : la boîte à retours (Profil, ou « Quelque chose cloche ? » dans le récit). L'appli y note les phrases pas comprises, les corrections, ce que l'IA a vu, les refus d'Intervals, les bugs et les derniers gestes. L'athlète copie, puis colle ici. Pour noter autre chose : `SRC.retour(genre, valeurs)`, et une ligne dans `decrire`.
 - `scan.js` : le code-barres d'une photo, puis la fiche Open Food Facts. `ia.js` : la photo lue par l'IA reliée ; la consigne est courte, les aliments sont retrouvés sur place.
@@ -34,7 +35,7 @@ cd essais && ./tout.sh
 
 ## Ce qui marche (29 décembre 2026)
 - Vérifié sur un vrai iPhone, avant le 29 décembre : installation, dictée, lien avec Intervals, lecture des séances, reprise des données par fichier. Le 29 décembre : clé Groq reliée, en passant par Safari. La connexion à Groq plante dans la fenêtre que l'appli ouvre.
-- Vérifié seulement en essai : envoi des totaux, de l'eau et des ressentis à Intervals, puis relecture de ce qui est arrivé (Profil, « Vérifier ce qui est arrivé ») ; envoi d'une natation ; codes-barres, plats et étiquettes lus par une IA (réponses jouées) ; hors ligne ; mise à jour. Sur l'iPhone, « L'ouvrir » a paru sans effet le 29 décembre : rejoué ici, il ouvrait une version intermédiaire quand deux étaient sorties coup sur coup. Il ouvre maintenant la plus récente et le dit ; à confirmer sur le téléphone.
+- Vérifié seulement en essai : envoi des totaux, de l'eau et des ressentis à Intervals, puis relecture de ce qui est arrivé (Profil, « Vérifier ce qui est arrivé ») ; envoi d'une natation ; rôle, sensations, nom et association d'une séance coupée en deux ; codes-barres, plats et étiquettes lus par une IA (réponses jouées) ; hors ligne ; mise à jour. Sur l'iPhone, « L'ouvrir » a paru sans effet le 29 décembre : rejoué ici, il ouvrait une version intermédiaire quand deux étaient sorties coup sur coup. Il ouvre maintenant la plus récente et le dit ; à confirmer sur le téléphone.
 - Codes-barres : 124 fiches sur 125 produits français donnent un aliment complet ; aucun faux code sur 90 images sans code.
 - Boire : repère du jour, boutons, total écrit ou dicté, moyenne de la semaine.
 - Voix sans Claude : `essais/comprendre.cjs` note des phrases dictées avec leur réponse attendue. Dernière mesure, sur 40 phrases bavardes jamais vues (série 9) : 31 entièrement justes à la première lecture, contre 6 avec le code du 28 décembre. Les phrases ratées sont ensuite corrigées et restent dans le banc : pour une nouvelle mesure honnête, écris-en de nouvelles. `essais/mots.cjs` garde aussi 823 aliments et plats dits seuls.
@@ -42,7 +43,7 @@ cd essais && ./tout.sh
 - Limite connue : les séances venues de Strava arrivent vides dans l'API d'Intervals. L'appli demande alors ce que c'était, ou estime l'heure d'après les habitudes.
 
 ## Ce qui reste à faire
-1. Vérifier sur un vrai compte Intervals : les totaux, les ressentis, et l'eau (`hydrationVolume`, en litres d'après des projets tiers). Et avec une vraie clé Groq : ce que l'IA reconnaît, et ses quantités.
+1. Vérifier sur un vrai compte Intervals : les totaux, les ressentis, les sensations (`feel` : 1 = la meilleure, d'après son forum), l'association au plan (`paired_event_id`, pas décrit dans sa documentation), et l'eau (`hydrationVolume`, en litres d'après des projets tiers). Et avec une vraie clé Groq : ce que l'IA reconnaît, et ses quantités.
    Les IA gratuites changent leurs modèles et leurs limites : `LIBRES`, dans `ia.js`, date du 29 décembre 2026.
 2. Phrases que l'appli comprend mal chez son athlète (la boîte à retours qu'on te colle les contient) : les réécrire sans rien de personnel dans `essais/phrases-repas.txt`, puis corriger la règle, pas la phrase.
 3. « Mes aliments » : le code-barres fait le plus gros. Pour une liste d'étiquettes, recopier les valeurs dans une liste, puis `node outils/mes-aliments.cjs liste.json mes-aliments.txt`. Le fichier s'ouvre dans le Profil, « Reprendre des données ». Il ne va pas dans le dépôt.
