@@ -63,7 +63,7 @@ function momentDe(m, date) { const J = L.K().jour(date), l = J.creneaux.map(c =>
 const heurePhoto = (f, date) => { const d = new Date(f.lastModified || Date.now()), j = C.jourLocal(d), m = d.getHours() * 60 + d.getMinutes(); return j === date ? m : date === L.etat.auj ? L.etat.now : null; };
 let rang = 0; /* Garde une photo avec son moment. Rend { photo, texte }. */
 SRC.garder = async (f, { date, type, hm } = {}) => {
-  let p; try { const m = enMin(hm) ?? heurePhoto(f, date), t = type && type !== 'pendant' ? type : m == null ? 'diner' : momentDe(m, date), blob = await IA.reduire(f, 1600, 0.82), h = m ?? L.K().H[t]; p = { id: date + '/' + Date.now().toString(36) + (rang++), date, hm: hhmm(h), type: t, blob, cree: Date.now() }; } catch { return { photo: null, texte: 'Cette image n\'est pas lisible. Essaie une photo JPEG.' }; }
+  let p; try { const m = enMin(hm) ?? heurePhoto(f, date), t = type && type !== 'pendant' && type !== 'boisson' ? type : m == null ? 'diner' : momentDe(m, date), blob = await IA.reduire(f, 1600, 0.82), h = m ?? L.K().H[t]; p = { id: date + '/' + Date.now().toString(36) + (rang++), date, hm: hhmm(h), type: t, blob, cree: Date.now() }; } catch { return { photo: null, texte: 'Cette image n\'est pas lisible. Essaie une photo JPEG.' }; }
   try { await S.ecrire('photos', p.id, p); photos.push(p); } catch (x) { if (x && x.name === 'QuotaExceededError') return { photo: p, texte: 'Il n\'y a plus de place sur ton téléphone pour garder la photo.' }; } L.demander();
   return { photo: p, texte: 'Photo gardée avec ton ' + NOMS[p.type].toLowerCase().replace(/^collation/, 'en-cas') + '. Dis ce qu\'il y a dedans.' + (IA.reliee() ? '' : ' Pour que l\'appli la lise toute seule, relie une IA gratuite dans ton profil.') };
 };

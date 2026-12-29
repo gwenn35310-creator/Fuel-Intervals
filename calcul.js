@@ -12,7 +12,7 @@
 const M = racine.Moteur, C = racine.Coros, Nage = racine.Nage, { borne, somme } = M;
 
 const ORDRE = ['petitdej', 'collation', 'dejeuner', 'gouter', 'diner'];
-const NOMS = { petitdej: 'Petit-déjeuner', collation: 'Collation', dejeuner: 'Déjeuner', gouter: 'Goûter', diner: 'Dîner', pendant: 'Pendant la séance' };
+const NOMS = { petitdej: 'Petit-déjeuner', collation: 'Collation', dejeuner: 'Déjeuner', gouter: 'Goûter', diner: 'Dîner', pendant: 'Pendant la séance', boisson: 'Boisson' }; // boisson : prise seule, elle ne remplace aucun repas
 const HORAIRES = { petitdej: 450, collation: 615, dejeuner: 750, gouter: 990, diner: 1185 };
 const MARGE = { petitdej: 60, collation: 30, dejeuner: 60, gouter: 45, diner: 60 }; // retard toléré avant « pas noté »
 
@@ -128,14 +128,15 @@ function creer(e) {
   /* ───── Boire : ce qui est dans les repas, et ce qui est dit pour la journée ───── */
   /* eau.tout : l'athlète a donné le total du jour, boissons des repas comprises. Sinon, ce qu'il a bu à côté s'y ajoute. */
   const boire = (date, S, R0) => {
-    const d = ((e.jours && e.jours[date]) || {}).eau || {}, L = R0.flatMap(r => r.items || []), repas = Math.round(somme(L, M.aBoire)), dit = d.ml > 0 ? d.ml : 0, tout = !!(d.tout && dit), bu = tout ? Math.max(dit, repas) : dit + repas, c = M.eauJour(q, S);
-    return { ...c, bu, dit, tout, repas, aliments: Math.round(somme(L, i => M.aBoire(i) ? 0 : +i.eau || 0)), reste: Math.max(0, c.cible - bu), etat: !bu ? 'vide' : bu > c.cible + 1500 && bu > 1.5 * c.cible ? 'trop' : bu >= 0.9 * c.cible ? 'ok' : date === e.auj && e.now < 1290 ? 'encours' : bu >= 0.65 * c.cible ? 'juste' : 'manque' };
+    const d = ((e.jours && e.jours[date]) || {}).eau || {}, L = R0.flatMap(r => r.items || []), ml = f => Math.round(somme(R0.filter(f).flatMap(r => r.items || []), M.aBoire)), repas = ml(r => r.type !== 'boisson'), seules = ml(r => r.type === 'boisson'), dit = d.ml > 0 ? d.ml : 0, tout = !!(d.tout && dit), c = M.eauJour(q, S);
+    const depuis = tout && d.maj ? ml(r => r.type === 'boisson' && r.cree > d.maj) : 0, bu = tout ? Math.max(dit + depuis, repas + seules) : dit + repas + seules; // une boisson notée après le total s'y ajoute
+    return { ...c, bu, dit, tout, repas, seules, aliments: Math.round(somme(L, i => M.aBoire(i) ? 0 : +i.eau || 0)), reste: Math.max(0, c.cible - bu), etat: !bu ? 'vide' : bu > c.cible + 1500 && bu > 1.5 * c.cible ? 'trop' : bu >= 0.9 * c.cible ? 'ok' : date === e.auj && e.now < 1290 ? 'encours' : bu >= 0.65 * c.cible ? 'juste' : 'manque' };
   };
 
   /* ───── Une journée complète ───── */
   const jour = date => une('j' + date, () => {
     const passe = date < e.auj, auj = date === e.auj, futur = date > e.auj, t = passe ? 1e9 : futur ? -1 : e.now;
-    const S = analyses(date), c = cible(date), R0 = repasDe(date), fini = complet(date), solides = R0.filter(r => r.type !== 'pendant');
+    const S = analyses(date), c = cible(date), R0 = repasDe(date), fini = complet(date), solides = R0.filter(r => r.type !== 'pendant' && r.type !== 'boisson'), boissons = R0.filter(r => r.type === 'boisson' && (r.items || []).length);
     const glu = d => somme(analyses(d), s => s.a.glu);
 
     /* créneaux et cibles par repas */
@@ -153,19 +154,19 @@ function creer(e) {
     });
     /* aujourd'hui, l'écart déjà constaté se reporte sur les repas qui restent, sans dépasser 40 % de plus */
     if (auj) {
-      const ecart = somme(creneaux, x => x.etat === 'note' || x.etat === 'saute' ? x.G - x.mange.G : 0) + somme(S, s => s.fin <= t && s.luPendant ? s.pendant.g - s.luPendant.tot.G : 0);
+      const ecart = somme(creneaux, x => x.etat === 'note' || x.etat === 'saute' ? x.G - x.mange.G : 0) - somme(boissons, r => r.tot.G) + somme(S, s => s.fin <= t && s.luPendant ? s.pendant.g - s.luPendant.tot.G : 0);
       const reste = creneaux.filter(x => x.etat === 'avenir'), w = somme(reste, x => x.G);
       if (reste.length && Math.abs(ecart) >= 10) for (const x of reste) { x.vise = Math.round(borne(x.G + ecart * x.G / w, x.G * 0.6, Math.min(x.G * 1.4 + 15, 2.8 * q.poids)) / 5) * 5; x.report = x.vise - x.G; }
     }
 
     /* avant, pendant, après */
     const blocs = []; S.forEach((s, i) => { i && s.debut - S[i - 1].fin <= M.ENCHAINE ? blocs[blocs.length - 1].push(s) : blocs.push([s]); }); // séances enchaînées : un seul « avant », un seul « après »
-    const manges = solides.filter(r => (r.items || []).length), seances = S.map((s, i) => {
+    const manges = R0.filter(r => r.type !== 'pendant' && (r.items || []).length), seances = S.map((s, i) => {
       const prec = S[i - 1], suiv = S[i + 1], court = suiv ? suiv.debut - s.fin : undefined, nb = blocs.findIndex(b => b.includes(s)), bloc = blocs[nb], tete = bloc[0], queue = bloc[bloc.length - 1];
       const de = Math.max(s.debut - 360, prec ? prec.fin : -1e9), possible = s.debut - Math.max(lever, prec ? prec.fin : 0);
       const cA = M.avantBloc(s === tete ? bloc : [s], q, { minutesPossibles: Math.max(0, possible), course: bloc.some(x => x.course) });
       const avantL = manges.filter(r => r.t >= de && r.t <= s.debut - 5), gA = somme(avantL, r => r.tot.G * M.poidsAvant(r.t, s.debut));
-      const videA = !avantL.length && !fini && creneaux.some(x => x.h > s.debut - 300 && x.h < s.debut && x.etat !== 'saute');
+      const videA = !avantL.some(r => r.type !== 'boisson') && !fini && creneaux.some(x => x.h > s.debut - 300 && x.h < s.debut && x.etat !== 'saute');
       const vA = M.verdict(gA, cA.g, { tol: 10, plafond: Math.max(4.2 * q.poids, cA.g * 1.9) });
       const avant = s !== tete ? { cible: 0, gkg: 0, mange: Math.round(somme(manges.filter(r => r.t > prec.debut && r.t <= s.debut), r => r.tot.G)), manque: 0, de: prec.fin, a: s.debut, court: false, etat: 'enchaine', avec: tete.nom } : { cible: cA.g, bloc: bloc.length, gkg: cA.gkg, mange: Math.round(gA), manque: Math.max(0, Math.round(cA.g - gA)), de, a: s.debut - 5, court: cA.court,
         etat: s.ajeun ? 'jeun' : t < s.debut ? (vA.etat === 'ok' && avantL.length ? 'ok' : 'avenir') : videA ? 'vide' : vA.etat };
@@ -178,14 +179,14 @@ function creer(e) {
       const apresL = manges.filter(r => r.t >= s.fin - 5 && r.t <= cR.a + 10 && (!suiv || r.t < suiv.debut)), gR = somme(apresL, r => r.tot.G), pR = somme(apresL, r => r.tot.P);
       const vG = M.verdict(gR, cR.g, { tol: 10 }), vPr = M.verdict(pR, cR.prot, { tol: Math.max(5, cR.prot - cR.protMin) }), pire = [vG.etat, vPr.etat].includes('manque') ? (vG.etat === 'manque' ? 'manque' : 'juste') : [vG.etat, vPr.etat].includes('juste') ? 'juste' : 'ok';
       const apres = s !== queue ? { cible: 0, prot: 0, mange: 0, mangeP: 0, manque: 0, manqueP: 0, de: s.fin, a: s.fin, urgent: false, trou: 0, etat: 'enchaine', avec: queue.nom } : { cible: cR.g, bloc: bloc.length, prot: cR.prot, mange: Math.round(gR), mangeP: Math.round(pR), manque: Math.max(0, Math.round(cR.g - gR)), manqueP: pR >= cR.protMin ? 0 : Math.round(cR.prot - pR), de: cR.de, a: cR.a, urgent: cR.urgent, trou: cR.trou,
-        etat: t < s.fin ? 'avenir' : t < cR.a ? (pire === 'ok' ? 'ok' : 'encours') : !apresL.length && !fini ? 'vide' : pire };
+        etat: t < s.fin ? 'avenir' : t < cR.a ? (pire === 'ok' ? 'ok' : 'encours') : !apresL.some(r => r.type !== 'boisson' || r.tot.G >= 5) && !fini ? 'vide' : pire };
       return { ...s, avant, pendant, apres };
     });
 
     const mange = M.total(R0.flatMap(r => r.items || [])), aNote = R0.some(r => (r.items || []).length);
     const net = somme(S, s => s.a.net);
     const events = manges.map(r => ({ t: r.t, k: r.tot.k })).concat(R0.filter(r => r.type === 'pendant').map(r => ({ t: r.t, k: r.tot.k })));
-    return { date, passe, auj, futur, seances, ecartees: seancesDe(date).ecartees, doubles: seancesDe(date).doubles, cible: c, creneaux, mange, eau: boire(date, S, R0), note: aNote, complet: fini, net, course: course(date),
+    return { date, passe, auj, futur, seances, ecartees: seancesDe(date).ecartees, doubles: seancesDe(date).doubles, cible: c, creneaux, boissons, mange, eau: boire(date, S, R0), note: aNote, complet: fini, net, course: course(date),
       dispo: fini && aNote ? M.disponibilite(mange.k, net, q) : null, deficit: fini && aNote ? M.deficitHoraire(q, events, S.map(s => ({ t: s.debut, min: s.min, a: s.a }))) : null };
   });
 
@@ -199,6 +200,7 @@ function creer(e) {
         for (const r of c.repas) if ((r.items || []).length) mettre(r.t, r.tot, { nom: c.nom, etat: 'note', liquide: r.tot.L < 3 && r.tot.F < 2 && r.tot.eau > 150 });
         if (!c.note && c.etat !== 'saute') mettre(c.h, { G: c.vise, P: c.P, L: c.L }, { nom: c.nom, etat: c.etat === 'vide' ? 'suppose' : 'prevu' });
       }
+      for (const r of J.boissons) if (r.tot.G >= 1) mettre(r.t, r.tot, { nom: NOMS.boisson, etat: 'note', liquide: true });
       for (const s of J.seances) {
         ef.push({ t: b + s.debut, min: s.min, a: s.a, id: s.id });
         const g = s.luPendant ? s.luPendant.tot.G : s.intra; if (!(g > 0)) continue;

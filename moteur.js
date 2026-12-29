@@ -158,11 +158,11 @@ function eauJour(q, S) {
   return { base, sueur, cible: base + sueur };
 }
 /* Ce qu'une ligne du journal donne à boire, en ml. Soupes, laitages à la cuillère, fruits, poudres et alcools n'en sont pas. */
-const LIQUIDE = /^(?:eau\b|jus\b|nectar|cafe|the\b|thes\b|infusion|tisane|lait\b|boisson|cola\b|coca|soda|limonade|sirop.*dilue|smoothie|chocolat chaud|yaourt a boire|kefir|kombucha|bouillon)/, PAS_LIQUIDE = /poudre|concentre|sec\b|alcool/;
+const LIQUIDE = /^(?:eau\b|saint-yorre|vichy|badoit|rozana|jus\b|nectar|cafe|the\b|thes\b|infusion|tisane|lait\b|boisson|cola\b|coca|soda|limonade|sirop.*dilue|smoothie|chocolat chaud|yaourt a boire|kefir|kombucha|bouillon)/, PAS_LIQUIDE = /poudre|concentre|sec\b|alcool/;
 function aBoire(i) {
   if (!i) return 0; if ((i.src === 'produit' || i.src === 'perso') && i.eau >= 100) return i.eau; if (i.src === 'produit') return 0;
   const n = String(i.nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); if (!LIQUIDE.test(n) || PAS_LIQUIDE.test(n)) return 0;
-  return i.src === 'ciqual' ? (i.eau >= 0.75 * i.g ? i.eau : 0) : +i.g || 0;
+  return i.src === 'ciqual' ? (i.eau >= 0.75 * i.g ? i.eau : 0) : +i.g || (i.src === 'estime' && +i.eau) || 0; // « un bidon à 60 g de glucides » : le poids n'est pas connu, le volume si
 }
 
 /* Avant : 1 à 4 g/kg dans les 4 h, proportionné au travail prévu.

@@ -1,6 +1,6 @@
 // Un repas dit en plusieurs fois : ce qui est redit précise, ce qui est nouveau s'ajoute, rien ne se double ni ne disparaît.
 const fs = require('fs'), R = __dirname + '/../'; globalThis.fetch = async u => { const t = fs.readFileSync(R + u, 'utf8'); return { ok: true, json: async () => JSON.parse(t), text: async () => t, body: null }; };
-for (const f of ['moteur', 'assiettes', 'donnees', 'nage', 'entendre', 'saisie', 'habitudes', 'fusion', 'journee']) (0, eval)(fs.readFileSync(R + f + '.js', 'utf8'));
+for (const f of ['moteur', 'boissons', 'assiettes', 'donnees', 'nage', 'entendre', 'saisie', 'habitudes', 'fusion', 'journee']) (0, eval)(fs.readFileSync(R + f + '.js', 'utf8'));
 (async () => {
   const al = Donnees.aliments(); await al.charger(); await al.completer(); let ok = 0, ko = 0; const lire = t => Saisie.comprendre(t, al, []), vu = L => L.map(i => (i.qte ?? i.g) + ' ' + i.nom.replace(/ \(moyenne\)/, '')).join(' ; ');
   const redit = (avant, apres, attendu, faits) => { let L = lire(avant).lignes, F = []; for (const t of [].concat(apres)) { const c = lire(t), f = Fusion.fusionner(L, c.lignes, { texte: t, otes: c.otes }); L = f.items; F.push(...f.faits); } const x = vu(L), d = F.map(f => Fusion.dire(f, String)).join(', '), bon = x === attendu && (faits == null || d === faits); bon ? ok++ : ko++; if (!bon) console.log('✗ « ' + avant + ' » puis « ' + apres + ' » : ' + x + ' [' + d + '] au lieu de ' + attendu + (faits == null ? '' : ' [' + faits + ']')); };

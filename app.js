@@ -69,6 +69,7 @@ function avis() {
 let patience = false; // au bout de 12 s, la page s'affiche avec ce qu'elle a
 const pretes = () => patience || etat.coros === 'absent' || coros.refus() || etat.lus.recentes || etat.erreurs.recentes;
 /* Le repas de tous les jours, sinon le dernier de la semaine : un geste suffit pour le noter. */
+const miennes = d => Boissons.habituelles(etat.repas, { date: d, depuis: C.decaler(d, -60), recent: C.decaler(d, -14) });
 const usuels = t => { const l = HA.courants(t, ui.date), r = l.length ? null : HA.dernier(t, ui.date, C.decaler(ui.date, -7)); return r ? [{ repas: r, comme: r.date === C.decaler(ui.date, -1) ? (ui.date === etat.auj ? 'hier' : 'la veille') : new Date(r.date + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long' }) }] : l; };
 function rJour() {
   const d = ui.date, J = K.jour(d), rel = V.relatif(d, etat.auj);
@@ -83,7 +84,7 @@ function rJour() {
   Graphes.cuve($('cuve'), G, J, { now: etat.now }); $('cuve-cles').innerHTML = V.clesCuve(G); if ($('cuve').querySelector('details').open) $('cuve-table').innerHTML = Graphes.tableCuve(G, J);
   $('seances').innerHTML = (mur ? '' : avis()) + V.seances(J, K, G, o);
   $('avis-repas').innerHTML = etat.stock === 'absent' ? '<div class="question"><p>Rien n\'est enregistré dans cette vue : ce que tu notes disparaît en quittant la page.</p></div>' : etat.stock === 'erreur' ? '<div class="question"><p>L\'enregistrement est coupé. Recharge la page avant de noter autre chose.</p></div>' : '';
-  $('boire').hidden = flou; if (!flou && !$('eau-total')?.matches(':focus')) $('boire').innerHTML = V.boire(J, { q: K.q, ecrire: eauOuverte === d });
+  $('boire').hidden = flou; if (!flou && !$('eau-total')?.matches(':focus')) $('boire').innerHTML = V.boire(J, { q: K.q, ecrire: eauOuverte === d, boissons: miennes(d) });
   $('creneaux').innerHTML = alim.courants.size ? V.creneaux(J, K, o) : '<li class="doux">Chargement des aliments…</li>';
   $('cloture').innerHTML = V.cloture(J, o);
   for (const e of document.querySelectorAll('[data-pli]')) e.open = plis.has(d + e.dataset.pli);
@@ -223,6 +224,14 @@ const A = {
   assiette: b => { const k = ui.date + b.dataset.v; ouvertes.has(k) ? ouvertes.delete(k) : ouvertes.add(k); rendre(); }, 'autre-assiette': b => { const k = ui.date + b.dataset.v; rangs[k] = (rangs[k] || 0) + 1; rendre(); },
   'noter-assiette': b => { const x = K.jour(ui.date).creneaux.find(c => c.id === b.dataset.v), n = x.note, p = Assiettes.composer(x.id, { G: Math.max(0, x.vise - (n ? x.mange.G : 0)), P: Math.max(0, x.P - (n ? x.mange.P : 0)), L: Math.max(0, x.L - (n ? x.mange.L : 0)) }, rangs[ui.date + x.id] || 0, alim.courants, { vege: K.q.regime === 'vege' }); if (ui.date > etat.auj) return bulle('Tu pourras le noter ce jour-là.'); ouvrir({ type: x.id, date: ui.date, items: p.items.map(i => alim.ligne(alim.un('ciqual', i.code), i.g)) }); },
   complet: b => A['tout-note'](null, b.checked), 'tout-note': async (b, v = true) => { const f = await noterJour(ui.date, { complet: v }); if (f) bulle(v ? 'Journée complète : elle compte dans ton bilan' : 'Journée rouverte', f); },
+  /* Une boisson qui revient, d'une touche. Celle d'une séance rejoint la séance en cours, ou finie depuis peu ; les autres restent à part des repas. */
+  boisson: async b => {
+    const d = ui.date, auj = d === etat.auj, x = miennes(d)[+b.dataset.n]; if (!x) return; b.disabled = true; const marge = x.type === 'pendant' ? 240 : x.effort ? 30 : -1;
+    const S = marge < 0 ? [] : K.jour(d).seances.filter(s => !auj || s.debut <= etat.now && etat.now - s.fin < marge), E = S.filter(y => y.sport !== 'muscu'), l = E.length ? E : S, s = auj ? l[l.length - 1] : l.slice().sort((a, y) => y.min - a.min)[0], id = idNeuf('r'), quand = new Date().toISOString();
+    const doc = { date: d, type: s ? 'pendant' : 'boisson', seance: s ? s.id : null, hm: hhmm(s ? s.debut + s.min / 2 : auj ? etat.now : enMin(x.hm) ?? K.H.gouter), items: x.items.map(Noter.copie), cree: quand, maj: quand };
+    if (await ecrire('repas', id, doc)) bulle(Boissons.nom(x.items) + ' : ' + Boissons.detail(x.items) + (s ? ', pendant « ' + s.nom + ' »' : ''), () => ecrire('repas', id, null)); else b.disabled = false;
+  },
+  'autre-boisson': () => ouvrir({ type: 'boisson', date: ui.date }),
   'eau-plus': b => noterEau(+b.dataset.v), 'eau-ouvrir': () => { eauOuverte = eauOuverte === ui.date ? '' : ui.date; if (document.activeElement) document.activeElement.blur(); rendre(); const e = $('eau-total'); if (e) { e.focus(); e.select(); } },
   'eau-ok': () => { const e = $('eau-total'), v = enMl(e.value || '0'); if (v == null) return bulle('Donne une quantité en litres, comme 2,5.'); e.blur(); eauOuverte = ''; noterEau(v, true); },
   'ajouter-seance': () => editerSeance(null), 'editer-seance': b => editerSeance(b.dataset.id), statut: b => statut(b.dataset.id, b.dataset.v),

@@ -28,16 +28,19 @@ function apports(J) {
 /* ───────── Jour : boire ───────── */
 /* bus : ce qui a été bu, au plus près (0,75 L) ; litres : un repère, arrondi (2,4 L). BIDONS : ce qu'on ajoute d'une touche. */
 const litres = ml => nb(Math.round(ml / 100) / 10, 1), bus = ml => nb(Math.round(ml / 50) / 20, 2), BIDONS = [[250, '250 ml'], [500, '500 ml'], [750, '750 ml'], [1000, '1 L']];
-/* o.ecrire : le champ du total est ouvert. */
+/* Ses boissons qui reviennent, à noter d'une touche, et celles déjà notées seules, à rouvrir. */
+const miennes = l => l && l.length ? '<div class="boissons" role="group" aria-label="Tes boissons habituelles">' + l.map((x, n) => '<button class="usuel" type="button" data-a="boisson" data-n="' + n + '"><b>+ ' + esc(racine.Boissons.nom(x.items)) + '</b><span>' + esc(racine.Boissons.detail(x.items)) + '</span></button>').join('') + '</div>' : '';
+const bues = l => l.map(r => '<div class="mange"><button type="button" data-a="ouvrir-repas" data-id="' + esc(r.id) + '">' + heure(r.t) + ' : ' + esc(racine.Boissons.nom(r.items) + ', ' + racine.Boissons.detail(r.items)) + '</button></div>').join('');
+/* o.ecrire : le champ du total est ouvert. o.boissons : celles qui reviennent. */
 function boire(J, o) {
   const x = J.eau, quand = J.auj ? 'aujourd\'hui' : 'ce jour-là', L = t => litres(t) + ' litre' + (t >= 1950 ? 's' : ''), detail = L(x.base) + ' pour la journée' + (x.sueur ? ', plus ' + L(x.sueur) + ' pour la sueur de tes séances' : '') + '.';
   if (J.futur) return '<div class="titre-l"><h2>Boire</h2><span class="val"><b>' + litres(x.cible) + '</b> L</span></div><p class="doux">' + detail + '</p>' + Pr.pourquoiEau(J, o.q);
   const dire = { vide: 'Rien de noté ' + quand + '. Vise environ ' + L(x.cible) + ' : ' + detail.charAt(0).toLowerCase() + detail.slice(1), encours: 'Encore environ ' + L(Math.max(100, x.reste)) + ' d\'ici ce soir, à ta soif.', ok: 'C\'est suffisant. Repère : ' + detail.charAt(0).toLowerCase() + detail.slice(1), juste: 'Un peu juste : ' + L(x.reste) + ' sous ton repère.' + (J.auj ? ' Bois un verre, puis reprends dès le réveil.' : ''), manque: 'Trop peu : ' + L(x.reste) + ' sous ton repère.' + (J.auj ? ' Ne rattrape pas tout ce soir : reprends dès le réveil.' : ''), trop: 'C\'est bien plus que ton repère. Bois à ta soif : trop d\'eau dilue le sodium du sang.' }[x.etat];
-  const de = x.repas && x.bu ? (x.tout ? '' : x.dit ? 'Dont ' + bus(x.repas) + ' L avec tes repas et tes séances.' : 'Compté d\'après tes repas et tes séances. Ajoute ce que tu as bu à côté.') : '';
-  const plus = '<div class="bidons" role="group" aria-label="Ajouter ce que tu as bu">' + BIDONS.map(([v, t]) => '<button class="btn creux" type="button" data-a="eau-plus" data-v="' + v + '">+ ' + t + '</button>').join('') + '</div>';
+  const de = x.repas && x.bu ? (x.tout ? '' : x.dit || x.seules ? 'Dont ' + bus(x.repas) + ' L avec tes repas et tes séances.' : 'Compté d\'après tes repas et tes séances. Ajoute ce que tu as bu à côté.') : '';
+  const plus = '<div class="bidons" role="group" aria-label="Ajouter de l\'eau">' + BIDONS.map(([v, t]) => '<button class="btn creux" type="button" data-a="eau-plus" data-v="' + v + '">+ ' + t + '</button>').join('') + '</div>';
   return '<div class="titre-l"><h2>Boire</h2><span class="val"><b>' + bus(x.bu) + '</b> / ' + litres(x.cible) + ' L</span></div><div class="fil"><i style="width:' + Math.min(100, x.bu / x.cible * 100).toFixed(0) + '%"></i></div><p>' + dire + (de ? ' <span class="doux">' + de + '</span>' : '') + '</p>' +
     (o.ecrire ? '<div class="eau-total"><label for="eau-total">En tout ' + quand + '</label><span class="qte"><input id="eau-total" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="' + (x.bu ? bus(x.bu) : '') + '"><span>L</span></span><button class="btn" type="button" data-a="eau-ok">Noter</button><button class="btn fin" type="button" data-a="eau-ouvrir">Annuler</button></div>' :
-      plus + '<button class="btn fin" type="button" data-a="eau-ouvrir" style="margin-left:-12px">' + (x.dit ? 'Corriger le total' : 'Écrire le total') + '</button>') + Pr.pourquoiEau(J, o.q);
+      plus + miennes(o.boissons) + '<div class="rang" style="margin-left:-12px;gap:0 6px"><button class="btn fin" type="button" data-a="autre-boisson">Autre boisson</button><button class="btn fin" type="button" data-a="eau-ouvrir">' + (x.dit ? 'Corriger le total' : 'Écrire le total') + '</button></div>') + bues(J.boissons || []) + Pr.pourquoiEau(J, o.q);
 }
 const clesCuve = G => { const e = new Set(G.repas.map(r => r.etat)); return (e.has('note') ? '<span class="k1"><i></i>Mangé</span>' : '') + (e.has('prevu') ? '<span class="k2"><i></i>À manger</span>' : '') + (e.has('suppose') ? '<span class="k3"><i></i>Pas noté, supposé pris</span>' : '') + '<span>Disques : grammes de glucides</span>'; };
 
@@ -91,7 +94,7 @@ function seance(s, J, K, G, o) {
   }
   if (p.etat === 'trop') dit('Pendant :', 'plus que ce que l\'intestin absorbe d\'habitude. Si ton ventre a suivi, monte ta tolérance dans le profil.');
   if (p.etat === 'rien' && s.min >= 45 && !J.passe) dit('Pendant :', 'bois ' + p.mlh + ' ml par heure si tu as soif.');
-  if (['avenir', 'encours'].includes(r.etat) && s.statut !== 'faite' && !J.passe || r.etat === 'encours') dit('Après :', (r.etat === 'encours' ? 'encore ' + r.manque + ' g de glucides' + (r.manqueP ? ' et ' + r.manqueP + ' g de protéines' : '') : r.cible + ' g de glucides et ' + r.prot + ' g de protéines') + ' avant ' + rond(r.a) + '.' + (r.urgent ? ' La séance suivante arrive vite, ne traîne pas.' : ''));
+  if (['avenir', 'encours'].includes(r.etat) && s.statut !== 'faite' && !J.passe || r.etat === 'encours') dit('Après :', (r.etat === 'encours' ? 'encore ' + [r.manque >= 3 || !r.manqueP ? r.manque + ' g de glucides' : '', r.manqueP ? r.manqueP + ' g de protéines' : ''].filter(Boolean).join(' et ') : r.cible + ' g de glucides et ' + r.prot + ' g de protéines') + ' avant ' + rond(r.a) + '.' + (r.urgent ? ' La séance suivante arrive vite, ne traîne pas.' : ''));
   if (['manque', 'juste'].includes(r.etat)) dit('Après :', 'il manquait ' + [r.manque >= 8 ? r.manque + ' g de glucides' : '', r.manqueP >= 4 ? r.manqueP + ' g de protéines' : ''].filter(Boolean).join(' et ') + '.');
   if (g) L.push('<p class="doux">' + pc(g.depart.j) + ' % de réserve dans les jambes au départ, ' + pc(g.arrivee.j) + ' % à l\'arrivée. ' + nb(s.a.glu) + ' g de glucides ' + (s.statut === 'faite' ? 'brûlés' : 'à brûler') + '.</p>');
   const dite = s.sport === 'muscu' && o.muscu ? o.muscu(s) : '', dire = T.mobile && s.sport === 'muscu' && s.statut === 'faite' && s.strava && !dite ? '<div class="question"><p>Dis tes séries : elles nourrissent tes courbes de muscu.</p><button class="btn creux" type="button" data-a="m-corriger" data-id="' + esc(s.strava) + '">Dire mes séries</button></div>' : ''; if (dite) L.unshift('<p>' + dite + ' <a href="#muscu-seances">Voir la séance</a></p>');
@@ -113,7 +116,7 @@ function seances(J, K, G, o) {
 
 /* ───────── Jour : repas ───────── */
 const code = n => '<span class="code ' + n + '"><i></i>' + { bas: 'Bas', moyen: 'Moyen', haut: 'Haut' }[n] + '</span>';
-const resume = l => l.map(i => esc(i.nom) + ' ' + (typeof i.qte === 'number' ? '× ' + nb(i.qte, 1) : nb(i.g) + ' g')).join(', ');
+const resume = l => l.map(i => esc(i.nom) + ' ' + (typeof i.qte === 'number' ? '× ' + nb(i.qte, 1) : nb(i.g) + (racine.Boissons.enMl(i) ? ' ml' : ' g'))).join(', ');
 function assiette(x, o, q) {
   const cible = { G: Math.max(0, x.vise - (x.note ? x.mange.G : 0)), P: Math.max(0, x.P - (x.note ? x.mange.P : 0)), L: Math.max(0, x.L - (x.note ? x.mange.L : 0)) };
   const p = A.composer(x.id, cible, o.rang, o.base, { vege: o.vege }); if (!p) return '';

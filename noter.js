@@ -4,13 +4,13 @@
    Les lignes d'un repas (quantité, cuit ou cru, portions) servent aussi à « Raconte ta journée » (recit.js). */
 (function (racine) {
 'use strict';
-const S = racine.Saisie, D = racine.Donnees, T = D.SRC, M = racine.Moteur, V = racine.Vues, { esc } = racine.Graphes, { enMin, hhmm, NOMS, ORDRE } = racine.Calcul;
+const S = racine.Saisie, D = racine.Donnees, T = D.SRC, M = racine.Moteur, V = racine.Vues, B = racine.Boissons, { esc } = racine.Graphes, { enMin, hhmm, NOMS, ORDRE } = racine.Calcul;
 const vide = () => ({ recherche: '', texte: '', items: [], perdus: [], id: null, type: 'petitdej', seance: null, hm: null, date: null, cree: null });
 const croix = '<svg class="picto" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const CRAYON = '<svg class="picto" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM13.8 7.2l3 3"/></svg>';
 const parUnite = i => typeof i.qte === 'number', virgule = x => String(x).replace('.', ',');
 const FERMES = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed']; // Claude refusé pour toute la visite
-const HABITUDES = { petitdej: ['32140', '7007', '13005', '19041', '19724', '31008'], collation: ['13005', '23200', '19593', '13187'], dejeuner: ['9811', '9104', '36018', '20351', '17270', '13005'], gouter: ['13005', '23200', '7007', '19593', '31113'], diner: ['9811', '9104', '25996', '20030', '17270', '19593'], pendant: [] };
+const HABITUDES = { petitdej: ['32140', '7007', '13005', '19041', '19724', '31008'], collation: ['13005', '23200', '19593', '13187'], dejeuner: ['9811', '9104', '36018', '20351', '17270', '13005'], gouter: ['13005', '23200', '7007', '19593', '31113'], diner: ['9811', '9104', '25996', '20030', '17270', '19593'], pendant: [], boisson: ['76049', '2016', '18018', '2070', '18004'] };
 
 const puce = (a, d, t, plus = '') => '<button class="puce" type="button" data-a="' + a + '" ' + d + plus + '>' + t + '</button>';
 const nomDe = a => (a.marque ? a.marque + ' ' : '') + a.nom, moyen = i => /^xx-/.test(i.code || ''); // moyen : produit sans marque, valeurs médianes
@@ -100,7 +100,7 @@ function editeur(alim, etat, habitudes) {
     const portions = court && !i.estime && !i.defaut ? '' : U ? [1, 2, 3, 4].map(v => puce(x + 'portion', d + ' data-v="' + v + '"', String(v), ' aria-label="' + v + ' × ' + esc(i.nom) + '" aria-pressed="' + (i.qte === v) + '"')).join('') : a ? alim.unites(a).slice(0, 4).map(([l, g]) => puce(x + 'portion', d + ' data-v="' + g + '"', esc(l), ' aria-pressed="' + (i.g === g) + '"')).join('') : '';
     const g = i.etiquette && r == null ? puce('garder', d, 'Garder ce produit') : '';
     const deplie = ouvert === lieu(r, n);
-    return '<div class="ligne"><div><button class="nom" type="button" data-a="' + x + 'changer" ' + d + ' aria-expanded="' + deplie + '" aria-label="' + esc(nomDe(i)) + '. Changer d\'aliment">' + esc(nomDe(i)) + CRAYON + '</button>' + (moyen(i) ? ' <span class="estime">valeurs moyennes</span>' : i.vu ? ' <span class="estime">' + (i.oeil && !U && Math.abs(Math.log(i.g / i.oeil.g)) > 0.1 ? 'la photo voyait ' + V.nb(i.oeil.g) + ' g' : i.vu === 'photo' ? 'vu sur la photo' : 'quantité vue sur la photo') + '</span>' : i.habituel ? ' <span class="estime">ta quantité habituelle</span>' : i.estime ? ' <span class="estime">quantité estimée</span>' : '') + (i.loin && (i.dit || i.oeil) && !S.memeNom(i.dit || i.oeil.n, i.nom) ? '<p class="pour">pour « ' + esc((i.dit || i.oeil.n).replace(/\bpatee\b/g, 'pâté')) + ' »</p>' : '') + '<p id="' + k + 'l-' + n + '">' + detail(i) + apres(i) + '</p></div><div class="qte"><input id="' + k + 'q-' + n + '" ' + d + ' inputmode="decimal" aria-label="Quantité de ' + esc(i.nom) + '" value="' + (U ? virgule(i.qte) : i.g) + '"><span>' + (U ? '×' : 'g') + '</span></div><button class="ote" type="button" data-a="' + x + 'oter" ' + d + ' data-v="' + n + '" aria-label="Retirer ' + esc(i.nom) + '">' + croix + '</button>' + (bascule || portions || g ? '<div class="puces">' + (bascule ? '<span class="bascule" role="group" aria-label="Comment c\'est pesé">' + bascule + '</span>' : '') + portions + g + '</div>' : '') + (deplie ? panneau(i.dit || (i.oeil || {}).n || i.nom, x + 'changer-ok', d, i.src + i.code) : '') + '</div>';
+    return '<div class="ligne"><div><button class="nom" type="button" data-a="' + x + 'changer" ' + d + ' aria-expanded="' + deplie + '" aria-label="' + esc(nomDe(i)) + '. Changer d\'aliment">' + esc(nomDe(i)) + CRAYON + '</button>' + (moyen(i) ? ' <span class="estime">valeurs moyennes</span>' : i.vu ? ' <span class="estime">' + (i.oeil && !U && Math.abs(Math.log(i.g / i.oeil.g)) > 0.1 ? 'la photo voyait ' + V.nb(i.oeil.g) + ' g' : i.vu === 'photo' ? 'vu sur la photo' : 'quantité vue sur la photo') + '</span>' : i.habituel ? ' <span class="estime">ta quantité habituelle</span>' : i.estime ? ' <span class="estime">quantité estimée</span>' : '') + (i.loin && (i.dit || i.oeil) && !S.memeNom(i.dit || i.oeil.n, i.nom) ? '<p class="pour">pour « ' + esc((i.dit || i.oeil.n).replace(/\bpatee\b/g, 'pâté')) + ' »</p>' : '') + '<p id="' + k + 'l-' + n + '">' + detail(i) + apres(i) + '</p></div><div class="qte"><input id="' + k + 'q-' + n + '" ' + d + ' inputmode="decimal" aria-label="Quantité de ' + esc(i.nom) + '" value="' + (U ? virgule(i.qte) : i.g) + '"><span>' + (U ? '×' : B.enMl(i) ? 'ml' : 'g') + '</span></div><button class="ote" type="button" data-a="' + x + 'oter" ' + d + ' data-v="' + n + '" aria-label="Retirer ' + esc(i.nom) + '">' + croix + '</button>' + (bascule || portions || g ? '<div class="puces">' + (bascule ? '<span class="bascule" role="group" aria-label="Comment c\'est pesé">' + bascule + '</span>' : '') + portions + g + '</div>' : '') + (deplie ? panneau(i.dit || (i.oeil || {}).n || i.nom, x + 'changer-ok', d, i.src + i.code) : '') + '</div>';
   }).join('');
   const deplier = (r, n) => { ouvert = ouvert === lieu(r, n) ? '' : lieu(r, n); }, replier = () => { ouvert = ''; };
   /* Une quantité tapée : la ligne se recalcule sans que le champ perde la main. */
@@ -120,7 +120,7 @@ function creer(o) {
   /* ───────── Ouvrir ───────── */
   const creneauDuMoment = () => { const t = etat.now, H = K().H, l = [['petitdej', (H.petitdej + H.dejeuner) / 2 - 45], ['collation', H.dejeuner - 60], ['dejeuner', (H.dejeuner + H.gouter) / 2], ['gouter', H.diner - 75], ['diner', 1441]]; return l.find(x => t < x[1])[0]; };
   function heureAuto() { // tant qu'on n'a pas touché l'heure : maintenant si c'est le bon moment, sinon l'heure du repas
-    const x = f(), J = K().jour(x.date); if (x.type === 'pendant') { const s = J.seances.find(s => s.id === x.seance); return s ? s.debut + s.min / 2 : 720; }
+    const x = f(), J = K().jour(x.date); if (x.type === 'pendant') { const s = J.seances.find(s => s.id === x.seance); return s ? s.debut + s.min / 2 : 720; } if (x.type === 'boisson') return x.date === etat.auj ? etat.now : K().H.gouter;
     const c = J.creneaux.find(y => y.id === x.type), h = c ? c.h : K().H[x.type]; return x.date === etat.auj && Math.abs(etat.now - h) < 95 ? etat.now : h;
   }
   function ouvrir(p = {}) {
@@ -132,10 +132,10 @@ function creer(o) {
   function rFeuille() {
     const x = f(), J = K().jour(x.date), rel = V.relatif(x.date, etat.auj);
     $('f-titre').textContent = (x.id ? 'Modifier' : 'Noter') + (x.date === etat.auj ? '' : ', ' + (rel ? rel.toLowerCase() : V.jourCourt(x.date)));
-    $('f-modes').hidden = !!x.id; $('f-types').innerHTML = ORDRE.map(t => '<button class="puce" type="button" data-a="f-type" data-v="' + t + '" aria-pressed="' + (x.type === t) + '">' + NOMS[t] + '</button>').join('') + J.seances.map(s => '<button class="puce" type="button" data-a="f-type" data-v="pendant" data-id="' + esc(s.id) + '" aria-pressed="' + (x.type === 'pendant' && x.seance === s.id) + '">Pendant : ' + esc(s.nom.length > 26 ? s.nom.slice(0, 25) + '…' : s.nom) + '</button>').join('');
+    $('f-modes').hidden = !!x.id; $('f-types').innerHTML = ORDRE.concat('boisson').map(t => '<button class="puce" type="button" data-a="f-type" data-v="' + t + '" aria-pressed="' + (x.type === t) + '">' + NOMS[t] + '</button>').join('') + J.seances.map(s => '<button class="puce" type="button" data-a="f-type" data-v="pendant" data-id="' + esc(s.id) + '" aria-pressed="' + (x.type === 'pendant' && x.seance === s.id) + '">Pendant : ' + esc(s.nom.length > 26 ? s.nom.slice(0, 25) + '…' : s.nom) + '</button>').join('');
     $('f-heure').value = x.hm || hhmm(heureAuto()); $('f-heure').closest('.champ').hidden = x.type === 'pendant';
     if ($('f-texte').value !== x.texte) $('f-texte').value = x.texte; if ($('f-cherche').value !== x.recherche) $('f-cherche').value = x.recherche;
-    $('f-texte').placeholder = x.type === 'pendant' ? '2 gels, un bidon, une banane' : '250 g de pâtes cuites, un yaourt 125 g, une banane';
+    $('f-texte').placeholder = x.type === 'boisson' ? 'une bouteille de Saint-Yorre avec un tiers de jus de raisin' : x.type === 'pendant' ? '2 gels, un bidon, une banane' : '250 g de pâtes cuites, un yaourt 125 g, une banane';
     $('f-photo-l').hidden = !lirePhoto() && !T.photoPrise; if (claude && claude.types) $('f-photo').accept = claude.types; $('f-micro').hidden = !dictee;
     $('f-suppr').hidden = !x.id; rPhotos(); rLire(); rRapide(); rResultats(); rLignes(); centrer();
   }
@@ -143,12 +143,12 @@ function creer(o) {
   /* ───────── Décrire, dicter, photographier ───────── */
   const info = t => { message = t || ''; rLire(); };
   function lireTexte() { lu = f().texte.trim() ? S.comprendre(f().texte, alim, etat.mesProduits, usuels()) : { bouts: [], lignes: [], inconnus: [], choix: [] }; }
-  const dit = i => (parUnite(i) ? virgule(i.qte) + ' × ' + esc(nomDe(i)) : V.nb(i.g) + ' g ' + (/^(?:[aeiouœéèêâîôû]|hu[iî]|herb)/i.test(i.nom) ? 'd\'' : 'de ') + esc(i.nom.charAt(0).toLowerCase() + i.nom.slice(1))) + (moyen(i) ? ' (valeurs moyennes)' : i.estime ? ' (portion habituelle)' : '');
+  const dit = i => (parUnite(i) ? virgule(i.qte) + ' × ' + esc(nomDe(i)) : B.enMl(i) ? V.nb(i.g) + ' ml ' + (/^[aeiouéê]/i.test(i.nom) ? 'd\'' : 'de ') + esc(B.bas(i.nom)) : V.nb(i.g) + ' g ' + (/^(?:[aeiouœéèêâîôû]|hu[iî]|herb)/i.test(i.nom) ? 'd\'' : 'de ') + esc(i.nom.charAt(0).toLowerCase() + i.nom.slice(1))) + (moyen(i) ? ' (valeurs moyennes)' : i.estime ? ' (portion habituelle)' : '');
   /* Un seul bouton : « Ajouter » quand la liste est claire, « Lire » quand Claude doit regarder. */
   function rLire() {
     if (stop) return; const n = photos.length, l = lu.lignes, reste = lu.inconnus, choix = n ? [] : lu.choix, seul = !(claude && claude.texte), tout = !n && (l.length > 0 || seul && reste.length > 0) && (!reste.length || seul), b = $('f-lire');
-    b.textContent = tout ? 'Ajouter au repas' : n ? (n > 1 ? 'Lire les photos' : 'Lire la photo') : 'Lire avec Claude'; b.hidden = !n && !l.length && (seul ? !reste.length : choix.length > 0 && !reste.length);
-    $('f-label').textContent = n ? 'Donne les quantités que tu connais' : 'Qu\'est-ce que tu as ' + (f().type === 'pendant' ? 'pris' : 'mangé') + ' ?';
+    b.textContent = tout ? (f().type === 'boisson' ? 'Ajouter' : 'Ajouter au repas') : n ? (n > 1 ? 'Lire les photos' : 'Lire la photo') : 'Lire avec Claude'; b.hidden = !n && !l.length && (seul ? !reste.length : choix.length > 0 && !reste.length);
+    $('f-label').textContent = n ? 'Donne les quantités que tu connais' : 'Qu\'est-ce que tu as ' + ({ pendant: 'pris', boisson: 'bu' }[f().type] || 'mangé') + ' ?';
     const t = message ? esc(message) : l.length && !n ? 'Compris : ' + l.map(dit).join(' ; ') + '.' + (reste.length ? (seul ? ' À choisir ensuite : ' : ' À lire par Claude : ') + esc(reste.join(', ')) + '.' : '') : n ? 'Claude regarde la photo quand tu touches « Lire ». ' + (T.photoPrise ? 'Elle reste sur ton téléphone.' : 'Elle n\'est pas gardée.') : seul && reste.length ? 'Je ne connais pas « ' + esc(reste.join(', ')) + ' ». Ajoute-le, puis choisis le plus proche.' : '';
     $('f-info').innerHTML = t; $('f-info').hidden = !t; $('f-choix').hidden = !choix.length; if (!choix.length) $('f-choix').innerHTML = '';
     else { const vus = frequents(), rang = a => -(vus.get(a.src + a.code) || 0); $('f-choix').innerHTML = choix.map((c, k) => { const memes = new Set(c.options.map(([a]) => a.marque || '')).size === 1; return '<p class="petit-titre">Choisis pour « ' + esc(c.texte) + ' »</p><div class="puces">' + c.options.map((y, j) => [y, j]).sort((a, z) => rang(a[0][0]) - rang(z[0][0])).map(([[a, q], j]) => puce('choisir', 'data-c="' + k + '" data-v="' + j + '"', esc(memes ? a.nom : nomDe(a)) + ', ' + V.nb(alim.ligne(a, q).G) + ' g')).join('') + puce('choisir', 'data-c="' + k + '" data-v=""', 'Autre') + '</div>'; }).join(''); }
@@ -206,11 +206,11 @@ function creer(o) {
     const n = new Map(); for (const r of memes) for (const i of r.items) if (i.code) { const k = i.src + i.code; n.set(k, { i, n: ((n.get(k) || {}).n || 0) + 1 }); }
     let al = [...n.values()].sort((a, b) => b.n - a.n).slice(0, 8).map(y => ({ src: y.i.src, code: y.i.code, nom: nomDe(y.i) }));
     if (al.length < 4) {
-      const u = usuels(), ef = x.type === 'pendant' ? [u.gel, u.bidon].concat(['xx-gel', 'xx-boisson', 'mz-40', 'ma-100', 'ov-energix', 'ov-pate'].map(c => alim.un('produit', c))) : HABITUDES[x.type].map(c => alim.un('ciqual', c));
+      const u = usuels(), ef = x.type === 'pendant' ? [u.gel, u.bidon].concat(['xx-gel', 'xx-boisson', 'mz-40', 'ma-100', 'ov-energix', 'ov-pate'].map(c => alim.un('produit', c))) : HABITUDES[x.type].map(c => alim.un('ciqual', c)).concat(x.type === 'boisson' ? [u.bidon || alim.un('produit', 'xx-boisson')] : []);
       for (const a of ef) if (a && !al.some(y => y.code === a.code)) al.push({ src: a.src, code: a.code, nom: nomDe(a) }); al = al.slice(0, 8);
     }
     const marques = x.type === 'pendant' ? [...new Set(etat.produits.map(p => p.m).filter(m => m !== 'Maison'))].sort((a, b) => a.localeCompare(b, 'fr')) : [];
-    $('f-rapide').innerHTML = (rep.length && !x.items.length ? '<p class="petit-titre">Reprendre un repas</p><div class="puces" style="margin-bottom:14px">' + rep.map(r => puce('reprendre', 'data-id="' + esc(r.id) + '"', V.resume(r.items.slice(0, 4)) + (r.items.length > 4 ? '…' : '') + ' (' + V.nb(M.total(r.items).G) + ' g)')).join('') + '</div>' : '') +
+    $('f-rapide').innerHTML = (rep.length && !x.items.length ? '<p class="petit-titre">Reprendre ' + (x.type === 'boisson' ? 'une boisson' : 'un repas') + '</p><div class="puces" style="margin-bottom:14px">' + rep.map(r => puce('reprendre', 'data-id="' + esc(r.id) + '"', V.resume(r.items.slice(0, 4)) + (r.items.length > 4 ? '…' : '') + ' (' + V.nb(M.total(r.items).G) + ' g)')).join('') + '</div>' : '') +
       (al.length ? '<div class="puces' + (x.items.length ? ' defile' : '') + '">' + al.map(a => puce('ajouter', 'data-src="' + a.src + '" data-v="' + esc(a.code) + '"', esc(a.nom))).join('') + '</div>' : '') +
       (marques.length ? '<div class="champ" style="margin-top:14px;max-width:340px"><label for="f-marque">Voir une marque</label><select id="f-marque"><option value="">' + marques.length + ' marques</option>' + marques.map(m => '<option>' + esc(m) + '</option>').join('') + '</select></div>' : '');
   }
@@ -224,11 +224,11 @@ function creer(o) {
   }
 
   /* ───────── Les lignes du repas ───────── */
-  function rLignes() { const L = f().items, P = f().perdus || []; $('f-lignes').innerHTML = L.length || P.length ? '<h3>Ton repas</h3>' + E.html(L) + E.perdus(P) : ''; rQuestion(); rTotal(); }
+  function rLignes() { const L = f().items, P = f().perdus || []; $('f-lignes').innerHTML = L.length || P.length ? '<h3>' + (f().type === 'boisson' ? 'Ta boisson' : 'Ton repas') + '</h3>' + E.html(L) + E.perdus(P) : ''; rQuestion(); rTotal(); }
   function rTotal() {
     const x = f(), t = M.total(photos.length ? x.items : x.items.concat(lu.lignes)), J = K().jour(x.date); $('f-total').textContent = V.nb(t.G) + ' g de glucides';
     let c = null; if (x.type === 'pendant') { const s = J.seances.find(s => s.id === x.seance); c = s ? { G: s.pendant.cible, m: s.pendant.repas.filter(r => r.id !== x.id).reduce((a, r) => a + M.total(r.items).G, 0) } : null; } else { const y = J.creneaux.find(y => y.id === x.type); c = y ? { G: y.vise, m: y.repas.filter(r => r.id !== x.id).reduce((a, r) => a + M.total(r.items || []).G, 0) } : null; }
-    const r = c ? Math.round(c.G - c.m - t.G) : null; $('f-reste').textContent = V.nb(t.P) + ' g de protéines, ' + V.nb(t.k) + ' kcal. ' + (r == null ? '' : r > 7 ? 'Il manque ' + r + ' g pour la cible.' : c.G > 0 ? 'La cible est atteinte.' : '');
+    const r = c ? Math.round(c.G - c.m - t.G) : null; const ml = x.type === 'boisson' ? B.volume(x.items.concat(photos.length ? [] : lu.lignes)) : 0; $('f-reste').textContent = (ml ? B.mesure(ml) + ', ' : V.nb(t.P) + ' g de protéines, ') + V.nb(t.k) + ' kcal. ' + (r == null ? '' : r > 7 ? 'Il manque ' + r + ' g pour la cible.' : c.G > 0 ? 'La cible est atteinte.' : '');
   }
   const entrer = (a, q) => ({ ...alim.ligne(a, q), defaut: true });
   function ajouter(a) { if (!a) return; const u = alim.unites(a)[0]; f().items.push(entrer(a, u ? u[1] : 100)); f().recherche = ''; $('f-cherche').value = ''; rResultats(); rRapide(); rLignes(); $('f-lignes').lastElementChild.scrollIntoView({ block: 'nearest' }); }
@@ -244,7 +244,7 @@ function creer(o) {
     if (reste || !x.items.length) { info(!reste ? 'Ajoute au moins un aliment.' : lu.choix.length && !photos.length ? 'Il reste à choisir le produit pour ' + reste + '.' : 'Il reste ' + reste + ' : touche « ' + $('f-lire').textContent + ' », ou efface-' + (photos.length ? 'la.' : 'le.')); $('f-texte').scrollIntoView({ block: 'nearest' }); return; }
     ecarts(x.items, '', x.oeil); const id = x.id || x.nid || (x.nid = idNeuf('r')), avant = etat.repas.find(r => r.id === x.id), items = x.items.filter(i => i.g > 0 || i.qte > 0).map(propre);
     const doc = { date: x.date, type: x.type, seance: x.type === 'pendant' ? x.seance : null, hm: x.hm || hhmm(heureAuto()), items, ...(x.oeil || (avant && avant.oeil) ? { oeil: { ...((avant || {}).oeil || {}), ...(x.oeil || {}) } } : {}), cree: x.cree || new Date().toISOString(), maj: new Date().toISOString() };
-    o.fermer(); if (await ecrire('repas', id, doc)) { o.ui().f = vide(); bulle((x.type === 'pendant' ? 'Pendant la séance' : NOMS[x.type]) + ' : ' + V.nb(M.total(items).G) + ' g de glucides notés', () => ecrire('repas', id, avant || null)); }
+    o.fermer(); if (await ecrire('repas', id, doc)) { o.ui().f = vide(); bulle(x.type === 'boisson' ? B.nom(items) + ' : ' + B.detail(items) : (x.type === 'pendant' ? 'Pendant la séance' : NOMS[x.type]) + ' : ' + V.nb(M.total(items).G) + ' g de glucides notés', () => ecrire('repas', id, avant || null)); }
     else { o.ui().f = x; ouvrir(x); }
   }
 

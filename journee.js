@@ -263,7 +263,7 @@ function lire(texte, o) {
     const x = s.m, tx = s.bouts.join(', '); if (x.tard) { if (tx) sur = false; continue; }
     if (x.rel === 'nage' && (/\d{2}/.test(tx) || !tx)) { if (!tx) continue; const l = trouver({ sport: 'natation' }); if (l.length === 1) nages.push({ seance: l[0].id, texte: tx }); else sur = false; continue; }
     if (x.rel === 'nage') { x.rel = 'apres'; x.sport = 'natation'; sur = false; } // rien de nagé là-dedans : sans doute mangé après
-    const seance = x.rel ? trouver(x, true) : [], une = seance.length === 1 ? seance[0] : null, prevue = une && x.rel !== 'pendant' && x.min != null && Math.abs(x.min - une.debut) <= 45, r = { type: x.type || null, hm: x.min != null && !prevue ? hm(x.min) : null, dite: x.min != null, jour: o.veille ? 0 : x.jour || 0, seance: null, rel: x.rel, texte: tx }; // « avant le vélo de 14 h » : l'heure du vélo
+    const seance = x.rel ? trouver(x, true) : [], une = seance.length === 1 ? seance[0] : null, prevue = une && x.rel !== 'pendant' && x.min != null && Math.abs(x.min - une.debut) <= 45, r = { type: x.type || null, hm: x.min != null && !prevue ? hm(x.min) : null, dite: x.min != null, jour: o.veille ? 0 : x.jour || 0, seance: null, rel: x.rel, texte: tx, ...(!x.certain && x.rel !== 'pendant' && (x.rel || x.type !== 'petitdej') ? { libre: true } : {}) }; /* libre : aucun repas n'est nommé, une boisson seule n'en est pas un */ // « avant le vélo de 14 h » : l'heure du vélo
     if (/\b(?:avant|apres|pendant)\b/.test(plat(tx))) sur = false;
     if (x.rel === 'pendant') { r.type = 'pendant'; r.seance = une ? une.id : null; if (!une) r.choix = seance.map(y => y.id); r.hm = null; r.dite = true; }
     else {

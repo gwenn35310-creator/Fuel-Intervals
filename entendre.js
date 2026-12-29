@@ -65,7 +65,7 @@ const HOMOPHONES = [
 ];
 const appliquer = (t, L) => L.reduce((s, [r, par]) => s.replace(r, par), t);
 /* Remet une phrase dictée dans la forme attendue. Peut passer deux fois sans rien abîmer. */
-const redire = t => appliquer(appliquer(String(t).normalize('NFC').replace(/[’`´]/g, '\''), HOMOPHONES), REDIRE);
+const redire = t => { const n = String(t).normalize('NFC').replace(/[’`´]/g, '\''); return appliquer(appliquer(racine.Boissons ? racine.Boissons.redire(n) : n, HOMOPHONES), REDIRE); };
 
 /* ───────── Comment un mot s'entend ───────── */
 /* « ris », « riz » et « rit » donnent la même clé ; « kinoa » et « quinoa » aussi. m : sans accent, en minuscules. */

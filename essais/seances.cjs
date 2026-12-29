@@ -1,6 +1,6 @@
 // Ce que l'appli comprend d'une séance racontée : morceaux, effort, sensations, et le repas qui reste propre. Phrases dans phrases-seances.txt.
 const fs = require('fs'), R = __dirname + '/../'; globalThis.fetch = async u => { const t = fs.readFileSync(R + u, 'utf8'); return { ok: true, json: async () => JSON.parse(t), text: async () => t, body: null }; };
-for (const f of ['moteur', 'assiettes', 'donnees', 'nage', 'entendre', 'saisie', 'roles', 'journee', 'habitudes', 'fusion']) (0, eval)(fs.readFileSync(R + f + '.js', 'utf8'));
+for (const f of ['moteur', 'boissons', 'assiettes', 'donnees', 'nage', 'entendre', 'saisie', 'roles', 'journee', 'habitudes', 'fusion']) (0, eval)(fs.readFileSync(R + f + '.js', 'utf8'));
 const s = (id, sport, debut, min) => ({ id, sport, debut, fin: debut + min, min, faite: true }), JOURNEES = { deux: [s('A', 'course', 662, 37), s('B', 'course', 770, 35)], trois: [s('A', 'course', 735, 28), s('B', 'course', 795, 31), s('C', 'course', 880, 14)], fin: [s('A', 'course', 600, 60), s('B', 'course', 680, 12)], duo: [s('V', 'velo', 600, 90), s('C', 'course', 720, 40)], tri: [s('N', 'natation', 480, 55), s('V', 'velo', 700, 90), s('C', 'course', 1080, 50)], salle: [s('M', 'muscu', 600, 70), s('C', 'course', 1080, 45)], une: [s('B', 'course', 600, 60)] };
 (async () => {
   const al = Donnees.aliments(); await al.charger(); await al.completer(); let ok = 0, n = 0;
