@@ -4,15 +4,17 @@
 Une appli de nutrition et de musculation pour sports d'endurance, à installer sur le téléphone. On dit ce qu'on a mangé et bu (voix, clavier, photo). Elle lit les séances dans Intervals.icu et répond : est-ce suffisant avant, pendant et après l'entraînement ? Elle renvoie ensuite les totaux et les ressentis à Intervals.
 
 Elle existe en deux versions, avec le même code :
-- **téléphone** : ce dépôt, en ligne sur GitHub Pages. Gratuite, sans Claude, sauf avec une clé payante pour lire les photos.
+- **téléphone** : ce dépôt, en ligne sur GitHub Pages. Gratuite, sans Claude. Codes-barres lus sans clé ; plats et étiquettes lus par une IA que l'athlète relie : Groq (gratuite), OpenRouter (gratuite) ou Claude (payante).
 - **Claude** : la page « Ravito », privée. Claude y lit les photos et la voix. Ses données passent au téléphone par un fichier (Profil, « Enregistrer en fichier »).
 
 ## Avec quoi elle est codée
-HTML, CSS et JavaScript simples : ni framework, ni compilation, ni serveur. Données dans IndexedDB, hors ligne par service worker, voix par le navigateur, appels directs à l'API d'Intervals. Aliments : table Ciqual 2025 et 210 produits d'effort. Un script Python fabrique la page, les essais tournent avec Playwright.
+HTML, CSS et JavaScript simples : ni framework, ni compilation, ni serveur. Données dans IndexedDB, hors ligne par service worker, voix par le navigateur, appels directs à l'API d'Intervals. Aliments : table Ciqual 2025, 210 produits d'effort, et les produits scannés. Lecteur de codes-barres : `tiers/` (zxing-wasm, copié tel quel). Un script Python fabrique la page, les essais tournent avec Playwright.
 
 - `.js` à la racine : le code commun. Chaque fichier s'annonce en tête.
 - Comprendre une phrase, dans l'ordre : `entendre.js` (ce que la dictée déforme), `journee.js` (qui va dans quel repas), `saisie.js` (l'aliment et la quantité), `habitudes.js` (ce que l'athlète mange d'habitude).
-- `socle.js`, `intervals.js`, `ia.js`, `tel.js`, `tel.css` : seulement le téléphone.
+- `fusion.js` : le même repas dit en plusieurs fois, ou dit et photographié. Le dit l'emporte, la photo donne les quantités qui manquent, rien n'est doublé.
+- `scan.js` : le code-barres d'une photo, puis la fiche Open Food Facts. `ia.js` : la photo lue par l'IA reliée ; la consigne est courte, les aliments sont retrouvés sur place.
+- `socle.js`, `intervals.js`, `ia.js`, `scan.js`, `tel.js`, `tel.css` : seulement le téléphone.
 - `claude/index.html` et `claude/style.css` : la source des deux pages.
 - `index.html`, `style.css` et `sw.js` à la racine sont **fabriqués** : ne les modifie pas à la main.
 
@@ -31,22 +33,24 @@ cd essais && ./tout.sh
 
 ## Ce qui marche (29 décembre 2026)
 - Vérifié sur un vrai iPhone, avant le 29 décembre : installation, dictée, lien avec Intervals, lecture des séances, reprise des données par fichier.
-- Vérifié seulement en essai : envoi des totaux, de l'eau et des ressentis à Intervals, envoi d'une natation, photos lues avec une clé Claude, mise à jour, hors ligne.
+- Vérifié seulement en essai : envoi des totaux, de l'eau et des ressentis à Intervals, puis relecture de ce qui est arrivé (Profil, « Vérifier ce qui est arrivé ») ; envoi d'une natation ; codes-barres, plats et étiquettes lus par une IA (réponses jouées : aucune vraie clé essayée) ; mise à jour, hors ligne.
+- Codes-barres : 124 fiches sur 125 produits français donnent un aliment complet ; aucun faux code sur 90 images sans code.
 - Boire : repère du jour, boutons, total écrit ou dicté, moyenne de la semaine.
 - Voix sans Claude : `essais/comprendre.cjs` note des phrases dictées avec leur réponse attendue. Dernière mesure, sur 40 phrases bavardes jamais vues (série 9) : 31 entièrement justes à la première lecture, contre 6 avec le code du 28 décembre. Les phrases ratées sont ensuite corrigées et restent dans le banc : pour une nouvelle mesure honnête, écris-en de nouvelles. `essais/mots.cjs` garde aussi 823 aliments et plats dits seuls.
 - Mémoire : un aliment corrigé, ou choisi quand il n'est pas trouvé, revient avec les mêmes mots. Sans quantité, l'appli propose la médiane de l'athlète.
 - Limite connue : les séances venues de Strava arrivent vides dans l'API d'Intervals. L'appli demande alors ce que c'était, ou estime l'heure d'après les habitudes.
 
 ## Ce qui reste à faire
-1. Vérifier sur un vrai compte Intervals : les totaux, les ressentis, et l'eau (`hydrationVolume`, en litres d'après deux projets tiers).
+1. Vérifier sur un vrai compte Intervals : les totaux, les ressentis, et l'eau (`hydrationVolume`, en litres d'après des projets tiers). Et avec une vraie clé Groq : ce que l'IA reconnaît, et ses quantités.
+   Les IA gratuites changent leurs modèles et leurs limites : `LIBRES`, dans `ia.js`, date du 29 décembre 2026.
 2. Phrases que l'appli comprend mal chez son athlète : les réécrire sans rien de personnel dans `essais/phrases-repas.txt`, puis corriger la règle, pas la phrase.
-3. « Mes aliments » à partir de photos d'étiquettes : recopier les valeurs dans une liste, puis `node outils/mes-aliments.cjs liste.json mes-aliments.txt`. Le fichier s'ouvre dans le Profil, « Reprendre des données ». Il ne va pas dans le dépôt.
+3. « Mes aliments » : le code-barres fait le plus gros. Pour une liste d'étiquettes, recopier les valeurs dans une liste, puis `node outils/mes-aliments.cjs liste.json mes-aliments.txt`. Le fichier s'ouvre dans le Profil, « Reprendre des données ». Il ne va pas dans le dépôt.
 
 ## Règles
 - Dépôt public : jamais de donnée personnelle, de clé ni de vraie séance.
 - Tout en français, tutoiement, phrases courtes, pas d'emoji.
 - Toute valeur venue d'ailleurs passe par `esc()` ou `textContent`.
-- Aucun appel réseau hors `intervals.icu` et `api.anthropic.com` : la politique de sécurité de la page le bloque.
+- Aucun appel réseau hors `intervals.icu`, `world.openfoodfacts.org`, `api.groq.com`, `openrouter.ai` et `api.anthropic.com` : la politique de sécurité de la page le bloque (`CSP`, dans `outils/construire.py`).
 - Safari 16.4 au minimum : pas de `light-dark()` dans la page du téléphone (le script le remplace), pas de lookbehind.
 - Chaque chiffre affiché a sa source dans `preuves.js`. Ne cite rien que tu n'as pas vérifié.
 - Ne change ni l'identifiant du manifeste ni le nom de la base (`fuel-intervals`) : les téléphones perdraient leurs données.

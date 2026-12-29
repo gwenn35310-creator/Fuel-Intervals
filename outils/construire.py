@@ -11,7 +11,7 @@ import hashlib, json, pathlib, re, shutil, sys
 
 R = pathlib.Path(__file__).resolve().parent.parent
 COMMUNS = 'moteur nage coros assiettes calcul preuves graphes donnees vues exos strava muscu-dite muscu muscu-vues muscu-app entendre saisie habitudes fusion journee noter nage-app transfert recit app'.split()
-TELEPHONE = 'socle intervals ia tel'.split()
+TELEPHONE = 'socle intervals ia scan tel'.split()
 DONNEES = ['courants.json', 'produits.json', 'aliments.json']
 
 
@@ -31,7 +31,7 @@ def picto(d):
 MICRO = picto('<path d="M12 3.2a2.9 2.9 0 0 0-2.9 2.9v5.2a2.9 2.9 0 0 0 5.8 0V6.1A2.9 2.9 0 0 0 12 3.2zM6.3 11.2a5.7 5.7 0 0 0 11.4 0M12 16.9v3.6M9 20.5h6"/>')
 CAMERA = picto('<path d="M3.5 8.2h3.6l1.7-2.7h6.4l1.7 2.7h3.6v10.9h-17z"/><circle cx="12" cy="13.3" r="3.5"/>')
 CROIX = picto('<path d="M6 6l12 12M18 6L6 18"/>')
-CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'"
+CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'"
 CHAMP = 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"'
 
 TETE = f'''<meta charset="utf-8">
@@ -69,16 +69,18 @@ FENETRES = f'''<input type="file" id="t-camera" accept="image/*" capture="enviro
   <div class="d-pied"><button class="btn fin" type="button" id="tc-delier" data-a="t-cle-delier" style="justify-self:start" hidden>Délier</button><button class="btn" type="button" id="tc-ok" data-a="t-cle-ok" style="grid-column:2">Coller</button></div>
 </dialog>
 
-<!-- ───────── Photos lues par Claude ───────── -->
+<!-- ───────── Photos lues par une IA ───────── -->
 <dialog id="d-ia" aria-labelledby="ti-titre">
-  <div class="d-tete"><h2 id="ti-titre">Photos lues par Claude</h2><button type="button" data-a="fermer" aria-label="Fermer">{CROIX}</button></div>
+  <div class="d-tete"><h2 id="ti-titre">Lire tes photos</h2><button type="button" data-a="fermer" aria-label="Fermer">{CROIX}</button></div>
   <div class="d-corps">
-    <p>Claude reconnaît les aliments et lit les étiquettes. C'est facultatif et payant à la lecture, sans abonnement : ton abonnement Claude ne couvre pas cet usage.</p>
-    <ol class="etapes-i"><li><b class="num">1</b><span>Crée un compte sur <a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a> et mets-y un petit crédit.</span></li><li><b class="num">2</b><span>Fixe une limite de dépense par mois, puis crée une clé API.</span></li><li><b class="num">3</b><span>Colle-la ici.</span></li></ol>
-    <fieldset class="choix-modele"><legend>Quel modèle ?</legend>
-      <label class="coche petite"><input type="radio" name="ti-modele" value="claude-opus-5-6" checked> <span><b>Opus</b>, le plus fiable. Compte 5 à 10 centimes par photo.</span></label>
-      <label class="coche petite"><input type="radio" name="ti-modele" value="claude-haiku-5-5"> <span><b>Haiku</b>, bien moins cher : moins d'un demi-centime par photo. À vérifier davantage.</span></label></fieldset>
-    <div class="champ"><label for="ti-cle">Ta clé Claude</label><input id="ti-cle" {CHAMP} placeholder="sk-ant-…"></div>
+    <p>Une IA regarde ton plat, reconnaît les aliments et estime les quantités. Celle de <b>Groq</b> est gratuite, sans carte bancaire : 100 photos par jour.</p>
+    <ol class="etapes-i"><li><b class="num">1</b><span>Ouvre <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a> et connecte-toi avec Google ou GitHub.</span></li><li><b class="num">2</b><span>Touche <b>Create API Key</b>, donne-lui un nom, puis copie la clé.</span></li><li><b class="num">3</b><span>Reviens ici et colle-la.</span></li></ol>
+    <p class="info">La photo et ta phrase partent chez Groq pour être lues. Groq dit ne pas les garder, sauf pour dépanner son service ou vérifier un abus.</p>
+    <details><summary>Une autre IA</summary><p>Une clé <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a> marche aussi : gratuite, 50 photos par jour, mais certains de ses modèles peuvent apprendre de ce que tu envoies.</p><p>Une clé <a href="https://platform.claude.com/" target="_blank" rel="noopener">Claude</a> est payante à la lecture, et ton abonnement Claude ne la couvre pas.</p>
+    <fieldset class="choix-modele"><legend>Avec une clé Claude, quel modèle ?</legend>
+      <label class="coche petite"><input type="radio" name="ti-modele" value="claude-opus-5-6" checked> <span><b>Opus</b>, le plus fiable. Compte 2 à 5 centimes par photo.</span></label>
+      <label class="coche petite"><input type="radio" name="ti-modele" value="claude-haiku-5-5"> <span><b>Haiku</b>, bien moins cher : moins d'un demi-centime par photo. À vérifier davantage.</span></label></fieldset></details>
+    <div class="champ"><label for="ti-cle">Ta clé</label><input id="ti-cle" {CHAMP} placeholder="gsk_…"></div>
     <p class="info" id="ti-info" role="status"></p>
   </div>
   <div class="d-pied"><span></span><button class="btn" type="button" id="ti-ok" data-a="t-ia-ok">Coller</button></div>
@@ -99,7 +101,7 @@ FENETRES = f'''<input type="file" id="t-camera" accept="image/*" capture="enviro
 <!-- ───────── Une photo en grand ───────── -->
 <dialog id="d-photo" aria-labelledby="tp-titre">
   <div class="d-tete"><h2 id="tp-titre">Photo</h2><button type="button" data-a="t-photo-fermer" aria-label="Fermer">{CROIX}</button></div>
-  <div class="d-corps"><img id="tp-image" alt="Ton repas en photo"><div class="champ"><label for="tp-type">C'est mon</label><select id="tp-type"></select></div></div>
+  <div class="d-corps"><img id="tp-image" alt="Ton repas en photo"><div class="champ"><label for="tp-type">C'est mon</label><select id="tp-type"></select></div><button class="btn creux" type="button" id="tp-lire" data-a="t-photo-lire" hidden>Lire la photo</button></div>
   <div class="d-pied"><button class="btn fin" type="button" data-a="t-photo-oter" style="justify-self:start">Supprimer</button><button class="btn" type="button" data-a="t-photo-dire">{MICRO}Dire ce qu'il y a dedans</button></div>
 </dialog>
 
@@ -140,8 +142,8 @@ INDEX = [
     ("L'activité hors sport vient des calories actives de Coros, séances retirées : <b data-q=\"neat\">–</b> kcal.", "L'activité hors sport est estimée à 28 % du repos : <b data-q=\"neat\">–</b> kcal. Si tu marches beaucoup dans la journée, tu dépenses plus."),
     ("La natation vient de Strava quand Coros ne l'a pas. Strava n'en donne pas les calories : elles sont estimées d'après tes séries, ou d'après la distance si tu ne les décris pas.", "Strava interdit à Intervals de transmettre ses séances. L'appli n'en voit que l'heure, et te demande ce que c'était.</li>\n      <li>Une natation sans calories est estimée d'après tes séries, ou d'après la distance si tu ne les décris pas."),
     ("Si un mot lui échappe, Claude lit le message entier.", "Si un mot lui échappe, elle te le dit. Avec une clé Claude, il lit alors le message entier."),
-    ("Photo : Claude reconnaît l'aliment ou lit l'étiquette, mais il devine mal les quantités.", "Photo : elle reste sur ton téléphone pendant 90 jours, pour t'aider à dire ce que tu as mangé. Avec une clé Claude, il reconnaît l'aliment ou lit l'étiquette, mais il devine mal les quantités."),
-    ("Ce que tu écris passe donc avant ce qu'il devine. La photo n'est pas gardée.", "Ce que tu dis passe donc avant ce qu'il devine."),
+    ("Photo : Claude reconnaît l'aliment ou lit l'étiquette, mais il devine mal les quantités.", "Photo : elle reste sur ton téléphone pendant 90 jours. Un code-barres suffit à trouver le produit, dans Open Food Facts : compare avec l'emballage, des bénévoles remplissent ces fiches. Avec une IA reliée, l'appli reconnaît aussi les aliments d'un plat, mais elle devine mal les quantités."),
+    ("Ce que tu écris passe donc avant ce qu'il devine. La photo n'est pas gardée.", "Ce que tu dis passe donc avant ce qu'elle devine."),
     ('<h2>Hexis et Ravito, côté calcul</h2>', '<h2>Hexis et cette appli, côté calcul</h2>'),
     ('<th>Hexis</th><th>Ravito</th>', '<th>Hexis</th><th>Fuel Intervals</th>'),
     ('data-l="Ravito"', 'data-l="Fuel Intervals"', 5),
@@ -151,7 +153,8 @@ INDEX = [
     ('    <section><h2>Ce que tu notes</h2>', '''    <section><h2>Où vont tes données</h2><ul class="points">
       <li>Repas, photos, réglages et clés restent sur ton téléphone. L'appli n'a ni serveur, ni compte, ni mesure d'audience.</li>
       <li>Avec ta clé, elle parle directement à Intervals.icu : elle y lit tes séances, ton plan et ton poids, et y range tes totaux de repas et tes ressentis. Tu peux couper l'envoi dans le Profil.</li>
-      <li>Avec une clé Claude, la photo ou la phrase à lire part chez Anthropic. Sans elle, rien n'y va.</li>
+      <li>Un code-barres se lit sur ton téléphone. Seul son numéro part, chez Open Food Facts, pour trouver le produit.</li>
+      <li>Avec une IA reliée, la photo et ce que tu en dis partent chez elle : Groq, OpenRouter ou Anthropic, selon ta clé. Sans clé, rien n'y va.</li>
       <li>Téléphone perdu, données perdues : fais une sauvegarde de temps en temps, dans le Profil.</li></ul></section>
     <section><h2>Ce que tu notes</h2>'''),
 ]
@@ -178,7 +181,7 @@ def page():
 def scripts():
     l = ['socle'] + COMMUNS
     i = l.index('donnees') + 1
-    l[i:i] = ['intervals', 'ia']
+    l[i:i] = ['intervals', 'ia', 'scan']
     l.insert(l.index('app'), 'tel')
     return l
 
@@ -201,19 +204,29 @@ def feuille():
     return f'/* Fabriqué par outils/construire.py à partir de claude/style.css. */\n:root {{ {clair} }}\n@media (prefers-color-scheme: dark) {{ :root {{ {sombre} }} }}\n' + t.replace('/* Ravito. ', '/* Fuel Intervals. ')
 
 
+# chargés à la première utilisation : le SDK de Claude, le lecteur de codes-barres
+PLUS_TARD = ['claude-sdk.js', 'tiers/zxing.js', 'tiers/zxing.wasm']
+
+
 def principal():
     html = page()
     (R / 'index.html').write_text(html, encoding='utf8')
     (R / 'style.css').write_text(feuille(), encoding='utf8')
     fichiers = ['index.html', 'style.css', 'tel.css', 'polices/polices.css', 'manifest.webmanifest'] + [f + '.js' for f in scripts()] + DONNEES + sorted(str(p.relative_to(R)) for d in ('polices', 'icones') for p in (R / d).iterdir() if p.suffix in ('.woff2', '.svg', '.png'))
     h = hashlib.sha256()
-    for f in fichiers + ['outils/sw.modele.js', 'claude-sdk.js']:
+    for f in fichiers + ['outils/sw.modele.js'] + PLUS_TARD:
         h.update(f.encode() + (R / f).read_bytes())
     v = h.hexdigest()[:8]
     sw = (R / 'outils/sw.modele.js').read_text(encoding='utf8').replace('__VERSION__', v).replace('__FICHIERS__', json.dumps(['./'] + fichiers, ensure_ascii=False))
     (R / 'sw.js').write_text(sw, encoding='utf8')
     (R / 'index.html').write_text(html.replace('__VERSION__', v), encoding='utf8')
     print('version', v, ':', len(fichiers), 'fichiers')
+    if '--verifier' in sys.argv:  # avant la mise en ligne : aucun fichier oublié
+        d = pathlib.Path(sys.argv[sys.argv.index('--verifier') + 1])
+        absents = [f for f in fichiers + PLUS_TARD + ['sw.js'] if not (d / f).is_file()]
+        if absents:
+            sys.exit(f'Il manque dans {d} : ' + ', '.join(absents))
+        print('rien ne manque dans', d)
     if '--claude' in sys.argv:
         d = pathlib.Path(sys.argv[sys.argv.index('--claude') + 1])
         for f in [f + '.js' for f in COMMUNS] + DONNEES:

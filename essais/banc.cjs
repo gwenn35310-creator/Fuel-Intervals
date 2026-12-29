@@ -1,7 +1,7 @@
 // Banc d'essai de l'appli téléphone : vrai serveur local, vrai stockage du navigateur, faux Intervals, fausse API Claude, fausse reconnaissance vocale.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
-const APP = path.resolve(__dirname, '..'), CLE = 'cle0test0factice0abc';
-const T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const APP = process.env.APP || path.resolve(__dirname, '..'), CLE = 'cle0test0factice0abc';
+const T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 const dec = (j, n) => { const [a, m, d] = j.split('-').map(Number), x = new Date(Date.UTC(a, m - 1, d + n)); return x.toISOString().slice(0, 10); };
 /* Un athlète inventé, dans la forme de la documentation d'Intervals. */
 function monde(j = '2026-12-28') {

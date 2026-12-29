@@ -16,6 +16,8 @@ const REDIRE = [
   /* « entre 200 et 250 g », « 200 à 250 g », « 2 ou 3 biscuits » : le milieu */
   [re(DEBUT + 'entre (' + NBR + ') (?:grammes? |g )?et (' + NBR + ')(?= ?' + POIDS + ')'), (x, a, b, c) => milieu(b, c) ? a + milieu(b, c) : x], [re(DEBUT + '(\\d+) (?:à|a|-) (\\d+)(?= ?' + POIDS + ')'), (x, a, b, c) => +c > +b ? a + milieu(b, c) : x],
   [re(DEBUT + '(\\d+|' + Object.keys(PETITS).join('|') + ') ou (\\d+|' + Object.keys(PETITS).join('|') + ')(?= [a-zà-ÿœ]{2,})(?! (?:un|une|des|du|de)\\b)'), (x, a, b, c) => chiffre(c) - chiffre(b) > 0 && chiffre(c) <= 3 * chiffre(b) ? a + milieu(b, c) : x],
+  /* « deux de ces barres », « une de mes compotes » */
+  [re(DEBUT + '(\\d+|deux|trois|quatre|cinq|six) de (?:ces|mes|leurs) (?=[a-zà-ÿœ]{3,})'), (x, a, n) => a + n + ' '], [re(DEBUT + 'une? de (?:ces|mes) (barre|gel|compote|galette|banane|pomme|gourde|crêpe|tranche)s?(?![a-zà-ÿ])'), (x, a, n) => a + 'une ' + n],
   /* « 250 de riz » : des grammes */
   [re(DEBUT + '(\\d{2,4}) (?:de |d\')(?=[a-zà-ÿœ])(?!glucides|calories|watts|[ée]chauffement|crawl|dos|brasse|pull|jambes?|[ée]duc|retour|nage|souple|seuil|sprint|palmes|plaquettes|vite|m\\b|m[èe]tres?|papillon|battements|r[ée]cup)'), (x, a, n, i, s) => +n >= 20 && !/(?:litres?|\bl|cl|h|heures?|de|n[°o])$/i.test(s.slice(0, i + a.length).trim()) ? a + n + ' g de ' : x],
   /* « 2 fois 125 g » */

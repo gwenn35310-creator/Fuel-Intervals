@@ -1,6 +1,6 @@
 # Essais de l'appli téléphone
 
-Un vrai navigateur ouvre l'appli servie en local. Intervals, l'API Claude et la reconnaissance vocale sont joués ; l'athlète est inventé.
+Un vrai navigateur ouvre l'appli servie en local. Intervals, Open Food Facts, les IA et la reconnaissance vocale sont joués ; l'athlète est inventé.
 
 ```bash
 cd essais && ./tout.sh
@@ -12,7 +12,10 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 |---|---|
 | `accueil.cjs "iPhone 14"` | première ouverture, mauvaise clé puis bonne, reprise des données |
 | `parler.cjs simple\|cumul\|refus\|absent` | dictée, photo gardée, mélange des deux, envoi des totaux |
+| `scan.cjs` | vrais codes-barres, plat et étiquette lus par une IA gratuite, photo puis voix et voix puis photo, quota, hors ligne |
 | `ia.cjs` | clé Claude, photo et voix lues ensemble, pannes, étiquette |
+| `fusion.cjs`, `redit.cjs` | le même repas dit en plusieurs fois : complété, corrigé, jamais doublé |
+| `arrive.cjs` | ce qui est arrivé dans Intervals, relu et renvoyé s'il manque |
 | `comprendre.cjs [fichier]` | phrases dictées avec leur réponse attendue : `phrases-repas*.txt` |
 | `mots.cjs` | 823 aliments, plats et marques dits seuls, avec la réponse gardée dans `mots.txt` |
 | `eau.cjs`, `boire.cjs` | l'eau dite dans une phrase, les boutons, l'envoi |
@@ -24,4 +27,4 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `maj.cjs` | hors ligne, nouvelle version annoncée puis ouverte, données gardées |
 | `ecrans.cjs` | toutes les vues sur quatre tailles, clair et sombre |
 
-Ce qui ne se vérifie que sur un vrai téléphone : la dictée, l'installation et Safari.
+Ce qui ne se vérifie que sur un vrai téléphone : la dictée, l'installation et Safari. Avec une vraie clé : la qualité de ce qu'une IA reconnaît.

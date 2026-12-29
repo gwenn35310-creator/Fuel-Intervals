@@ -128,7 +128,7 @@ function rMethode() {
   const cap = M.capacites(K.q), v = { rmr: V.nb(K.q.rmr), neat: V.nb(K.q.neat), jambes: V.nb(cap.jambes), foie: V.nb(cap.foie) };
   for (const e of document.querySelectorAll('[data-q]')) e.textContent = v[e.dataset.q];
   const lis = l => l.map(([t, d]) => '<li><a href="https://doi.org/' + d + '">' + esc(t) + '</a></li>').join(''); if (!$('sources-m').children.length) $('sources-m').innerHTML = lis(SOURCES_M);
-  if (!$('sources').children.length) $('sources').innerHTML = Preuves.sources() + '<li>Hexis : <a href="https://roadmancycling.com/blog/hexis-review">test indépendant</a>, <a href="https://forum.intervals.icu/t/hexis-fuelling-plans-has-integrated-with-intervals-icu/78679">intégration à Intervals.icu</a></li><li>Aliments : <a href="https://ciqual.anses.fr/">table Ciqual 2025</a>, Anses, licence ouverte Etalab</li><li>Produits d\'effort : <a href="https://fr.openfoodfacts.org/">Open Food Facts</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/">licence ODbL</a>, copie du 27 décembre 2026, et <a href="https://www.overstims.com/">overstims.com</a></li>';
+  if (!$('sources').children.length) $('sources').innerHTML = Preuves.sources() + '<li>Hexis : <a href="https://roadmancycling.com/blog/hexis-review">test indépendant</a>, <a href="https://forum.intervals.icu/t/hexis-fuelling-plans-has-integrated-with-intervals-icu/78679">intégration à Intervals.icu</a></li><li>Aliments : <a href="https://ciqual.anses.fr/">table Ciqual 2025</a>, Anses, licence ouverte Etalab</li><li>Produits d\'effort : <a href="https://fr.openfoodfacts.org/">Open Food Facts</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/">licence ODbL</a>, copie du 27 décembre 2026, et <a href="https://www.overstims.com/">overstims.com</a></li>' + (T.regarder ? '<li>Codes-barres : fiches lues à chaque scan dans <a href="https://fr.openfoodfacts.org/">Open Food Facts</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/">licence ODbL</a></li>' : '');
 }
 
 /* ───────── Messages ───────── */
@@ -144,7 +144,7 @@ async function copier(t, ok) { try { await navigator.clipboard.writeText(t); bul
 /* ───────── Feuille « Noter » : noter.js ───────── */
 const f = () => ui.f, idNeuf = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const N = Noter.creer({ $, etat, ui: () => ui, alim, habitudes: HA, lecteur, K: () => K, ecrire, bulle, idNeuf, nu: d => nu(d), fermer: () => fermer() }), ouvrir = N.ouvrir;
-const RE = Recit.creer({ $, etat, ui: () => ui, alim, habitudes: HA, lecteur, K: () => K, ecrire, completer: (...a) => completer(...a), bulle, idNeuf, nu: d => nu(d), stock, fermer: () => fermer(), local: (k, v) => v === undefined ? lireLocal(k) : ecrireLocal(k, v) });
+const RE = Recit.creer({ $, etat, ui: () => ui, alim, fiche: g => N.fiche.ouvrir(g), habitudes: HA, lecteur, K: () => K, ecrire, completer: (...a) => completer(...a), bulle, idNeuf, nu: d => nu(d), stock, fermer: () => fermer(), local: (k, v) => v === undefined ? lireLocal(k) : ecrireLocal(k, v) });
 const NA = NageApp.creer({ $, etat, ui: () => ui, lecteur, K: () => K, ecrire, bulle, copier, nu: d => nu(d), stock, fermer: () => fermer(), regler: (k, v) => regler(k, v), demander, rendre: () => rendre() });
 function fermer() { ui.feuille = false; N.arreter(); NA.arreter(); RE.arreter(); MA.arreter(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); }
 
@@ -282,7 +282,7 @@ function partir(garde) {
   D.use('dictation').then(d => { const c = d && D.canaux(d); N.dictee(c && c('repas')); NA.dictee(c && c('nage')); RE.dictee(c && c('recit')); MA.dictee(c && c('muscu')); });
 }
 const ouvrirIA = () => lecteur.ouvrir().then(r => { N.claude(r); NA.claude(r); RE.claude(r); return r; });
-if (T.brancher) T.brancher({ etat, ui: () => ui, K: () => K, stock, alim, ecrire, bulle, demander, rendre: () => rendre(), fermer: () => fermer(), ouvrirIA, recit: g => RE.ouvrir(g), photos: l => RE.photos(l), recitRendre: () => RE.rendre(), noter: g => ouvrir(g), actions: A, nu, idNeuf, coros, strava, regler });
+if (T.brancher) T.brancher({ etat, ui: () => ui, K: () => K, stock, alim, ecrire, bulle, demander, rendre: () => rendre(), fermer: () => fermer(), ouvrirIA, recit: g => RE.ouvrir(g), photos: l => RE.photos(l), relirePhoto: p => RE.relire(p), recitRendre: () => RE.rendre(), noter: g => ouvrir(g), fiche: g => N.fiche.ouvrir(g), actions: A, nu, idNeuf, coros, strava, regler });
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ v: 1, ui: JSON.parse(JSON.stringify(ui)), fiche: N.fiche.garde(), recit: $('d-recit').open, seance: $('d-nage').open ? { nage: NA.garde() } : $('d-seance').open ? { id: enSeance.id, champs: releve(CHAMPS_SEANCE), ressenti: enSeance.ressenti } : null }));
 if (hot && hot.ready) hot.ready(partir); else partir((hot && hot.data) || null);

@@ -1,7 +1,7 @@
 /* sw.js : garde l'appli sur le téléphone pour qu'elle s'ouvre sans réseau. Fabriqué par outils/construire.py.
    Une version entière est téléchargée d'un coup, puis remplace l'ancienne quand l'athlète l'accepte ou rouvre l'appli.
    Les appels à Intervals et à Claude ne passent jamais par ici : rien de personnel n'est gardé dans cette réserve. */
-const VERSION = '__VERSION__', NOM = 'fuel-' + VERSION, FICHIERS = __FICHIERS__, PLUS_TARD = ['claude-sdk.js'];
+const VERSION = '__VERSION__', NOM = 'fuel-' + VERSION, FICHIERS = __FICHIERS__, PLUS_TARD = ['claude-sdk.js', 'tiers/zxing.js', 'tiers/zxing.wasm'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(NOM); await Promise.all(FICHIERS.map(async f => { const r = await fetch(new Request(f + '?v=' + VERSION, { cache: 'reload' })); if (!r.ok) throw new Error(f + ' ' + r.status); await c.put(f, r); }));
 })()));
