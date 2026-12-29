@@ -13,15 +13,24 @@ const sorte = i => { if (!(i.g > 0) || (i.k || 0) / i.g < 0.6) return 'legume'; 
 /* Le vrai poids face au poids vu. Pesé cru, on compare l'énergie : la photo, elle, voit du cuit. */
 const rapport = (i, o) => { const p = S.paire(i), r = p && p.etat === 'cru' && o.k > 0 && i.k > 0 ? i.k / o.k : i.g > 0 && o.g > 0 ? i.g / o.g : 0; return r > 0.25 && r < 5 ? r : 0; };
 
-/* Un poids sûr met le reste de l'assiette à l'échelle. Pas tout à fait autant : l'IA se trompe surtout d'échelle, mais aussi d'un aliment à l'autre. */
-const suivre = k => Math.pow(k, 0.75);
+/* Un poids sûr met tout le reste de l'assiette à la même échelle. Mesuré le 29 décembre 2026 sur 7 plats pesés, lus trois fois : l'erreur sur l'assiette passe de 40 à 19 %, et suivre à moitié fait moins bien. */
+const suivre = k => k;
+/* À l'œil, l'IA se trompe d'environ moitié d'une assiette à l'autre (écart-type de 0,41 en échelle de rapports, sur 10 plats). */
+const FLOU = 0.41;
 /* Les quantités à proposer autour de ce que la photo voit. sien : sa portion habituelle. */
 function paliers(g, sien) {
   const l = [g], loin = (v, e) => l.every(x => Math.abs(Math.log(x / v)) > e); if (sien && loin(sien, 0.12)) l.push(sien); for (const k of [2, 1.4, 0.6]) if (loin(joli(g * k), 0.16)) l.push(joli(g * k)); return l.sort((a, b) => a - b);
 }
 
-/* Des portions toujours pareilles disent beaucoup, des portions qui changent, presque rien. En échelle de rapports : 0,25 veut dire « à un quart près ». */
+/* Chacun compte selon sa précision : des portions toujours pareilles disent plus que la photo, des portions qui changent, presque rien. En échelle de rapports : 0,25 veut dire « à un quart près ». */
 const ecart = l => { if (l.length < 2) return 0.35; const x = l.map(Math.log), m = x.reduce((a, b) => a + b, 0) / x.length; return Math.max(0.05, Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1))); };
+
+/* La même photo, relue avec une autre consigne : chaque aliment garde son vrai poids, et note ce que la photo voit maintenant. vus : les lignes lues, avec leur « oeil ». */
+function relire(items, vus) {
+  const U = racine.Fusion, pris = new Set(); let n = 0; const L = items.map(i => {
+    if (!i.oeil) return i; const { oeil: o, ...x } = i, v = vus.find(v => !pris.has(v) && v.oeil.c === o.c) || vus.find(v => !pris.has(v) && (U.lien(v, x) || U.lien(x, v))); if (!v) return x; pris.add(v); n++; const { ok, non, sur } = o; return { ...x, oeil: { ...v.oeil, ...(ok ? { ok } : {}), ...(non ? { non } : {}), ...(sur ? { sur } : {}) } };
+  }); return n ? L : null;
+}
 
 function creer(e) {
   let de = null, depuis, N, Q, M;
@@ -48,7 +57,7 @@ function creer(e) {
     facteur,
     /* La quantité à retenir : ce que la photo voit, corrigé, puis rapproché de sa portion habituelle quand elle est connue. portions : celles qu'il a données lui-même. */
     peser(i, g, f, portions = []) {
-      let v = g * facteur(i, f); const n = portions.length; if (n) { const w = 0.6 * n / (n + 1.5) * Math.min(1, 0.25 / ecart(portions)); v = Math.exp((1 - w) * Math.log(v) + w * Math.log(borne(mediane(portions), v * 0.5, v * 2))); } return { g: rond(v), k: v / g };
+      let v = g * facteur(i, f); const n = portions.length; if (n) { const w = n / (n + 1) * FLOU ** 2 / (FLOU ** 2 + Math.max(0.2, ecart(portions)) ** 2); v = Math.exp((1 - w) * Math.log(v) + w * Math.log(borne(mediane(portions), v * 0.5, v * 2))); } return { g: rond(v), k: v / g };
     },
     /* Ce que la photo a cru voir, et ce que c'était les autres fois. faire : 'change' (à chaque fois), 'demande' (déjà arrivé), 'ote' (toujours retiré). */
     juger(nom, c) {
@@ -68,5 +77,5 @@ function creer(e) {
     }
   };
 }
-racine.Oeil = { creer, ident, rond, rapport, suivre, paliers };
+racine.Oeil = { creer, relire, ident, rond, rapport, suivre, paliers };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

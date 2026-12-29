@@ -52,6 +52,8 @@ function joindre(items, r, { alim, etat, usuels, choix = [], otes = [] }) {
 /* Ce que la photo a vu, et ce qui est enregistré : la boîte à retours garde les deux. ote : ce qui a été retiré. Pour le reste, une quantité proposée puis corrigée de plus de 15 %. */
 const ecarts = (items, phrase, oeil) => { if (!T.retour) return; if (oeil) { const q = i => nomDe(i) + ' ' + (parUnite(i) ? '×' + V.nb(i.qte, 1) : V.nb(i.g)), l = items.filter(i => i.oeil), a = items.filter(i => !i.oeil), o = oeil.ote || []; T.retour('photo', { garde: l.map(i => i.oeil.n + ' ' + i.oeil.g + ' → ' + q(i) + (i.estime && !i.oeil.ok ? ' (pas touché)' : '')).concat(o.length ? ['retiré : ' + o.map(x => x.n).join(', ')] : [], a.length ? ['ajouté : ' + a.map(q).join(', ')] : []).join(' ; '), phrase }); }
   for (const i of items) { if (i.oeil) continue; const q = parUnite(i) ? i.qte : i.g; if (i.p0 && q > 0 && Math.abs(q - i.p0.q) > 0.15 * i.p0.q) T.retour('quantite', { nom: nomDe(i), de: i.p0.q, a: q, vu: i.p0.vu, phrase }); } };
+/* Ce que l'IA a vu, tel quel, avec les aliments retrouvés dans les tables. */
+const vusDe = (r, alim, produits) => r.aliments.flatMap(x => S.comprendre(x.g + ' g de ' + x.nom, alim, produits, {}).lignes.map(({ dit: _, ...l }) => ({ ...l, oeil: { n: x.nom.slice(0, 60), g: l.g, k: Math.round(l.k), c: racine.Oeil.ident(l) } })));
 /* Pourquoi une photo n'a rien donné, en clair. */
 const sansPhoto = (r, memo) => r.genre === 'inconnu' ? 'Open Food Facts ne connaît pas ce code. Photographie le tableau nutritionnel, ou dis ce que c\'est.' : r.genre === 'incomplet' ? 'La fiche de ce produit est incomplète : finis-la, elle sera gardée.' : r.genre === 'rien' ? 'Je ne vois pas d\'aliment sur cette photo. Dis-moi ce que tu as mangé.' : memo;
 
@@ -308,5 +310,5 @@ function creer(o) {
 }
 const liste = l => l.map(p => { const u = p.par === 'unite'; return '<li class="ligne"><button class="nu" type="button" data-a="produit-modifier" data-id="' + esc(p.id) + '"><b>' + esc((p.marque ? p.marque + ' ' : '') + p.nom) + '</b><p>' + V.nb(p.G, 1) + ' g de glucides, ' + V.nb(p.P, 1) + ' g de protéines, ' + V.nb(p.L, 1) + ' g de lipides ' + (u ? 'pour ' + esc(S.unite(p)) : 'pour 100 g' + (p.portion ? ' ; portion de ' + V.nb(p.portion) + ' g' : '')) + (p.alias && p.alias.length ? '<br>Tu dis : ' + esc(p.alias.join(', ')) : '') + '</p></button><span></span><button class="ote" type="button" data-a="retirer-produit" data-id="' + esc(p.id) + '" aria-label="Retirer ' + esc(p.nom) + '">' + croix + '</button></li>'; }).join('');
 
-racine.Noter = { creer, joindre, ecarts, sansPhoto, vide, liste, croix, puce, parUnite, nomDe, propre, copie, panne, vignette, galerie, editeur, FERMES };
+racine.Noter = { creer, joindre, ecarts, sansPhoto, vide, liste, croix, puce, parUnite, nomDe, propre, copie, vusDe, panne, vignette, galerie, editeur, FERMES };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

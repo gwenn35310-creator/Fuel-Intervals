@@ -91,6 +91,16 @@ SRC.lireProduit = async (blob, signal) => {
   let ean = null; try { ean = await racine.Scan.code(blob); } catch {} if (ean) { const f = await racine.Scan.fiche(ean); if (f) return f; if (!IA.reliee()) throw Object.assign(new Error('Open Food Facts ne connaît pas ce code. Recopie l\'étiquette.'), { code: '' }); }
   if (!IA.reliee()) return null; const r = await IA.voir([blob], { signal }); return r.genre === 'etiquette' ? { ean, champs: r.champs, manque: r.champs.G == null ? ['G'] : [], lu: 'etiquette' } : null;
 };
+/* La consigne de l'IA a changé : elle ne se trompe plus pareil. Les trois dernières photos déjà lues et corrigées sont relues une fois, et ce qu'elle avait appris reste juste. */
+async function reapprendre() {
+  const f = IA.signe(), chez = IA.chez(); if (!f || navigator.onLine === false || await S.lire('divers', 'oeil-relu').catch(() => f) === f) return; let n = 0;
+  const l = L.etat.repas.filter(r => r.oeil && r.oeil.f && r.oeil.f !== f && r.oeil.f.replace(/\d+$/, '') === chez && (r.items || []).some(i => i.oeil && !i.oeil.non && (!i.estime || i.oeil.ok))).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 3);
+  if (l.length) await L.alim.completer().catch(() => {}); for (const r of l) {
+    const p = duJour(r.date, r.type); if (p.length !== 1) continue; let x; try { x = await IA.voir([p[0].blob], { moment: NOMS[r.type] ? NOMS[r.type].toLowerCase() : '' }); } catch { return; } // occupée ou hors ligne : une autre fois
+    const vus = x.genre === 'plat' ? racine.Noter.vusDe(x, L.alim, L.etat.mesProduits) : [], la = L.etat.repas.find(y => y.id === r.id), items = la && la.maj === r.maj && vus.length && racine.Oeil.relire(la.items, vus); if (items && await L.ecrire('repas', r.id, { ...L.nu(la), items, oeil: { ...la.oeil, f } })) n++;
+  }
+  await S.ecrire('divers', 'oeil-relu', f).catch(() => {}); if (n) L.bulle('J\'ai relu ' + (n > 1 ? 'tes ' + n + ' dernières photos corrigées' : 'ta dernière photo corrigée') + ' : la lecture vient de changer.');
+}
 const vignette = p => '<button class="photo" type="button" data-a="t-photo" data-id="' + esc(p.id) + '" aria-label="Photo de ' + heure(enMin(p.hm)) + ', ' + NOMS[p.type].toLowerCase() + '. Agrandir."><img src="' + url(p) + '" alt="" width="84" height="84"><span>' + heure(enMin(p.hm)) + '</span></button>';
 SRC.photosDe = (d, type) => { const l = duJour(d, type); return l.length ? '<div class="photos">' + l.map(vignette).join('') + '</div>' : ''; };
 SRC.memo = (el, d) => { const l = duJour(d); el.hidden = !l.length; const h = l.length ? '<p class="petit-titre">Tes photos du jour</p><div class="photos">' + l.map(vignette).join('') + '</div>' + (IA.reliee() ? '' : btn('t-ia', 'Les faire lire par une IA gratuite', 'fin')) : '', cle = l.map(p => p.id + p.type) + ' ' + IA.reliee(); if (el.dataset.h !== cle) { el.dataset.h = cle; el.innerHTML = h; } };
@@ -325,7 +335,7 @@ racine.addEventListener('online', () => { if (L) { I.relire(); programmer(2500);
 SRC.brancher = o => {
   L = o; RT.brancher({ etat: etatRetours, demander: L.demander, bulle: L.bulle, preparer: () => { if (!releve && permis()) verifier().catch(() => {}); } }); veiller(); (async () => {
     try { envois = await S.lire('divers', 'envois') || {}; sauvegarde = await S.lire('divers', 'sauvegarde') || 0; } catch {}
-    const vu = await S.lire('divers', 'accueil').catch(() => 1); for (let k = 0; k < 50 && (!L.K() || L.etat.stock === 'attente' || L.etat.coros === 'attente'); k++) await new Promise(r => setTimeout(r, 100)); await ouvrirPhotos();
+    const vu = await S.lire('divers', 'accueil').catch(() => 1); for (let k = 0; k < 50 && (!L.K() || L.etat.stock === 'attente' || L.etat.coros === 'attente'); k++) await new Promise(r => setTimeout(r, 100)); await ouvrirPhotos(); setTimeout(() => reapprendre().catch(() => {}), 6000);
     const a = new URLSearchParams(location.search).get('a'); if (a) history.replaceState(null, '', location.pathname + location.hash); if (!vu) suite(''); else if (a === 'parler') SRC.actions['t-parler'](); programmer(6000); setInterval(() => { if (!document.hidden) I.relire(); }, 300000);
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(x => { place = x.usage ? octets(x.usage) : ''; }).catch(() => {});
   })();
