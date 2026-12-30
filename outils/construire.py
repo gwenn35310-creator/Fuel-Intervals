@@ -10,7 +10,7 @@ avec ce qui change au téléphone : textes, polices locales, sécurité, boutons
 import hashlib, json, pathlib, re, shutil, sys
 
 R = pathlib.Path(__file__).resolve().parent.parent
-COMMUNS = 'moteur boissons pesees nage coros assiettes calcul preuves graphes donnees vues exos strava muscu-dite muscu muscu-vues muscu-app entendre saisie roles habitudes oeil fusion journee noter nage-app pesees-app transfert recit app'.split()
+COMMUNS = 'moteur boissons pesees nage coros assiettes calcul preuves graphes donnees vues jour exos strava muscu-dite muscu muscu-vues muscu-app entendre saisie roles habitudes oeil fusion journee noter nage-app pesees-app transfert recit app'.split()
 TELEPHONE = 'socle retours intervals ia scan tel'.split()
 DONNEES = ['courants.json', 'produits.json', 'aliments.json']
 
@@ -153,7 +153,6 @@ INDEX = [
     ('<button class="btn creux" type="button" id="dm-micro" data-a="m-micro" hidden>Dicter</button>', f'<button class="btn jaune" type="button" id="dm-micro" data-a="m-micro" hidden>{MICRO}<span>Parler</span></button>'),
     ('>Reprendre la lecture de Strava</button>', '>Reprendre la lecture automatique</button>'),
     # méthode
-    ("L'activité hors sport vient des calories actives de Coros, séances retirées : <b data-q=\"neat\">–</b> kcal.", "L'activité hors sport est estimée à 28 % du repos : <b data-q=\"neat\">–</b> kcal. Si tu marches beaucoup dans la journée, tu dépenses plus."),
     ("La natation vient de Strava quand Coros ne l'a pas. Strava n'en donne pas les calories : elles sont estimées d'après tes séries, ou d'après la distance si tu ne les décris pas.", "Strava interdit à Intervals de transmettre ses séances. L'appli n'en voit que l'heure, et te demande ce que c'était.</li>\n      <li>Une natation sans calories est estimée d'après tes séries, ou d'après la distance si tu ne les décris pas."),
     ("Si un mot lui échappe, Claude lit le message entier.", "Si un mot lui échappe, elle te le dit. Avec une clé Claude, il lit alors le message entier."),
     ("Photo : Claude reconnaît l'aliment ou lit l'étiquette, mais il devine mal les quantités.", "Photo : elle reste sur ton téléphone pendant 90 jours. Un code-barres suffit à trouver le produit, dans Open Food Facts : compare avec l'emballage, des bénévoles remplissent ces fiches. Avec une IA reliée, l'appli reconnaît aussi les aliments d'un plat, mais elle devine mal les quantités."),

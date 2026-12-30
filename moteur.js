@@ -14,6 +14,10 @@ const K = {
   KCAL_PAR_L_O2: 4.95,      // entre 4,69 (lipides) et 5,05 (glucides)
   KCAL_PAR_G_GLU: 4.07,     // mélange glycogène / glucose oxydé à l'effort
   TEF: 0.10,                // thermogenèse alimentaire
+  VIVRE: 0.28,              // debout, assis, petits gestes, en part du repos : 1,4 fois le repos pendant 16 h d'éveil, comme dans les études sur l'athlète
+  KCAL_KG_KPAS: 0.35,       // 1 000 pas de marche, par kg, au-dessus du repos : un peu moins que les 0,5 kcal par kg et par km mesurées (Hall 2004)
+  KPAS: 8,                  // milliers de pas hors séance quand la montre ne les donne pas
+  APRES: 0.06,              // ce qu'une séance fait encore brûler après : 6 à 15 % de son coût (LaForgia 2006). Le bas de la fourchette.
   POIDS_JOUR: [0.15, 0.75, 0.10], // part d'une séance portée par J+1, J et J-1
   GLU_BASE: 3.0,            // g/kg/j hors entraînement (cerveau, repos, foie)
   KCAL_KG_KM: 1.0,          // coût de la course à plat : 0,94 à 1,04 chez des coureurs entraînés (Barnes et Kilding 2015), 1,05 à 1,15 dans Fletcher 2009 et Shaw 2015
@@ -23,7 +27,7 @@ const K = {
 
 /* ───────── Profil et dépense de repos ───────── */
 const DEFAUT = { sexe: 'h', age: 30, taille: 175, poids: 70, mg: null, vo2max: 55, ftp: null,
-  allureSeuil: null, fcSeuil: null, tolerance: 60, sudation: null, sodium: 900, objectif: 'maintien', neat: null,
+  allureSeuil: null, fcSeuil: null, tolerance: 60, sudation: null, sodium: 900, objectif: 'maintien', neat: null, kpas: null, faim: 0,
   meteo: 'doux', kcalKm: null, kcalMinMuscu: null };
 
 function profil(p) {
@@ -33,9 +37,12 @@ function profil(p) {
   q.ffm = q.poids * (1 - q.mg / 100);
   q.vo2L = q.vo2max * q.poids / 1000;              // l/min
   q.rmr = metabolismeRepos(q);
-  if (!(q.neat > 0)) { q.neat = Math.round(q.rmr * 0.28); q.neatEstime = true; }
+  if (!(q.neat > 0)) { q.neat = horsSport(q, q.kpas > 0 ? q.kpas : K.KPAS); q.neatEstime = !(q.kpas > 0); }
   return q;
 }
+
+/* À côté du sport : vivre debout ou assis, plus les pas. kpas : milliers de pas, ceux des séances retirés. Un gros volume d'entraînement ne la fait pas baisser (Drenowatz 2013). */
+const horsSport = (q, kpas) => Math.round(q.rmr * K.VIVRE + K.KCAL_KG_KPAS * q.poids * borne(kpas, 2, 30));
 
 /* ten Haaf & Weijs 2014 : la plus juste chez l'athlète dans la méta-analyse d'O'Neill 2023 */
 function metabolismeRepos(q) {
@@ -126,7 +133,7 @@ function ciblePendant(s, a, q) {
   if (s.sport === 'natation') { if (d >= 75) { gh = 20; regle = 'au bord du bassin, entre deux séries'; } }
   else if (s.sport === 'muscu') gh = 0;
   else if (d < 45) gh = 0;
-  else if (d < 75) { gh = dur ? 20 : 0; regle = dur ? 'petites gorgées ou bain de bouche sucré' : ''; }
+  else if (d < 60) { gh = dur ? 20 : 0; regle = dur ? 'petites gorgées ou bain de bouche sucré' : ''; }
   else if (d < 150) gh = lerp(a.gluH, 60, 130, 30, 60);
   else gh = a.gluH > 160 ? lerp(a.gluH, 160, 220, 90, plafondHeure(q)) : lerp(a.gluH, 80, 160, 55, 90);
   const ideal = gh;
@@ -134,6 +141,16 @@ function ciblePendant(s, a, q) {
   gh = Math.round(gh / 5) * 5;
   const eau = eauHeure(a.kcal / d, q, s);
   return { gh, g: Math.round(gh * d / 60), idealGh: Math.round(ideal / 5) * 5, limite: gh > 0 && ideal - gh >= 8 && gh >= (q.tolerance || 60) - 2, regle, ...eau, eau: Math.round(eau.mlh * d / 60 / 50) * 50 };
+}
+
+/* Séances enchaînées : une seule longue. Passé 45 minutes en tout, 30 à 60 g par heure selon ce qui se brûle, la moitié pendant la muscu, rien dans l'eau. l : [{ s, a, c }], c la cible de chacune. */
+function pendantBloc(l, q) {
+  const min = somme(l, x => x.s.min); if (l.length < 2 || min < 75) return l.map(x => x.c);
+  const gh = Math.round(Math.min(lerp(somme(l, x => x.a.glu) / (min / 60), 60, 130, 30, 60), q.tolerance || 60) / 5) * 5; let vu = 0;
+  return l.map(x => {
+    const g = Math.round(gh * (x.s.sport === 'muscu' ? 0.5 : 1) * borne(vu + x.s.min - 45, 0, x.s.min) / 60 / 5) * 5; vu += x.s.min;
+    return x.s.sport === 'natation' || x.s.course || g < 10 || g <= x.c.g ? x.c : { ...x.c, g, gh: Math.round(g / x.s.min * 12) * 5, idealGh: gh, limite: false, regle: '', enchaine: true };
+  });
 }
 
 /* Sueur : chaleur produite / chaleur emportée par litre évaporé (≈ 580 kcal), selon la part évaporée au climat du jour. */
@@ -212,19 +229,21 @@ function cibleApres(s, a, q, o = {}) {
 /* ───────── Cibles de la journée ───────── */
 /* hier, jour, demain : listes d'analyses. Chaque séance nourrit surtout son jour,
    un peu la veille au soir et un peu le lendemain. */
-function cibleJour(q, hier, jour, demain) {
+/* o.neat : la dépense à côté du sport ce jour-là, quand ses pas sont connus. */
+function cibleJour(q, hier, jour, demain, o = {}) {
   const [wh, wj, wd] = K.POIDS_JOUR;
   const net = wh * somme(hier, a => a.net) + wj * somme(jour, a => a.net) + wd * somme(demain, a => a.net);
   const glu = wh * somme(hier, a => a.glu) + wj * somme(jour, a => a.glu) + wd * somme(demain, a => a.glu);
   const netJour = somme(jour, a => a.net), leger = netJour < 350;
-  let kcal = (q.rmr + q.neat + net) / (1 - K.TEF);
+  let kcal = (q.rmr + (o.neat || q.neat) + net * (1 + K.APRES)) / (1 - K.TEF);
+  if (q.faim > 0) kcal *= 1 + Math.min(20, q.faim) / 100; // « j'ai souvent faim »
   if (q.objectif === 'perte') kcal = Math.max(kcal * 0.9, 30 * q.ffm + netJour);
   if (q.objectif === 'prise') kcal *= 1.08;
   const P = Math.min(2.2 * q.poids, Math.max((leger || q.objectif === 'perte' ? 2.0 : 1.8) * q.poids, 0.12 * kcal / 4)); // un gros volume alimentaire apporte de toute façon plus de protéines
   let G = K.GLU_BASE * q.poids + glu;                      // le carburant du travail prévu
   const minG = G;
   let L = (kcal - 4 * P - 4 * G) / 9;
-  const Lmin = 1.0 * q.poids, Lmax = Math.min(0.35 * kcal / 9, 2.4 * q.poids);
+  const Lmin = 1.0 * q.poids, Lmax = Math.min(lerp(netJour, 300, 1500, 0.40, 0.35) * kcal / 9, 2.7 * q.poids); // un jour léger, le reste de l'énergie passe plutôt en lipides
   if (L > Lmax) { L = Lmax; G = (kcal - 4 * P - 9 * L) / 4; }   // l'énergie en trop passe en glucides
   if (L < Lmin) { L = Lmin; const g2 = (kcal - 4 * P - 9 * L) / 4; if (q.objectif === 'perte' && leger) G = Math.max(g2, 2.5 * q.poids); else kcal = 4 * P + 4 * G + 9 * L; }
   G = Math.min(G, 12 * q.poids);
@@ -368,10 +387,10 @@ function deficitHoraire(q, events, efforts, heures = 24) {
 
 /* ───────── Verdicts ───────── */
 /* ok ≥ 90 % de la cible, juste 65-90 %, manque < 65 % ; trop > 150 % pour ce qui pèse sur l'estomac. */
+/* Les cibles autour d'une séance sont des minimums : manger plus n'est jamais une faute. */
 function verdict(mange, cible, o = {}) {
   if (!(cible > 0)) return { etat: 'ok', ratio: 1, ecart: 0, rien: true };
   const r = mange / cible, tol = o.tol ?? 8, e = Math.round(cible - mange);
-  if (o.plafond && mange > o.plafond) return { etat: 'trop', ratio: r, ecart: e };
   if (r >= 0.9 || e <= tol) return { etat: 'ok', ratio: r, ecart: Math.max(0, e) };
   return { etat: r >= 0.65 ? 'juste' : 'manque', ratio: r, ecart: e };
 }
@@ -466,6 +485,6 @@ function provisions(P, o) { // bidons et gels à préparer, toutes parties confo
 /* Cafés, gels caféinés : 3 mg/kg est l'ordre de grandeur étudié avant une course. */
 const cafeineRepere = q => Math.round(3 * q.poids / 10) * 10;
 
-racine.Moteur = { K, borne, lerp, somme, profil, metabolismeRepos, kcalEstimees, partGlucides, rer, analyserSeance, ciblePendant, plafondHeure, cibleAvant, poidsAvant, cibleApres, avantBloc, apresBloc, ENCHAINE, eauHeure, eauJour, aBoire, calerCreneaux,
+racine.Moteur = { K, borne, lerp, somme, profil, horsSport, pendantBloc, metabolismeRepos, kcalEstimees, partGlucides, rer, analyserSeance, ciblePendant, plafondHeure, cibleAvant, poidsAvant, cibleApres, avantBloc, apresBloc, ENCHAINE, eauHeure, eauJour, aBoire, calerCreneaux,
   cibleJour, niveauJour, niveauRepas, repartir, capacites, simuler, tauRepas, total, zero, disponibilite, etatDispo, deficitHoraire, verdict, idee, planPendant, planCourse, ciblePendantCourse, provisions, cafeineRepere };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -217,12 +217,12 @@ function placer(prevues, occupees, h, prefs = {}, min0 = 0) {
   return l.sort((a, b) => a.debut - b.debut);
 }
 
-/* Dépense hors sport : kcal actives du jour moins les séances. Médiane des jours complets. */
-function activiteHorsSport(sante, seances, auj) {
-  const v = [];
-  for (const j in sante) { if (j >= auj || !(sante[j].actives > 0)) continue; const s = somme(seances.filter(x => x.date === j), x => x.kcal); const n = sante[j].actives - s; if (n > 100 && n < 1800) v.push(n); }
-  return v.length >= 3 ? Math.round(mediane(v)) : null;
+/* Les pas faits à côté du sport, en milliers, jour par jour, et leur médiane. Une course en compte environ 165 par minute, un tapis aussi ; une marche ou une rando est déjà une séance. */
+const PAS_MIN = { course: 165, autre: 90 };
+function pasHorsSport(sante, seances, auj) {
+  const jours = {}; for (const j in sante) { if (!(sante[j].pas > 0)) continue; jours[j] = Math.max(0, sante[j].pas - somme(seances.filter(x => x.date === j), x => (PAS_MIN[x.sport] || 0) * x.min)) / 1000; }
+  const v = Object.keys(jours).filter(j => j < auj).map(j => jours[j]); return { jours, mediane: v.length >= 3 ? mediane(v) : null };
 }
 
-racine.Coros = { texte, lireProfil, lireForme, lirePoids, lireSante, lireSeances, lireResume, lireCalendrier, lirePlan, lireSyntaxe, seancesPrevues, rapprocher, habitudes, placer, activiteHorsSport, jourLocal, decaler, compact, sportDe, duree };
+racine.Coros = { texte, lireProfil, lireForme, lirePoids, lireSante, lireSeances, lireResume, lireCalendrier, lirePlan, lireSyntaxe, seancesPrevues, rapprocher, habitudes, placer, pasHorsSport, jourLocal, decaler, compact, sportDe, duree };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

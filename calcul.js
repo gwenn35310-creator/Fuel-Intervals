@@ -20,6 +20,7 @@ const slug = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toL
 const enMin = h => { const m = /^(\d{1,2}):(\d\d)/.exec(h || ''); return m ? +m[1] * 60 + +m[2] : null; };
 const heure = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''); };
 const rond = m => heure(Math.round(m / 5) * 5); // échéances calculées : à 5 minutes près
+const maj = s => s.charAt(0).toUpperCase() + s.slice(1);
 const hhmm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
 
 function creer(e) {
@@ -28,7 +29,7 @@ function creer(e) {
 
   /* ───── Profil : Coros, puis tes réglages par-dessus ───── */
   const nages = (e.strava || []).filter(a => a.sport === 'natation'), hab = C.habitudes((e.anciennes && e.anciennes.length ? e.anciennes : e.seances).concat(nages));
-  const auto = { ...(e.profilCoros || {}), ...(e.forme || {}), kcalKm: hab.kcalKm, kcalMinMuscu: hab.kcalMinMuscu, neat: C.activiteHorsSport(e.sante || {}, e.seances, e.auj) };
+  const auto = { ...(e.profilCoros || {}), ...(e.forme || {}), kcalKm: hab.kcalKm, kcalMinMuscu: hab.kcalMinMuscu }, pas = C.pasHorsSport(e.sante || {}, e.seances, e.auj); auto.kpas = pas.mediane;
   /* Le poids écrit ici passe avant celui de la montre et du profil. Les cibles suivent la moyenne de 7 jours, pas un matin isolé. */
   const suivi = PE.suite(e.poids, Object.entries(e.jours || {}).map(([j, x]) => ({ j, kg: x && x.poids }))), pese = suivi.find(x => x.toi), frais = pese && pese.j >= dec(e.auj, -14); if (suivi.length) auto.poids = frais ? Math.round(PE.moyenne(suivi, pese.j) * 10) / 10 : suivi[0].kg;
   const poidsDe = date => { const x = e.jours && e.jours[date]; return x && x.poids > 0 ? x.poids : null; };
@@ -109,21 +110,24 @@ function creer(e) {
   const planDe = s => s.course ? une('q' + s.id, () => M.planCourse(q, s.segments && s.segments.length ? s.segments : [{ sport: s.sport, min: s.min, p: 0.8 }], s)) : null;
   const analyses = date => une('a' + date, () => {
     const connu = date < e.auj;
-    return seancesDe(date).liste.map(s => {
-      const ctx = { gkg: 6, lkg: 1.4, pre: q.poids, intra: 0 };
-      const a0 = M.analyserSeance(s, q, ctx), cp = s.course ? M.ciblePendantCourse(planDe(s)) : M.ciblePendant(s, a0, q), lu = pendantDe(date, s);
+    const ctx = { gkg: 6, lkg: 1.4, pre: q.poids, intra: 0 }, L = seancesDe(date).liste.map(s => { const a = M.analyserSeance(s, q, ctx); return { s, a, c: s.course ? M.ciblePendantCourse(planDe(s)) : M.ciblePendant(s, a, q) }; });
+    const suites = []; L.forEach((x, i) => { i && x.s.debut - L[i - 1].s.fin <= M.ENCHAINE ? suites[suites.length - 1].push(x) : suites.push([x]); }); const cibles = suites.flatMap(l => M.pendantBloc(l, q));
+    return L.map(({ s, a: a0 }, n) => {
+      const cp = cibles[n], lu = pendantDe(date, s);
       const intra = lu ? lu.tot.G : complet(date) || (s.ajeun && !lu && connu) ? 0 : cp.g;
       const a = intra > 0 ? M.analyserSeance(s, q, { ...ctx, intra }) : a0;
       return { ...s, a, pendant: cp, luPendant: lu, intra };
     });
   });
+  /* À côté du sport : ses pas de ce jour-là. Aujourd'hui n'est pas fini : ils ne comptent que s'ils dépassent déjà l'habitude. */
+  const neatDe = date => { const p = pas.jours[date]; return !(p >= 0) || date > e.auj || (date === e.auj && p < (q.kpas || M.K.KPAS)) ? q.neat : M.horsSport(q, p); };
 
   const planTexte = P => { const p = M.provisions(P, choix), n = (k, nom) => k ? k + ' ' + (k > 1 ? nom.replace(/^(gel|bidon)/, m => m + 's') : nom) : ''; return p.bidons || p.gels ? { ...p, g: P.g, texte: [n(p.bidons, (choix.bidon || { nom: 'bidon de 500 ml à 40 g' }).nom), n(p.gels, (choix.gel || { nom: 'gel' }).nom)].filter(Boolean).join(' + '), rythme: 'répartis comme dans l\'onglet Course' } : null; };
 
   /* ───── Cible du jour ───── */
   const course = date => (e.manuelles || []).find(m => m.date === date && m.course);
   const cible = date => une('c' + date, () => {
-    const l = d => analyses(d).map(s => s.a), c = M.cibleJour(q, l(dec(date, -1)), l(date), l(dec(date, 1)));
+    const l = d => analyses(d).map(s => s.a), c = M.cibleJour(q, l(dec(date, -1)), l(date), l(dec(date, 1)), { neat: neatDe(date) }); c.neat = neatDe(date); c.pas = pas.jours[date] >= 0 && date <= e.auj ? pas.jours[date] : null;
     for (const n of [1, 2]) { // charge en glucides avant une course enregistrée
       const x = course(dec(date, n)); if (!x) continue;
       const p = planDe(x); if (n > p.charge.jours) continue;
@@ -136,9 +140,11 @@ function creer(e) {
   /* eau.tout : l'athlète a donné le total du jour, boissons des repas comprises. Sinon, ce qu'il a bu à côté s'y ajoute. */
   const boire = (date, S, R0) => {
     const d = ((e.jours && e.jours[date]) || {}).eau || {}, L = R0.flatMap(r => r.items || []), ml = f => Math.round(somme(R0.filter(f).flatMap(r => r.items || []), M.aBoire)), repas = ml(r => r.type !== 'boisson'), seules = ml(r => r.type === 'boisson'), dit = d.ml > 0 ? d.ml : 0, tout = !!(d.tout && dit), c = M.eauJour(q, S);
-    const depuis = tout && d.maj ? ml(r => r.type === 'boisson' && r.cree > d.maj) : 0, bu = tout ? Math.max(dit + depuis, repas + seules) : dit + repas + seules; // une boisson notée après le total s'y ajoute
+    const depuis = tout && d.maj ? ml(r => r.type === 'boisson' && r.cree > d.maj) : 0, bu = tout ? Math.max(dit + depuis, repas) : dit + repas + seules; // une boisson notée après le total s'y ajoute
     return { ...c, bu, dit, tout, repas, seules, aliments: Math.round(somme(L, i => M.aBoire(i) ? 0 : +i.eau || 0)), reste: Math.max(0, c.cible - bu), etat: !bu ? 'vide' : bu > c.cible + 1500 && bu > 1.5 * c.cible ? 'trop' : bu >= 0.9 * c.cible ? 'ok' : date === e.auj && e.now < 1290 ? 'encours' : bu >= 0.65 * c.cible ? 'juste' : 'manque' };
   };
+
+  const buDe = l => Math.round(racine.Boissons.volume(l.flatMap(r => r.items || []))); // le volume bu, tel que l'athlète le compte
 
   /* ───── Une journée complète ───── */
   const jour = date => une('j' + date, () => {
@@ -147,7 +153,7 @@ function creer(e) {
     const glu = d => somme(analyses(d), s => s.a.glu);
 
     /* créneaux et cibles par repas */
-    const ids = ORDRE.filter(id => id !== 'collation' || c.gkg >= 8 || R.collation === 'toujours' || solides.some(r => r.type === 'collation'));
+    const ids = ORDRE.filter(id => id !== 'collation' || R.collation === 'toujours' || solides.some(r => r.type === 'collation') || c.gkg >= 8 && t < H.collation + 60); // les gros jours : proposée tant qu'il est temps, jamais réclamée après
     const cales = M.calerCreneaux(ids.filter(id => !(id === 'collation' && R.collation === 'jamais') || solides.some(r => r.type === id)).map(id => ({ id, h: H[id] })), S.filter(s => s.min >= 25), lever);
     for (const r of solides) if (!cales.some(x => x.id === r.type)) cales.push({ id: r.type, h: r.t });
     cales.sort((a, b) => a.h - b.h);
@@ -163,7 +169,7 @@ function creer(e) {
     if (auj) {
       const ecart = somme(creneaux, x => x.etat === 'note' || x.etat === 'saute' ? x.G - x.mange.G : 0) - somme(boissons, r => r.tot.G) + somme(S, s => s.fin <= t && s.luPendant ? s.pendant.g - s.luPendant.tot.G : 0);
       const reste = creneaux.filter(x => x.etat === 'avenir'), w = somme(reste, x => x.G);
-      if (reste.length && Math.abs(ecart) >= 10) for (const x of reste) { x.vise = Math.round(borne(x.G + ecart * x.G / w, x.G * 0.6, Math.min(x.G * 1.4 + 15, 2.8 * q.poids)) / 5) * 5; x.report = x.vise - x.G; }
+      if (reste.length && Math.abs(ecart) >= 10) for (const x of reste) { x.vise = Math.round(borne(x.G + ecart * x.G / w, x.G * 0.75, Math.min(x.G * 1.4 + 15, 2.8 * q.poids)) / 5) * 5; x.report = x.vise - x.G; }
     }
 
     /* avant, pendant, après */
@@ -173,27 +179,33 @@ function creer(e) {
       const de = Math.max(s.debut - 360, prec ? prec.fin : -1e9), possible = s.debut - Math.max(lever, prec ? prec.fin : 0);
       const cA = M.avantBloc(s === tete ? bloc : [s], q, { minutesPossibles: Math.max(0, possible), course: bloc.some(x => x.course) });
       const avantL = manges.filter(r => r.t >= de && r.t <= s.debut - 5), gA = somme(avantL, r => r.tot.G * M.poidsAvant(r.t, s.debut));
-      const videA = !avantL.some(r => r.type !== 'boisson') && !fini && creneaux.some(x => x.h > s.debut - 300 && x.h < s.debut && x.etat !== 'saute');
-      const vA = M.verdict(gA, cA.g, { tol: 10, plafond: Math.max(4.2 * q.poids, cA.g * 1.9) });
-      const avant = s !== tete ? { cible: 0, gkg: 0, mange: Math.round(somme(manges.filter(r => r.t > prec.debut && r.t <= s.debut), r => r.tot.G)), manque: 0, de: prec.fin, a: s.debut, court: false, etat: 'enchaine', avec: tete.nom } : { cible: cA.g, bloc: bloc.length, gkg: cA.gkg, mange: Math.round(gA), manque: Math.max(0, Math.round(cA.g - gA)), de, a: s.debut - 5, court: cA.court,
+      const videA = !avantL.length && !fini; // rien de noté n'est pas « rien mangé »
+      const vA = M.verdict(gA, cA.g, { tol: 10 });
+      const avant = s !== tete ? { cible: 0, gkg: 0, l: manges.filter(r => r.t > prec.debut && r.t <= s.debut), mange: 0, bu: 0, manque: 0, de: prec.fin, a: s.debut, court: false, etat: 'enchaine', avec: tete.nom } : { cible: cA.g, bloc: bloc.length, gkg: cA.gkg, l: avantL, mange: Math.round(somme(avantL, r => r.tot.G)), bu: buDe(avantL), manque: Math.max(0, Math.round(cA.g - gA)), de, a: s.debut - 5, court: cA.court,
         etat: s.ajeun ? 'jeun' : t < s.debut ? (vA.etat === 'ok' && avantL.length ? 'ok' : 'avenir') : videA ? 'vide' : vA.etat };
 
-      const lu = s.luPendant, cp = s.pendant, vP = M.verdict(lu ? lu.tot.G : 0, cp.g, { tol: 8, plafond: Math.max(cp.g * 1.6, (q.tolerance || 60) * 1.25 * s.min / 60, 30) });
-      const pendant = { cible: cp.g, gh: cp.gh, ideal: cp.idealGh, limite: cp.limite, eau: cp.eau, mlh: cp.mlh, sodiumH: cp.sodiumH, selUtile: cp.selUtile, melange: melange(cp.gh, s.sport), regle: cp.regle, mange: lu ? Math.round(lu.tot.G) : 0, bu: lu ? Math.round(lu.tot.eau) : 0, repas: lu ? lu.repas : [], manque: Math.max(0, Math.round(cp.g - (lu ? lu.tot.G : 0))),
+      const lu = s.luPendant, cp = s.pendant, vP = M.verdict(lu ? lu.tot.G : 0, cp.g, { tol: 8 });
+      const pendant = { cible: cp.g, gh: cp.gh, ideal: cp.idealGh, limite: cp.limite, eau: cp.eau, mlh: cp.mlh, sodiumH: cp.sodiumH, selUtile: cp.selUtile, melange: melange(cp.gh, s.sport), regle: cp.regle, enchaine: !!cp.enchaine, mange: lu ? Math.round(lu.tot.G) : 0, bu: buDe(lu ? lu.repas : []), repas: lu ? lu.repas : [], l: lu ? lu.repas : [], fort: !!lu && lu.tot.G > 1.5 * (q.tolerance || 60) * Math.max(1, s.min / 60), manque: Math.max(0, Math.round(cp.g - (lu ? lu.tot.G : 0))),
         plan: s.course ? planTexte(planDe(s)) : M.planPendant(cp.g, s.min, cp.eau, { ...choix, sport: s.sport }), etat: cp.g < 10 && !lu ? 'rien' : lu ? vP.etat : s.ajeun ? 'jeun' : t < s.fin ? 'avenir' : fini ? 'manque' : 'vide' };
 
       const cR = M.apresBloc(s === queue ? bloc : [s], q, { intra: somme(bloc, x => x.intra), minutesAvantSuivante: court, gluSuivante: blocs[nb + 1] ? somme(blocs[nb + 1], x => x.a.glu) : 0 });
       const apresL = manges.filter(r => r.t >= s.fin - 5 && r.t <= cR.a + 10 && (!suiv || r.t < suiv.debut)), gR = somme(apresL, r => r.tot.G), pR = somme(apresL, r => r.tot.P);
       const vG = M.verdict(gR, cR.g, { tol: 10 }), vPr = M.verdict(pR, cR.prot, { tol: Math.max(5, cR.prot - cR.protMin) }), pire = [vG.etat, vPr.etat].includes('manque') ? (vG.etat === 'manque' ? 'manque' : 'juste') : [vG.etat, vPr.etat].includes('juste') ? 'juste' : 'ok';
-      const apres = s !== queue ? { cible: 0, prot: 0, mange: 0, mangeP: 0, manque: 0, manqueP: 0, de: s.fin, a: s.fin, urgent: false, trou: 0, etat: 'enchaine', avec: queue.nom } : { cible: cR.g, bloc: bloc.length, prot: cR.prot, mange: Math.round(gR), mangeP: Math.round(pR), manque: Math.max(0, Math.round(cR.g - gR)), manqueP: pR >= cR.protMin ? 0 : Math.round(cR.prot - pR), de: cR.de, a: cR.a, urgent: cR.urgent, trou: cR.trou,
+      const apres = s !== queue ? { cible: 0, prot: 0, l: [], bu: 0, mange: 0, mangeP: 0, manque: 0, manqueP: 0, de: s.fin, a: s.fin, urgent: false, trou: 0, etat: 'enchaine', avec: queue.nom } : { cible: cR.g, bloc: bloc.length, prot: cR.prot, l: apresL, bu: buDe(apresL), mange: Math.round(gR), mangeP: Math.round(pR), manque: Math.max(0, Math.round(cR.g - gR)), manqueP: pR >= cR.protMin ? 0 : Math.round(cR.prot - pR), de: cR.de, a: cR.a, urgent: cR.urgent, trou: cR.trou,
         etat: t < s.fin ? 'avenir' : t < cR.a ? (pire === 'ok' ? 'ok' : 'encours') : !apresL.some(r => r.type !== 'boisson' || r.tot.G >= 5) && !fini ? 'vide' : pire };
       return { ...s, avant, pendant, apres };
+    });
+    /* Un seul avant, pendant, après par suite de séances : ce qui a été mangé et bu, et s'il en manque. */
+    const moments = blocs.map(b => {
+      const l = b.map(s => seances.find(x => x.id === s.id)), fin = l[l.length - 1].fin, P = l.map(s => s.pendant), cible = somme(P, p => p.cible), mange = somme(P, p => p.mange), pris = P.flatMap(p => p.l), v = M.verdict(mange, cible, { tol: 8 }).etat;
+      const etat = pris.length ? (v !== 'ok' && t < fin ? 'encours' : v) : cible < 10 ? 'rien' : l.every(s => s.ajeun) ? 'jeun' : t < fin ? 'avenir' : fini ? 'manque' : 'vide';
+      return { ids: l.map(s => s.id), l, avant: l[0].avant, apres: l[l.length - 1].apres, pendant: { cible, mange, bu: somme(P, p => p.bu), l: pris, etat, manque: Math.max(0, cible - mange), eau: somme(P, p => p.eau), fort: P.some(p => p.fort), enchaine: P.some(p => p.enchaine) } };
     });
 
     const mange = M.total(R0.flatMap(r => r.items || [])), aNote = R0.some(r => (r.items || []).length);
     const net = somme(S, s => s.a.net);
     const events = manges.map(r => ({ t: r.t, k: r.tot.k })).concat(R0.filter(r => r.type === 'pendant').map(r => ({ t: r.t, k: r.tot.k })));
-    return { date, passe, auj, futur, seances, ecartees: seancesDe(date).ecartees, doubles: seancesDe(date).doubles, cible: c, creneaux, boissons, mange, eau: boire(date, S, R0), poids: poidsDe(date), note: aNote, complet: fini, net, course: course(date),
+    return { date, passe, auj, futur, seances, ecartees: seancesDe(date).ecartees, doubles: seancesDe(date).doubles, cible: c, creneaux, moments, boissons, mange, eau: boire(date, S, R0), poids: poidsDe(date), note: aNote, complet: fini, net, course: course(date),
       dispo: fini && aNote ? M.disponibilite(mange.k, net, q) : null, deficit: fini && aNote ? M.deficitHoraire(q, events, S.map(s => ({ t: s.debut, min: s.min, a: s.a }))) : null };
   });
 
@@ -223,42 +235,40 @@ function creer(e) {
   /* ───── La phrase du jour : la seule chose à faire maintenant ───── */
   const nomCourt = s => { const p = { course: 'ta course', velo: 'ton vélo', natation: 'ta natation', muscu: 'ta muscu', elliptique: 'ton elliptique' }[s.sport] || 'ta séance'; return s.course ? 'ta course' : p; };
   const moment = min => min > 150 ? 'loin' : min > 30 ? 'proche' : 'dernier';
+  const parEx = i => i ? 'Par exemple ' + i.texte + '.' : '';
   const phrase = date => une('p' + date, () => {
     const J = jour(date), c = J.cible, sansNote = !J.note;
-    const liste = J.seances.map(s => s.nom).join(', ');
     if (J.futur) {
-      const lib = J.course ? 'Jour de course : ' : c.charge ? 'Fais le plein avant ta course : ' : c.niveau === 'haut' ? 'Grosse journée : ' : c.niveau === 'bas' ? 'Journée légère : ' : '';
-      return { titre: (lib ? lib + 'vise ' : 'Vise ') + c.G + ' g de glucides', texte: J.seances.length ? 'Au programme : ' + liste + '.' : 'Aucune séance prévue. La base suffit, avec plus de protéines.', type: 'plan' };
+      const lib = J.course ? 'Jour de course : ' : c.charge ? 'Fais le plein : ' : c.niveau === 'haut' ? 'Grosse journée : ' : c.niveau === 'bas' ? 'Journée légère : ' : '';
+      return { titre: (lib ? lib + 'vise ' : 'Vise ') + c.G + ' g de glucides', texte: J.seances.map(s => s.nom).join(', '), type: 'plan' };
     }
     if (J.passe) {
-      if (sansNote) return { titre: 'Rien de noté ce jour-là', texte: 'La cible était de ' + c.G + ' g de glucides. Le graphique suppose que tu l\'as suivie.', type: 'vide', action: 'noter' };
+      if (sansNote) return { titre: 'Rien de noté ce jour-là', texte: 'La cible était de ' + c.G + ' g de glucides.', type: 'vide', action: 'noter' };
       const r = J.mange.G / c.G, m = Math.round(c.G - J.mange.G);
-      if (!J.complet) return { titre: Math.round(J.mange.G) + ' g de glucides notés sur ' + c.G, texte: 'La journée n\'est pas marquée comme complète : le bilan attend que tout soit noté.', type: 'partiel', action: 'complet' };
-      return r >= 0.9 ? { titre: 'Journée bien couverte', texte: Math.round(J.mange.G) + ' g de glucides pour ' + c.G + ' visés.', type: 'ok' } : { titre: 'Il a manqué ' + m + ' g de glucides', texte: r >= 0.75 ? 'Un peu juste pour ce que tu as brûlé. Rattrape au petit-déjeuner suivant.' : 'Trop peu pour ce que tu as brûlé : le lendemain se prépare en remontant l\'apport dès le matin.', type: 'manque' };
+      if (!J.complet) return { titre: Math.round(J.mange.G) + ' g de glucides notés sur ' + c.G, texte: 'As-tu tout noté ?', type: 'partiel', action: 'complet' };
+      return r >= 0.9 ? { titre: 'Journée bien couverte', texte: '', type: 'ok' } : { titre: 'Il a manqué ' + m + ' g de glucides', texte: r >= 0.75 ? 'Rattrape au petit-déjeuner suivant.' : 'Le lendemain, mange plus dès le matin.', type: 'manque' };
     }
     const t = e.now, encours = J.seances.find(s => s.debut <= t && s.fin > t && s.statut !== 'faite');
-    if (encours) return { titre: encours.pendant.cible >= 10 ? 'En ce moment : ' + encours.pendant.gh + ' g de glucides par heure' : 'En ce moment, l\'eau suffit', texte: encours.pendant.plan ? encours.pendant.plan.texte + ', ' + encours.pendant.plan.rythme + '.' : 'La séance est trop courte pour avoir besoin de sucre.', type: 'pendant', seance: encours.id };
+    if (encours) return { titre: encours.pendant.cible >= 10 ? 'En ce moment : ' + encours.pendant.cible + ' g de glucides en tout' : 'En ce moment, l\'eau suffit', texte: encours.pendant.plan ? maj(encours.pendant.plan.texte) + ', ' + encours.pendant.plan.rythme + '.' : '', type: 'pendant', seance: encours.id };
     const suiv = J.seances.find(s => s.debut > t), rec = J.seances.slice().reverse().find(s => s.fin <= t && s.apres.etat === 'encours');
     if (rec && (rec.apres.manque >= 15 || rec.apres.manqueP >= 8) && !(suiv && suiv.debut - t < 75)) {
       const i = M.idee(Math.max(rec.apres.manque, 8), 'apres', rec.apres.manqueP);
-      const quoi = rec.apres.manque >= 15 ? rec.apres.manque + ' g de glucides' + (rec.apres.manqueP >= 8 ? ' et ' + rec.apres.manqueP + ' g de protéines' : '') : rec.apres.manqueP + ' g de protéines';
-      return { titre: 'Recharge : ' + quoi + ' avant ' + rond(rec.apres.a), texte: i ? 'Par exemple ' + i.texte + '.' : '', type: 'apres', action: 'noter', seance: rec.id };
+      return { titre: 'Recharge : ' + (rec.apres.manque >= 15 ? rec.apres.manque + ' g de glucides' : rec.apres.manqueP + ' g de protéines') + ' avant ' + rond(rec.apres.a), texte: parEx(i), type: 'apres', action: 'noter', seance: rec.id };
     }
     if (suiv && suiv.debut - t <= 330 && suiv.avant.cible > 0) {
       const m = suiv.avant.manque, reste = suiv.debut - t, i = M.idee(m, moment(reste));
-      if (m >= 12) return { titre: (suiv.avant.mange > 0 ? 'Mange encore ' : 'Mange ') + m + ' g de glucides avant ' + nomCourt(suiv) + ' de ' + heure(suiv.debut), texte: i ? 'Par exemple ' + i.texte + '.' : '', type: 'avant', action: 'noter', seance: suiv.id };
-      return { titre: 'Tu as assez mangé pour ' + nomCourt(suiv) + ' de ' + heure(suiv.debut), texte: suiv.pendant.plan ? 'Emporte ' + suiv.pendant.plan.texte + ', ' + suiv.pendant.plan.rythme + '.' : 'Pendant, l\'eau suffit.', type: 'ok', seance: suiv.id };
+      if (m >= 12) return { titre: (suiv.avant.mange > 0 ? 'Mange encore ' : 'Mange ') + m + ' g de glucides avant ' + nomCourt(suiv) + ' de ' + heure(suiv.debut), texte: parEx(i), type: 'avant', action: 'noter', seance: suiv.id };
+      return { titre: 'C\'est bon pour ' + nomCourt(suiv) + ' de ' + heure(suiv.debut), texte: suiv.pendant.plan ? 'Emporte ' + suiv.pendant.plan.texte + '.' : '', type: 'ok', seance: suiv.id };
     }
     const pris = J.mange.G + somme(J.creneaux, x => x.etat === 'vide' ? x.G : 0) + somme(J.seances, s => s.fin <= t && !s.luPendant ? s.pendant.cible : 0);
-    const reste = Math.round((c.G - pris) / 5) * 5, vides = J.creneaux.filter(x => x.etat === 'vide').length;
-    const suivante = suiv ? 'Prochaine séance : ' + suiv.nom + ', vers ' + heure(suiv.debut) + '.' : '';
-    if (reste <= 25) return { titre: vides && sansNote ? 'Vise ' + c.G + ' g de glucides aujourd\'hui' : 'Tes glucides du jour y sont', texte: vides ? (vides > 1 ? vides + ' repas ne sont pas notés' : 'Un repas n\'est pas noté') + ' : le calcul suppose que tu as mangé comme prévu.' : J.mange.P < c.P * 0.9 ? 'Il manque encore ' + Math.round(c.P - J.mange.P) + ' g de protéines.' : suivante || 'Rien d\'autre à prévoir ce soir.', type: vides ? 'partiel' : 'ok', action: vides ? 'noter' : null };
+    const reste = Math.round((c.G - pris) / 5) * 5, vides = J.creneaux.filter(x => x.etat === 'vide').length, oubli = vides > 1 ? vides + ' repas ne sont pas notés : je les suppose pris.' : 'Un repas n\'est pas noté : je le suppose pris.';
+    if (reste <= 25) return { titre: vides && sansNote ? 'Vise ' + c.G + ' g de glucides aujourd\'hui' : 'Tes glucides du jour y sont', texte: vides ? oubli : J.mange.P < c.P * 0.9 ? 'Il manque encore ' + Math.round(c.P - J.mange.P) + ' g de protéines.' : 'Encore faim ? Mange : c\'est un minimum.', type: vides ? 'partiel' : 'ok', action: vides ? 'noter' : null };
     if (!J.creneaux.some(x => x.etat === 'avenir')) { // plus de repas à venir : inutile de proposer un plat
-      const D = jour(dec(date, 1)), m = D.creneaux.find(x => x.G >= 20), i = m ? M.idee(m.G, 'matin') : null, k = t < 1380 && !J.complet ? M.idee(Math.min(reste, 60), 'coucher') : null;
-      return { titre: 'Il a manqué ' + reste + ' g de glucides aujourd\'hui', texte: (vides ? (vides > 1 ? vides + ' repas ne sont pas notés' : 'Un repas n\'est pas noté') + ' : le calcul suppose que tu as mangé comme prévu. ' : '') + (k ? 'Si tu as encore faim : ' + k.texte + '. ' : '') + (m ? 'Demain, commence par ' + m.G + ' g ' + ({ petitdej: 'au petit-déjeuner', collation: 'à la collation', dejeuner: 'au déjeuner' }[m.id] || 'au premier repas') + (i ? ', par exemple ' + i.texte : '') + '.' : ''), type: 'reste', action: J.complet ? null : 'noter' };
+      const k = t < 1380 && !J.complet ? M.idee(Math.min(reste, 60), 'coucher') : null, D = jour(dec(date, 1)), m = D.creneaux.find(x => x.G >= 20);
+      return { titre: 'Il a manqué ' + reste + ' g de glucides aujourd\'hui', texte: k ? 'Si tu as encore faim : ' + k.texte + '.' : m ? 'Demain, vise ' + m.G + ' g au premier repas.' : '', type: 'reste', action: J.complet ? null : 'noter' };
     }
-    const soir = t >= 1020, i = soir ? M.idee(Math.min(reste, 220), 'jour') : null;
-    return { titre: 'Il te reste ' + reste + ' g de glucides à manger ' + (soir ? 'ce soir' : 'aujourd\'hui'), texte: vides ? (vides > 1 ? vides + ' repas ne sont pas notés' : 'Un repas n\'est pas noté') + ' : le calcul suppose que tu as mangé comme prévu.' : i ? 'Par exemple ' + i.texte + '.' : suivante, type: 'reste', action: 'noter' };
+    const i = t >= 1020 ? M.idee(Math.min(reste, 220), 'jour') : null, repos = !J.seances.length && !J.ecartees.length;
+    return { titre: 'Encore ' + reste + ' g de glucides ' + (t >= 1020 ? 'ce soir' : 'aujourd\'hui'), texte: vides ? oubli : i ? parEx(i) : suiv ? maj(nomCourt(suiv)) + ' vers ' + heure(suiv.debut) + '.' : repos ? 'Aucune séance prévue. La cible monte dès qu\'il y en a une.' : '', type: 'reste', action: 'noter' };
   });
 
   /* Bilan glissant : seulement les journées marquées complètes. */

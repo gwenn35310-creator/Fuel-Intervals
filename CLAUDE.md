@@ -12,6 +12,9 @@ HTML, CSS et JavaScript simples : ni framework, ni compilation, ni serveur. Donn
 
 - `.js` à la racine : le code commun. Chaque fichier s'annonce en tête.
 - Comprendre une phrase, dans l'ordre : `boissons.js` (les eaux mal dictées et les mélanges dans une bouteille, remis en millilitres), `entendre.js` (ce que la dictée déforme), `journee.js` (qui va dans quel repas), `saisie.js` (l'aliment et la quantité), `habitudes.js` (ce que l'athlète mange d'habitude, et `courants` : ses repas refaits, notés d'un geste).
+- `jour.js` : l'écran Jour. Quatre chiffres en haut, puis les séances : celles qui s'enchaînent (moins de 30 minutes) forment une suite, avec un seul avant, pendant, après (`J.moments`, dans `calcul.js`). Chaque case montre ce qui a été mangé et bu. Le reste est derrière « Détails » : ce qui est déplié est gardé dans `voir`, dans `app.js`. Une seule question à la fois par suite.
+- La fiche « Ajouter » (`noter.js`) : manger et boire ensemble, un seul champ pour écrire et chercher. Que des boissons, sans repas choisi : elles restent à part (`boisson`). `placer` trouve l'heure et le repas quand on part d'une case ; `ou` dit « avant ta natation de 15 h 48 ».
+- L'eau d'une touche porte son heure (`boireEau`, dans `app.js`) : c'est un repas de type `boisson`, ou `pendant` si une séance prévue est en cours. Deux prises en un quart d'heure n'en font qu'une. Le total écrit ou dicté pour la journée reste dans `jours/<date>.eau`.
 - `boissons.js`, aussi : les boissons qui reviennent (`habituelles`), proposées dans « Boire ». Une boisson prise seule est un repas de type `boisson` : elle compte dans l'eau, les glucides, la récupération et les totaux envoyés, mais ne remplace aucun repas. Un bidon d'effort rejoint la séance en cours ou finie depuis peu.
 - `pesees.js` et `pesees-app.js` : le poids au réveil (`jours/<date>.poids`, envoyé à Intervals), avant et après une séance (`seances/<id>.pesee`, `chaleur`). À boire après : la perte plus un tiers, plus la moitié si une séance suit dans les 6 h ; ce chiffre remplace la sueur estimée dans « Boire ». Sans poids d'avant, le réveil sert de repère, et c'est dit. Les cinq dernières mesures corrigent la sueur prévue, à la chaleur d'un côté, le reste de l'autre (`ratio`).
 - `nage.js` : lire des séries, et `raconter` : une natation dite de zéro (heure, durée, mètres, séries). Enregistrée avec `partir`, elle s'envoie seule à Intervals après 10 secondes, le temps d'annuler. Pas si Strava l'y a déjà mise. Quand elle en revient, elle remplace celle écrite ici, qui lui laisse ses notes.
@@ -23,6 +26,20 @@ HTML, CSS et JavaScript simples : ni framework, ni compilation, ni serveur. Donn
 - `socle.js`, `retours.js`, `intervals.js`, `ia.js`, `scan.js`, `tel.js`, `tel.css` : seulement le téléphone.
 - `claude/index.html` et `claude/style.css` : la source des deux pages.
 - `index.html`, `style.css` et `sw.js` à la racine sont **fabriqués** : ne les modifie pas à la main.
+
+## Les cibles
+Énergie = (repos + à côté du sport + séances × 1,06) ÷ 0,9. À côté du sport : 28 % du repos, plus 0,35 kcal par kilo pour 1 000 pas (ceux de la montre, séances retirées ; sinon 8 000). Les pas du jour ne comptent que s'ils dépassent déjà l'habitude. Corrigé le 30 décembre : l'ancien calcul était trop bas pour un gros volume d'entraînement, loin des 68 kcal par kilo et par jour mesurées en moyenne chez les athlètes d'endurance (Heydenreich 2017). Sur le Tour d'Espagne, l'écart avec l'eau marquée passe de −9 à −3 %. Réglage « J'ai souvent faim » : + 10 % (`faim`). Des séances enchaînées comptent comme une seule longue pour ce qu'il faut prendre pendant.
+
+Une cible est un minimum : l'appli ne dit jamais « trop », n'affiche pas « 45 / 0 g », et ne range pas un repas en « Haut » ou « Bas ». Ça se lisait comme un reproche.
+
+## Quand l'athlète dit « lis ma séance »
+Il tape ses natations dans Strava, et Strava interdit à Intervals de les transmettre : Fuel ne les voit pas. Claude, lui, peut les lire et les ranger dans Intervals. Fuel les y trouve ensuite tout seul.
+1. Lis-la avec le connecteur Strava (`search_activities`, `sport_types: ["Swim"]`, ou `list_activities`). Sans précision, prends la dernière séance tapée à la main. S'il te la dicte, pas besoin de Strava.
+2. Réécris les séries dans des mots simples : « 3 × 200 : 1 SV2 / 1 récup / 1 all in » devient « 200 au seuil, 200 récup, 200 à fond », avec les temps s'il y en a. SV2 : au seuil. Allure 400 : VO2. All in : à fond. N'invente ni ressenti ni sensation.
+3. Écris la fiche hors du dépôt, puis `node outils/seance.cjs fiche.json`. Il montre ce qu'il a compris, et refuse si les mètres ne tombent pas juste.
+4. `--envoyer` l'envoie, sans doubler celle qui y est déjà, puis relit ce qu'Intervals a gardé. Dis-le-lui en une phrase. Ne publie rien ailleurs.
+
+La clé est un secret réseau de l'environnement « Fuel Intervals » pour `intervals.icu` : identifiant `API_KEY`, mot de passe la clé. `node outils/seance.cjs --essai` dit si elle marche. Sinon, passe par le formulaire sécurisé (`request_credential`), jamais par la conversation. Au 30 décembre, l'envoi n'a été vérifié que contre un faux Intervals.
 
 ## Comment la lancer
 ```bash
@@ -37,12 +54,14 @@ Sans cette commande, les téléphones ne voient pas la nouvelle version. `--clau
 cd essais && ./tout.sh
 ```
 
-## Ce qui marche (29 décembre 2026)
+## Ce qui marche (30 décembre 2026)
 - Vérifié sur un vrai iPhone, avant le 29 décembre : installation, dictée, lien avec Intervals, lecture des séances, reprise des données par fichier. Le 29 décembre : clé Groq reliée, en passant par Safari. La connexion à Groq plante dans la fenêtre que l'appli ouvre.
 - Confirmé par l'athlète sur son vrai compte Intervals, le 29 décembre : une séance coupée en deux y est bien rangée. Il l'a dit en gros ; les sensations et l'association au plan n'ont pas été regardées une par une.
 - Vérifié seulement en essai : envoi des totaux, de l'eau et des ressentis à Intervals, puis relecture de ce qui est arrivé (Profil, « Vérifier ce qui est arrivé ») ; envoi d'une natation ; rôle, sensations, nom et association d'une séance coupée en deux ; codes-barres, plats et étiquettes lus par une IA (réponses jouées) ; hors ligne ; mise à jour. Sur l'iPhone, « L'ouvrir » a paru sans effet le 29 décembre : rejoué ici, il ouvrait une version intermédiaire quand deux étaient sorties coup sur coup. Il ouvre maintenant la plus récente et le dit. La version suivante est bien arrivée sur le téléphone, sans qu'on sache si c'est par ce bouton.
 - Photo d'un plat, mesurée le 29 décembre avec la vraie IA gratuite (Groq) sur 10 plats pesés de Nutrition5k : elle reconnaît bien les aliments, mais se trompe de 34 % sur le poids de l'assiette. Elle les voit toutes de la même taille : les petites gonflées de 24 %, les grosses réduites de 22 %. Changer la consigne n'y fait rien : volume d'abord, 32 % ; place et épaisseur de chaque aliment, 43 % ; et ce modèle ne réfléchit pas quand il y a une image. Un seul vrai poids donné par l'athlète ramène l'erreur de 40 à 19 % (7 plats, lus trois fois). D'où `oeil.js`, qui le demande et s'en souvient. Confirmé par l'athlète le même jour, sur son téléphone et avec la vraie IA : la photo tombe plus juste. Il l'a dit en gros, sans chiffres.
 - Codes-barres : 124 fiches sur 125 produits français donnent un aliment complet ; aucun faux code sur 90 images sans code.
+- Manger et boire d'un seul geste, rangés avant, pendant et après (`essais/moments.cjs`). À la voix aussi : « avant la muscu 500 ml d'eau et une banane, pendant 750 ml, après un shaker ». « À 16 h j'ai bu 500 ml » garde son heure.
+- Écran Jour, sur une vraie journée de quatre séances : 226 mots au lieu de 697, et une page 2,5 fois plus courte. Pas encore vu par l'athlète.
 - Boire : repère du jour, boutons (250, 500, 750 ml et 1 L), total écrit ou dicté, moyenne de la semaine. À la voix, « j'ai bu un bidon de 750 » est de l'eau ; pendant une séance, ou avec du sucre, un bidon reste une boisson d'effort. Autres boissons (Saint-Yorre et jus de raisin, coca, bidon à 60 g) : sur trois lots neufs, 72 phrases sur 94 justes à la première lecture ; 80 sont gardées dans `essais/boissons.cjs`, toutes justes. Un soda scanné compte aussi comme boisson. « Ceinture » est ce que la dictée entend pour Saint-Yorre. Sodium des eaux : colonne sodium de Ciqual, pas sa colonne sel, qui ne compte que le chlorure de sodium.
 - Voix sans Claude : `essais/comprendre.cjs` note des phrases dictées avec leur réponse attendue. Dernière mesure, sur 40 phrases bavardes jamais vues (série 9) : 31 entièrement justes à la première lecture, contre 6 avec le code du 28 décembre. Les phrases ratées sont ensuite corrigées et restent dans le banc : pour une nouvelle mesure honnête, écris-en de nouvelles. `essais/mots.cjs` garde aussi 823 aliments et plats dits seuls. Pour les séances (morceaux, effort, sensations), `essais/seances.cjs` : 15 phrases neuves sur 20 justes à la première lecture, à la cinquième série.
 - Mémoire : un aliment corrigé, ou choisi quand il n'est pas trouvé, revient avec les mêmes mots. Sans quantité, l'appli propose la médiane de l'athlète. Un repas noté deux fois, à un aliment près, se renote d'un geste (« Comme d'habitude ») ; sinon le dernier de la semaine (« Comme hier », « Comme lundi »).
@@ -57,7 +76,7 @@ cd essais && ./tout.sh
 
 ## Règles
 - Dépôt public : jamais de donnée personnelle, de clé ni de vraie séance.
-- Tout en français, tutoiement, phrases courtes, pas d'emoji.
+- Tout en français, tutoiement, phrases courtes, pas d'emoji. Le moins de mots possible à l'écran : une explication va derrière « Détails ».
 - Toute valeur venue d'ailleurs passe par `esc()` ou `textContent`.
 - Aucun appel réseau hors `intervals.icu`, `world.openfoodfacts.org`, `api.groq.com`, `openrouter.ai` et `api.anthropic.com` : la politique de sécurité de la page le bloque (`CSP`, dans `outils/construire.py`).
 - Safari 16.4 au minimum : pas de `light-dark()` dans la page du téléphone (le script le remplace), pas de lookbehind.

@@ -4,10 +4,11 @@
    Les lignes d'un repas (quantité, cuit ou cru, portions) servent aussi à « Raconte ta journée » (recit.js). */
 (function (racine) {
 'use strict';
-const S = racine.Saisie, D = racine.Donnees, T = D.SRC, M = racine.Moteur, V = racine.Vues, B = racine.Boissons, { esc } = racine.Graphes, { enMin, hhmm, NOMS, ORDRE } = racine.Calcul;
-const vide = () => ({ recherche: '', texte: '', items: [], perdus: [], id: null, type: 'petitdej', seance: null, hm: null, date: null, cree: null });
+const S = racine.Saisie, D = racine.Donnees, T = D.SRC, M = racine.Moteur, V = racine.Vues, B = racine.Boissons, { esc } = racine.Graphes, { enMin, hhmm, heure, NOMS, ORDRE } = racine.Calcul;
+const vide = () => ({ recherche: '', texte: '', items: [], perdus: [], id: null, type: 'petitdej', seance: null, hm: null, date: null, cree: null, choisi: false, autour: null });
 const croix = '<svg class="picto" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const CRAYON = '<svg class="picto" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4.5 19.5l1-4L16 5l3 3L8.5 18.5zM13.8 7.2l3 3"/></svg>';
+const REFAIRE = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.4v2.8h-2.8"/></svg>';
 const parUnite = i => typeof i.qte === 'number', virgule = x => String(x).replace('.', ',');
 const FERMES = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed']; // Claude refusé pour toute la visite
 const HABITUDES = { petitdej: ['32140', '7007', '13005', '19041', '19724', '31008'], collation: ['13005', '23200', '19593', '13187'], dejeuner: ['9811', '9104', '36018', '20351', '17270', '13005'], gouter: ['13005', '23200', '7007', '19593', '31113'], diner: ['9811', '9104', '25996', '20030', '17270', '19593'], pendant: [], boisson: ['76049', '2016', '18018', '2070', '18004'] };
@@ -112,7 +113,7 @@ const nombre = v => { const x = parseFloat(String(v).replace(',', '.')); return 
 /* o : { $, etat, ui, alim, lecteur, K, ecrire, bulle, idNeuf, nu, fermer } ; ui et K sont des fonctions, l'appli les remplace en route. */
 function creer(o) {
   const { $, etat, alim, lecteur, ecrire, bulle, idNeuf } = o, f = () => o.ui().f, K = () => o.K(), HA = o.habitudes, E = editeur(alim, etat, HA);
-  let claude = null, dictee = null, stop = null, photos = [], cliches = [], questions = [], lu = { bouts: [], lignes: [], inconnus: [], choix: [] }, attente = null, charge = '', message = '';
+  let claude = null, dictee = null, stop = null, photos = [], cliches = [], questions = [], lu = { bouts: [], lignes: [], inconnus: [], choix: [] }, attente = null, charge = '', message = '', indice = '';
   const usuels = () => { const R = etat.reglages, u = c => c && (alim.un('produit', c) || alim.un('perso', c, etat.mesProduits)); return { gel: u(R.gel), bidon: u(R.bidon), ...(HA ? { memoire: (n, d) => HA.pour(n, d()), portion: a => HA.portion(a), portions: a => HA.portions(a) } : {}), ...(o.oeil ? { oeil: o.oeil } : {}) }; };
 
   const lirePhoto = () => !!(claude && claude.images);
@@ -123,32 +124,51 @@ function creer(o) {
     const x = f(), J = K().jour(x.date); if (x.type === 'pendant') { const s = J.seances.find(s => s.id === x.seance); return s ? s.debut + s.min / 2 : 720; } if (x.type === 'boisson') return x.date === etat.auj ? etat.now : K().H.gouter;
     const c = J.creneaux.find(y => y.id === x.type), h = c ? c.h : K().H[x.type]; return x.date === etat.auj && Math.abs(etat.now - h) < 95 ? etat.now : h;
   }
+  /* Avant, pendant ou après une suite de séances : à quelle heure, et dans quel repas. Le repas le plus proche qui n'est pas encore noté, sinon une collation. */
+  function placer(date, a) {
+    const J = K().jour(date), n = J.moments.findIndex(m => m.ids.includes(a.id)), m = J.moments[n]; if (!m) return {}; if (a.cle === 'pendant') return { type: 'pendant', seance: m.ids.includes(a.dans) ? a.dans : a.id, hm: null };
+    const debut = m.l[0].debut, fin = m.l[m.l.length - 1].fin, prec = J.moments[n - 1], now = date === etat.auj ? etat.now : -1, avant = a.cle === 'avant';
+    const t = avant ? (now < debut && now > debut - 240 ? now : Math.max(debut - 60, prec ? prec.l[prec.l.length - 1].fin + 5 : K().lever)) : now >= fin && now < fin + 180 ? now : fin + 15;
+    return { type: repasVers(J, t), seance: null, hm: hhmm(t) };
+  }
+  /* Le repas de l'heure ; s'il est déjà noté depuis un moment, c'est autre chose. */
+  const leRepas = J => { const c = creneauDuMoment(), y = J.creneaux.find(x => x.id === c); return y && y.note && etat.now - y.h > 45 ? repasVers(J, etat.now) : c; };
+  const enCours = J => J.seances.find(s => s.heureSure && s.statut === 'prevue' && s.debut <= etat.now && s.fin > etat.now);
+  const repasVers = (J, t) => { const c = J.creneaux.filter(x => !x.note && x.etat !== 'saute' && Math.abs(x.h - t) <= 90).sort((a, y) => Math.abs(a.h - t) - Math.abs(y.h - t))[0]; return c ? c.id : 'collation'; };
+  /* « avant ta course de 18 h 35 » : comment ce qui est noté à cette heure-là comptera. */
+  function ou(J, t) {
+    const nom = s => ({ course: 'ta course', velo: 'ton vélo', natation: 'ta natation', muscu: 'ta muscu', elliptique: 'ton elliptique' })[s.sport] || 'ta séance', l = [];
+    for (const m of J.moments) { const d = m.l[0], f = m.l[m.l.length - 1]; if (t >= f.fin - 5 && t <= f.fin + 180) l[0] = 'après ' + nom(f); if (t < d.debut && t >= d.debut - 240 && !l[1]) l[1] = 'avant ' + nom(d) + ' de ' + heure(d.debut); }
+    return l.filter(Boolean).join(', ');
+  }
   function ouvrir(p = {}) {
     const ui = o.ui(); ui.f = { ...vide(), date: ui.vue === 'jour' ? (ui.date > etat.auj ? etat.auj : ui.date) : etat.auj, ...p };
-    if (!p.type) f().type = f().date === etat.auj ? creneauDuMoment() : (K().jour(f().date).creneaux.find(x => !x.note) || { id: 'diner' }).id;
+    if (p.autour) Object.assign(f(), placer(f().date, p.autour)); else if (!p.type && f().date === etat.auj && enCours(K().jour(etat.auj))) Object.assign(f(), { type: 'pendant', seance: enCours(K().jour(etat.auj)).id }); else if (!p.type) f().type = f().date === etat.auj ? leRepas(K().jour(etat.auj)) : (K().jour(f().date).creneaux.find(x => !x.note) || { id: 'diner' }).id;
     photos = []; cliches = []; questions = []; message = ''; E.replier(); f().perdus ||= []; ui.feuille = true; lireTexte(); rFeuille(); if (!$('feuille').open) $('feuille').showModal(); centrer(); $('feuille').querySelector('.d-corps').scrollTop = 0;
   }
   const centrer = () => { const z = $('f-types'), p = z.querySelector('[aria-pressed=true]'); if (p) z.scrollLeft = p.offsetLeft - z.offsetLeft - (z.clientWidth - p.offsetWidth) / 2; };
   function rFeuille() {
     const x = f(), J = K().jour(x.date), rel = V.relatif(x.date, etat.auj);
-    $('f-titre').textContent = (x.id ? 'Modifier' : 'Noter') + (x.date === etat.auj ? '' : ', ' + (rel ? rel.toLowerCase() : V.jourCourt(x.date)));
-    $('f-modes').hidden = !!x.id; $('f-types').innerHTML = ORDRE.concat('boisson').map(t => '<button class="puce" type="button" data-a="f-type" data-v="' + t + '" aria-pressed="' + (x.type === t) + '">' + NOMS[t] + '</button>').join('') + J.seances.map(s => '<button class="puce" type="button" data-a="f-type" data-v="pendant" data-id="' + esc(s.id) + '" aria-pressed="' + (x.type === 'pendant' && x.seance === s.id) + '">Pendant : ' + esc(s.nom.length > 26 ? s.nom.slice(0, 25) + '…' : s.nom) + '</button>').join('');
-    $('f-heure').value = x.hm || hhmm(heureAuto()); $('f-heure').closest('.champ').hidden = x.type === 'pendant';
-    if ($('f-texte').value !== x.texte) $('f-texte').value = x.texte; if ($('f-cherche').value !== x.recherche) $('f-cherche').value = x.recherche;
-    $('f-texte').placeholder = x.type === 'boisson' ? 'une bouteille de Saint-Yorre avec un tiers de jus de raisin' : x.type === 'pendant' ? '2 gels, un bidon, une banane' : '250 g de pâtes cuites, un yaourt 125 g, une banane';
+    $('f-titre').textContent = (x.id ? 'Modifier' : 'Ajouter') + (x.date === etat.auj ? '' : ', ' + (rel ? rel.toLowerCase() : V.jourCourt(x.date)));
+    $('f-modes').hidden = !!x.id; $('f-types').innerHTML = x.autour ? [['avant', 'Avant'], ['pendant', 'Pendant'], ['apres', 'Après']].map(([c, t]) => '<button class="puce" type="button" data-a="f-autour" data-v="' + c + '" aria-pressed="' + (x.autour.cle === c) + '">' + t + '</button>').join('') + (x.autour.cle === 'pendant' ? (J.moments.find(m => m.ids.includes(x.autour.id)) || { l: [] }).l.filter((_, n, l) => l.length > 1).map(s => '<button class="puce creuse" type="button" data-a="f-type" data-v="pendant" data-id="' + esc(s.id) + '" aria-pressed="' + (x.seance === s.id) + '">' + esc(s.nom) + '</button>').join('') : '') : ORDRE.concat(x.id && x.type === 'boisson' ? 'boisson' : []).map(t => '<button class="puce" type="button" data-a="f-type" data-v="' + t + '" aria-pressed="' + (x.type === t) + '">' + NOMS[t] + '</button>').join('') + J.seances.map(s => '<button class="puce" type="button" data-a="f-type" data-v="pendant" data-id="' + esc(s.id) + '" aria-pressed="' + (x.type === 'pendant' && x.seance === s.id) + '">Pendant : ' + esc(s.nom.length > 26 ? s.nom.slice(0, 25) + '…' : s.nom) + '</button>').join('');
+    $('f-heure').value = x.hm || hhmm(heureAuto()); $('f-heure').closest('.champ').hidden = x.type === 'pendant'; $('f-ou').textContent = x.type === 'pendant' ? '' : ou(J, enMin($('f-heure').value) ?? 720);
+    if ($('f-texte').value !== x.texte) $('f-texte').value = x.texte;
+    indice = x.type === 'boisson' ? 'Écris ou cherche : Saint-Yorre, coca…' : x.type === 'pendant' ? 'Écris ou cherche : 2 gels, 500 ml d\'eau…' : 'Écris ou cherche : 250 g de pâtes, eau…';
     $('f-photo-l').hidden = !lirePhoto() && !T.photoPrise; if (claude && claude.types) $('f-photo').accept = claude.types; $('f-micro').hidden = !dictee;
-    $('f-suppr').hidden = !x.id; rPhotos(); rLire(); rRapide(); rResultats(); rLignes(); centrer();
+    $('f-suppr').hidden = !x.id; rPhotos(); rLire(); rRapide(); rBoire(); rResultats(); rLignes(); centrer();
   }
 
   /* ───────── Décrire, dicter, photographier ───────── */
   const info = t => { message = t || ''; rLire(); };
-  function lireTexte() { lu = f().texte.trim() ? S.comprendre(f().texte, alim, etat.mesProduits, usuels()) : { bouts: [], lignes: [], inconnus: [], choix: [] }; }
+  /* Un seul champ : tout est compris comme une phrase, et un mot ou deux sans quantité sont aussi cherchés dans la table. */
+  const mot = t => { t = t.trim(); return t.length > 1 && t.length < 40 && !/[\d,;.\n]/.test(t) && t.split(/\s+/).length <= 4 ? t : ''; };
+  function lireTexte() { f().recherche = mot(f().texte); lu = f().texte.trim() ? S.comprendre(f().texte, alim, etat.mesProduits, usuels()) : { bouts: [], lignes: [], inconnus: [], choix: [] }; }
   const dit = i => (parUnite(i) ? virgule(i.qte) + ' × ' + esc(nomDe(i)) : B.enMl(i) ? V.nb(i.g) + ' ml ' + (/^[aeiouéê]/i.test(i.nom) ? 'd\'' : 'de ') + esc(B.bas(i.nom)) : V.nb(i.g) + ' g ' + (/^(?:[aeiouœéèêâîôû]|hu[iî]|herb)/i.test(i.nom) ? 'd\'' : 'de ') + esc(i.nom.charAt(0).toLowerCase() + i.nom.slice(1))) + (moyen(i) ? ' (valeurs moyennes)' : i.estime ? ' (portion habituelle)' : '');
   /* Un seul bouton : « Ajouter » quand la liste est claire, « Lire » quand Claude doit regarder. */
   function rLire() {
     if (stop) return; const n = photos.length, l = lu.lignes, reste = lu.inconnus, choix = n ? [] : lu.choix, seul = !(claude && claude.texte), tout = !n && (l.length > 0 || seul && reste.length > 0) && (!reste.length || seul), b = $('f-lire');
-    b.textContent = tout ? (f().type === 'boisson' ? 'Ajouter' : 'Ajouter au repas') : n ? (n > 1 ? 'Lire les photos' : 'Lire la photo') : 'Lire avec Claude'; b.hidden = !n && !l.length && (seul ? !reste.length : choix.length > 0 && !reste.length);
-    $('f-label').textContent = n ? 'Donne les quantités que tu connais' : 'Qu\'est-ce que tu as ' + ({ pendant: 'pris', boisson: 'bu' }[f().type] || 'mangé') + ' ?';
+    b.textContent = tout ? 'Ajouter' : n ? (n > 1 ? 'Lire les photos' : 'Lire la photo') : 'Lire avec Claude'; b.hidden = !n && !l.length && (seul ? !reste.length : choix.length > 0 && !reste.length);
+    const z = $('f-texte'); z.placeholder = n ? 'Donne les quantités que tu connais' : indice; z.style.height = 'auto'; z.style.height = Math.max(50, z.scrollHeight + 3) + 'px';
     const t = message ? esc(message) : l.length && !n ? 'Compris : ' + l.map(dit).join(' ; ') + '.' + (reste.length ? (seul ? ' À choisir ensuite : ' : ' À lire par Claude : ') + esc(reste.join(', ')) + '.' : '') : n ? 'Claude regarde la photo quand tu touches « Lire ». ' + (T.photoPrise ? 'Elle reste sur ton téléphone.' : 'Elle n\'est pas gardée.') : seul && reste.length ? 'Je ne connais pas « ' + esc(reste.join(', ')) + ' ». Ajoute-le, puis choisis le plus proche.' : '';
     $('f-info').innerHTML = t; $('f-info').hidden = !t; $('f-choix').hidden = !choix.length; if (!choix.length) $('f-choix').innerHTML = '';
     else { const vus = frequents(), rang = a => -(vus.get(a.src + a.code) || 0); $('f-choix').innerHTML = choix.map((c, k) => { const memes = new Set(c.options.map(([a]) => a.marque || '')).size === 1; return '<p class="petit-titre">Choisis pour « ' + esc(c.texte) + ' »</p><div class="puces">' + c.options.map((y, j) => [y, j]).sort((a, z) => rang(a[0][0]) - rang(z[0][0])).map(([[a, q], j]) => puce('choisir', 'data-c="' + k + '" data-v="' + j + '"', esc(memes ? a.nom : nomDe(a)) + ', ' + V.nb(alim.ligne(a, q).G) + ' g')).join('') + puce('choisir', 'data-c="' + k + '" data-v=""', 'Autre') + '</div>'; }).join(''); }
@@ -157,7 +177,7 @@ function creer(o) {
   /* Un produit choisi parmi plusieurs : il entre dans le repas et son bout de phrase s'efface. */
   function retenir(k, j) {
     const x = f(), c = lu.choix[k]; if (!c) return; x.texte = lu.bouts.filter((_, i) => i !== c.i).join(', '); $('f-texte').value = x.texte; message = ''; lireTexte();
-    if (j === '') { x.recherche = D.plat(c.texte).replace(/\b\d+( ?(g|gr|kg|ml|cl|l))?\b|\b(un|une|des|de|du|deux|trois|quatre|la|le|les|d)\b/g, ' ').replace(/\s+/g, ' ').trim(); $('f-cherche').value = x.recherche; rLire(); rResultats(); $('f-cherche').focus(); return; }
+    if (j === '') { x.texte = D.plat(c.texte).replace(/\b\d+( ?(g|gr|kg|ml|cl|l))?\b|\b(un|une|des|de|du|deux|trois|quatre|la|le|les|d)\b/g, ' ').replace(/\s+/g, ' ').trim(); $('f-texte').value = x.texte; lireTexte(); x.recherche = x.texte; rLire(); rResultats(); $('f-texte').focus(); return; }
     const [a, q] = c.options[j]; x.items.push(alim.ligne(a, Math.round(c.n * q * 100) / 100)); rLire(); rRapide(); rLignes();
   }
   const rPhotos = () => galerie($('f-photos'), photos.concat(cliches), 'oter-photo');
@@ -210,10 +230,14 @@ function creer(o) {
       for (const a of ef) if (a && !al.some(y => y.code === a.code)) al.push({ src: a.src, code: a.code, nom: nomDe(a) }); al = al.slice(0, 8);
     }
     const marques = x.type === 'pendant' ? [...new Set(etat.produits.map(p => p.m).filter(m => m !== 'Maison'))].sort((a, b) => a.localeCompare(b, 'fr')) : [];
-    $('f-rapide').innerHTML = (rep.length && !x.items.length ? '<p class="petit-titre">Reprendre ' + (x.type === 'boisson' ? 'une boisson' : 'un repas') + '</p><div class="puces" style="margin-bottom:14px">' + rep.map(r => puce('reprendre', 'data-id="' + esc(r.id) + '"', V.resume(r.items.slice(0, 4)) + (r.items.length > 4 ? '…' : '') + ' (' + V.nb(M.total(r.items).G) + ' g)')).join('') + '</div>' : '') +
-      (al.length ? '<div class="puces' + (x.items.length ? ' defile' : '') + '">' + al.map(a => puce('ajouter', 'data-src="' + a.src + '" data-v="' + esc(a.code) + '"', esc(a.nom))).join('') + '</div>' : '') +
-      (marques.length ? '<div class="champ" style="margin-top:14px;max-width:340px"><label for="f-marque">Voir une marque</label><select id="f-marque"><option value="">' + marques.length + ' marques</option>' + marques.map(m => '<option>' + esc(m) + '</option>').join('') + '</select></div>' : '');
+    $('f-rapide').innerHTML = '<p class="petit-titre">Manger</p><div class="puces defile">' + (x.items.length ? '' : rep.map(r => '<button class="puce creuse" type="button" data-a="reprendre" data-id="' + esc(r.id) + '">' + REFAIRE + V.noms(r.items.slice(0, 3)) + (r.items.length > 3 ? '…' : '') + '</button>').join('')) +
+      al.map(a => puce('ajouter', 'data-src="' + a.src + '" data-v="' + esc(a.code) + '"', esc(a.nom))).join('') + (marques.length ? '<select id="f-marque" class="puce" aria-label="Voir une marque"><option value="">Une marque…</option>' + marques.map(m => '<option>' + esc(m) + '</option>').join('') + '</select>' : '') + '</div>';
   }
+  /* Boire, dans la même fiche : de l'eau d'une touche, et ses boissons qui reviennent. */
+  function rBoire() {
+    const l = o.boissons ? o.boissons(f().date).slice(0, 4) : []; $('f-boire').innerHTML = '<p class="petit-titre">Boire</p><div class="bidons">' + [250, 500, 750, 1000].map(v => '<button class="btn creux" type="button" data-a="f-eau" data-v="' + v + '">+ ' + B.mesure(v) + '</button>').join('') + '</div>' + (l.length ? '<div class="puces defile">' + l.map((x, n) => puce('f-boisson', 'data-n="' + n + '"', '+ ' + esc(B.nom(x.items)))).join('') + '</div>' : '');
+  }
+  function ajouterEau(ml) { const L = f().items, i = L.findIndex(x => x.code === '18066'), a = alim.un('ciqual', '18066'); if (!a) return; const y = alim.ligne(a, ml + (i >= 0 ? +L[i].g || 0 : 0)); i >= 0 ? L[i] = y : L.push(y); rLignes(); }
   function rResultats() {
     const t = f().recherche.trim(), el = $('f-resultats'); el.hidden = t.length < 2; if (t.length < 2) return;
     if (!alim.pret) alim.completer(n => { charge = Math.round(n / 1024) + ' Ko lus'; const c = $('f-charge'); if (c) c.textContent = 'Chargement de la table complète, ' + charge; }).then(() => { if (f().recherche.trim().length > 1) rResultats(); }).catch(() => { const c = $('f-charge'); if (c) c.textContent = 'La table complète n\'a pas pu être lue. Les aliments courants restent disponibles.'; });
@@ -224,14 +248,12 @@ function creer(o) {
   }
 
   /* ───────── Les lignes du repas ───────── */
-  function rLignes() { const L = f().items, P = f().perdus || []; $('f-lignes').innerHTML = L.length || P.length ? '<h3>' + (f().type === 'boisson' ? 'Ta boisson' : 'Ton repas') + '</h3>' + E.html(L) + E.perdus(P) : ''; rQuestion(); rTotal(); }
+  function rLignes() { const L = f().items, P = f().perdus || []; $('f-lignes').innerHTML = L.length || P.length ? '<h3>Dans ta liste</h3>' + E.html(L) + E.perdus(P) : ''; rQuestion(); rTotal(); }
   function rTotal() {
-    const x = f(), t = M.total(photos.length ? x.items : x.items.concat(lu.lignes)), J = K().jour(x.date); $('f-total').textContent = V.nb(t.G) + ' g de glucides';
-    let c = null; if (x.type === 'pendant') { const s = J.seances.find(s => s.id === x.seance); c = s ? { G: s.pendant.cible, m: s.pendant.repas.filter(r => r.id !== x.id).reduce((a, r) => a + M.total(r.items).G, 0) } : null; } else { const y = J.creneaux.find(y => y.id === x.type); c = y ? { G: y.vise, m: y.repas.filter(r => r.id !== x.id).reduce((a, r) => a + M.total(r.items || []).G, 0) } : null; }
-    const r = c ? Math.round(c.G - c.m - t.G) : null; const ml = x.type === 'boisson' ? B.volume(x.items.concat(photos.length ? [] : lu.lignes)) : 0; $('f-reste').textContent = (ml ? B.mesure(ml) + ', ' : V.nb(t.P) + ' g de protéines, ') + V.nb(t.k) + ' kcal. ' + (r == null ? '' : r > 7 ? 'Il manque ' + r + ' g pour la cible.' : c.G > 0 ? 'La cible est atteinte.' : '');
+    const x = f(), t = M.total(photos.length ? x.items : x.items.concat(lu.lignes)), ml = B.volume(x.items.concat(photos.length ? [] : lu.lignes)); $('f-total').textContent = V.nb(t.G) + ' g de glucides'; $('f-reste').textContent = (ml ? B.mesure(ml) + ', ' : '') + V.nb(t.P) + ' g de protéines, ' + V.nb(t.k) + ' kcal';
   }
   const entrer = (a, q) => ({ ...alim.ligne(a, q), defaut: true });
-  function ajouter(a) { if (!a) return; const u = alim.unites(a)[0]; f().items.push(entrer(a, u ? u[1] : 100)); f().recherche = ''; $('f-cherche').value = ''; rResultats(); rRapide(); rLignes(); $('f-lignes').lastElementChild.scrollIntoView({ block: 'nearest' }); }
+  function ajouter(a) { if (!a) return; const u = alim.unites(a)[0]; f().items.push(entrer(a, u ? u[1] : 100)); if (f().recherche) { f().texte = ''; $('f-texte').value = ''; } message = ''; lireTexte(); rLire(); rResultats(); rRapide(); rLignes(); $('f-lignes').lastElementChild.scrollIntoView({ block: 'nearest' }); }
 
   const perdre = x => { if (T.retour && lu.inconnus.length) T.retour('phrase', { dit: x.texte, mots: lu.inconnus.join(', '), compris: lu.lignes.map(i => nomDe(i) + ' ' + (parUnite(i) ? '×' + i.qte : i.g)).join(', ') }); };
   async function enregistrer() {
@@ -242,9 +264,11 @@ function creer(o) {
     if (!photos.length && lu.lignes.length && !lu.inconnus.length && !lu.choix.length) { x.items.push(...lu.lignes); x.texte = ''; $('f-texte').value = ''; lireTexte(); } // écrit, compris, enregistré d'un seul geste
     const reste = photos.length ? 'la photo' : lu.choix.length ? '« ' + lu.choix[0].texte + ' »' : lu.inconnus.length ? '« ' + lu.inconnus.join(', ') + ' »' : '';
     if (reste || !x.items.length) { info(!reste ? 'Ajoute au moins un aliment.' : lu.choix.length && !photos.length ? 'Il reste à choisir le produit pour ' + reste + '.' : 'Il reste ' + reste + ' : touche « ' + $('f-lire').textContent + ' », ou efface-' + (photos.length ? 'la.' : 'le.')); $('f-texte').scrollIntoView({ block: 'nearest' }); return; }
+    /* Que des boissons, et aucun repas choisi : elles restent à part, sans remplacer un repas. Une boisson à qui l'on ajoute à manger devient le repas de l'heure. */
+    const seules = x.items.length && x.items.every(i => M.aBoire(i) > 0); if (x.type !== 'pendant') { if (seules && !x.choisi && !x.id) x.type = 'boisson'; else if (!seules && x.type === 'boisson') x.type = repasVers(K().jour(x.date), enMin(x.hm) ?? etat.now); }
     ecarts(x.items, '', x.oeil); const id = x.id || x.nid || (x.nid = idNeuf('r')), avant = etat.repas.find(r => r.id === x.id), items = x.items.filter(i => i.g > 0 || i.qte > 0).map(propre);
     const doc = { date: x.date, type: x.type, seance: x.type === 'pendant' ? x.seance : null, hm: x.hm || hhmm(heureAuto()), items, ...(x.oeil || (avant && avant.oeil) ? { oeil: { ...((avant || {}).oeil || {}), ...(x.oeil || {}) } } : {}), cree: x.cree || new Date().toISOString(), maj: new Date().toISOString() };
-    o.fermer(); if (await ecrire('repas', id, doc)) { o.ui().f = vide(); bulle(x.type === 'boisson' ? B.nom(items) + ' : ' + B.detail(items) : (x.type === 'pendant' ? 'Pendant la séance' : NOMS[x.type]) + ' : ' + V.nb(M.total(items).G) + ' g de glucides notés', () => ecrire('repas', id, avant || null)); }
+    o.fermer(); if (await ecrire('repas', id, doc)) { o.ui().f = vide(); bulle(x.type === 'boisson' ? B.nom(items) + ' : ' + B.detail(items) : (x.type === 'pendant' ? 'Pendant la séance' : NOMS[x.type]) + ' : ' + [Math.round(M.total(items).G) || !B.volume(items) ? V.nb(M.total(items).G) + ' g de glucides' : '', B.volume(items) ? B.mesure(B.volume(items)) : ''].filter(Boolean).join(' et '), () => ecrire('repas', id, avant || null)); }
     else { o.ui().f = x; ouvrir(x); }
   }
 
@@ -270,14 +294,15 @@ function creer(o) {
   async function validerProduit(ev) {
     ev.preventDefault(); const r = S.produit(champs()); if (r.erreur) { infoP(r.erreur); $('fp-info').scrollIntoView({ block: 'nearest' }); return; }
     const p = fiche, id = p.id || idNeuf('a'); if (!await ecrire('produits', id, { ...r.produit, ...(((etat.mesProduits.find(x => x.id === id) || {}).eau && r.produit.eau == null) ? { eau: etat.mesProduits.find(x => x.id === id).eau } : {}), ...(p.ean || (etat.mesProduits.find(x => x.id === id) || {}).ean ? { ean: p.ean || etat.mesProduits.find(x => x.id === id).ean } : {}), ...(p.sorte || (etat.mesProduits.find(x => x.id === id) || {}).sorte ? { sorte: p.sorte || etat.mesProduits.find(x => x.id === id).sorte } : {}), maj: new Date().toISOString() })) return; fermerProduit(); if (p.apres) p.apres(id);
-    if (p.repas && o.ui().feuille) { const a = { src: 'perso', code: id, nom: r.produit.nom, marque: r.produit.marque, pe: { ...r.produit, id } }, u = alim.unites(a)[0], x = f(); if (p.n != null && x.items[p.n]) x.items[p.n] = alim.ligne(a, r.produit.par === 'unite' ? 1 : x.items[p.n].g); else x.items.push(entrer(a, u ? u[1] : 100)); x.recherche = ''; $('f-cherche').value = ''; rResultats(); rLignes(); $('f-lignes').lastElementChild.scrollIntoView({ block: 'nearest' }); }
+    if (p.repas && o.ui().feuille) { const a = { src: 'perso', code: id, nom: r.produit.nom, marque: r.produit.marque, pe: { ...r.produit, id } }, u = alim.unites(a)[0], x = f(); if (p.n != null && x.items[p.n]) x.items[p.n] = alim.ligne(a, r.produit.par === 'unite' ? 1 : x.items[p.n].g); else x.items.push(entrer(a, u ? u[1] : 100)); if (x.recherche) { x.texte = ''; $('f-texte').value = ''; } lireTexte(); rLire(); rResultats(); rLignes(); $('f-lignes').lastElementChild.scrollIntoView({ block: 'nearest' }); }
     bulle(p.id ? 'Produit modifié' : 'Produit gardé : tu le retrouveras dans la recherche');
   }
   const fermerProduit = () => { if (lecture) lecture.abort(); lecture = null; $('d-produit').close(); };
 
   /* ───────── Branchement ───────── */
   const actions = {
-    noter: () => ouvrir(), enregistrer, lire: () => lire(), 'f-type': b => { f().type = b.dataset.v; f().seance = b.dataset.id || null; rFeuille(); },
+    noter: () => ouvrir(), enregistrer, lire: () => lire(), 'f-type': b => { const x = f(); x.type = b.dataset.v; x.seance = b.dataset.id || null; x.choisi = x.type !== 'pendant'; rFeuille(); }, 'f-autour': b => { const x = f(); x.autour = { ...x.autour, cle: b.dataset.v }; Object.assign(x, placer(x.date, x.autour)); rFeuille(); },
+    'f-eau': b => ajouterEau(+b.dataset.v), 'f-boisson': b => { const x = o.boissons(f().date)[+b.dataset.n]; if (x) { f().items.push(...x.items.map(copie)); rLignes(); $('f-lignes').lastElementChild.scrollIntoView({ block: 'nearest' }); } },
     ajouter: b => ajouter(alim.un(b.dataset.src, b.dataset.v, etat.mesProduits)), choisir: b => retenir(+b.dataset.c, b.dataset.v === '' ? '' : +b.dataset.v),
     oter: b => { E.replier(); const x = f(), [i0] = x.items.splice(+b.dataset.v, 1); if (i0 && i0.oeil) ((x.oeil ||= { f: '', ote: [] }).ote ||= []).push({ n: i0.oeil.n, c: i0.oeil.c }); if (T.retour && i0 && !i0.oeil && (i0.vu || i0.dit)) T.retour('retire', { nom: nomDe(i0), dit: i0.dit, vu: i0.vu }); rRapide(); rLignes(); }, changer: b => { E.deplier(null, +b.dataset.n); rLignes(); }, 'changer-ok': b => { E.changer(f().items, +b.dataset.n, E.pris(b)); rRapide(); rLignes(); },
     'perdu-ok': b => { const [t] = f().perdus.splice(+b.dataset.n, 1), a = E.pris(b); if (t && a && T.retour) T.retour('aliment', { dit: t, avant: 'pas trouvé', apres: nomDe(a) }); if (t && a) f().items.push(S.ligneDe(t, a, alim, etat.mesProduits)); rRapide(); rLignes(); }, 'perdu-oter': b => { f().perdus.splice(+b.dataset.n, 1); rLignes(); }, portion: b => { const L = f().items, n = +b.dataset.n; E.refaire(L, n, +b.dataset.v); if (!parUnite(L[n])) L[n].defaut = true; rLignes(); }, peser: async b => { const x = f(); if (await E.peser(x.items, +b.dataset.n, b.dataset.v) && f() === x) rLignes(); }, 'f-repondre': b => repondre(b.dataset.v),
@@ -291,17 +316,17 @@ function creer(o) {
     ouvrir, rFeuille, rTotal, actions, vide,
     /* Fin d'une saisie dans un champ. Rend vrai si le champ est à la feuille. */
     changer(e) {
-      if (e.id === 'f-heure') f().hm = e.value || null; else if (e.id === 'f-marque') { f().recherche = e.value; $('f-cherche').value = e.value; rResultats(); $('f-cherche').scrollIntoView({ block: 'start' }); } else if (e.id === 'f-photo') { const l = [...e.files]; e.value = ''; if (l.length) choisir(l); } else if (e.id === 'fp-photo') { const l = [...e.files]; e.value = ''; if (l.length) lireEtiquette(l); } else if (e.id === 'fp-par') rPar(); else if (e.id === 'fp-genre') { if (e.value && !$('fp-G').value) { $('fp-par').value = 'unite'; rPar(); } } else return false; return true;
+      if (e.id === 'f-heure') { f().hm = e.value || null; $('f-ou').textContent = ou(K().jour(f().date), enMin(e.value) ?? 720); } else if (e.id === 'f-marque') { f().recherche = e.value; rResultats(); $('f-resultats').scrollIntoView({ block: 'nearest' }); } else if (e.id === 'f-photo') { const l = [...e.files]; e.value = ''; if (l.length) choisir(l); } else if (e.id === 'fp-photo') { const l = [...e.files]; e.value = ''; if (l.length) lireEtiquette(l); } else if (e.id === 'fp-par') rPar(); else if (e.id === 'fp-genre') { if (e.value && !$('fp-G').value) { $('fp-par').value = 'unite'; rPar(); } } else return false; return true;
     },
     taper(e) {
-      if (e.id === 'f-texte') { f().texte = e.value; message = ''; clearTimeout(attente); attente = setTimeout(() => { lireTexte(); rLire(); }, 220); } else if (e.id === 'f-cherche') { f().recherche = e.value; rResultats(); }
+      if (e.id === 'f-texte') { f().texte = e.value; message = ''; clearTimeout(attente); attente = setTimeout(() => { lireTexte(); rLire(); rResultats(); }, 220); }
       else if (e.classList.contains('ch-cherche') && e.dataset.r == null) E.chercher(e); else if (e.id && e.id.startsWith('fq-')) { E.taper(f().items, e); rQuestion(); rTotal(); }
       else return false; return true;
     },
     claude(r) { claude = r; if (o.ui().feuille) rFeuille(); },
     dictee(d) {
       dictee = d; if (!d) return; const poser = t => { $('f-texte').value = t; };
-      d.onFinal(({ text }) => { const x = f(); x.texte = (x.texte + (x.texte && text && !/\s$/.test(x.texte) && !/^\s/.test(text) ? ' ' : '') + text).replace(/^\s+/, ''); message = ''; poser(x.texte); lireTexte(); rLire(); }); d.onPartial(({ text }) => poser(f().texte + (text ? (f().texte ? ' ' : '') + text : '')));
+      d.onFinal(({ text }) => { const x = f(); x.texte = (x.texte + (x.texte && text && !/\s$/.test(x.texte) && !/^\s/.test(text) ? ' ' : '') + text).replace(/^\s+/, ''); message = ''; poser(x.texte); lireTexte(); rLire(); rResultats(); }); d.onPartial(({ text }) => poser(f().texte + (text ? (f().texte ? ' ' : '') + text : '')));
       d.onState(({ state }) => { D.boutonDictee($('f-micro'), state); }); if (o.ui().feuille) rFeuille();
     },
     arreter() { if (dictee && dictee.active()) dictee.stop(); if (stop) stop.abort(); if (lecture) lecture.abort(); },

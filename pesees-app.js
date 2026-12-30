@@ -21,7 +21,7 @@ function courbe(l, auj, jours = 42) {
 }
 /* Le bloc de la page Semaine. */
 function bloc(K, auj) {
-  const l = K.suivi.slice(0, 60), t = P.tendance(l, auj), noter = '<button class="btn creux" type="button" data-a="poids">Noter mon poids</button>'; if (!t) return '<p style="max-width:62ch">Note ton poids au réveil, deux ou trois fois par semaine : tu verras ici s\'il bouge. Avant et après une séance, il dit aussi combien tu transpires.</p>' + noter;
+  const l = K.suivi.slice(0, 60), t = P.tendance(l, auj), noter = '<button class="btn creux" type="button" data-a="poids">Noter mon poids</button>'; if (!t) return '<p style="max-width:62ch">Note ton poids au réveil, deux ou trois fois par semaine : tu verras ici s\'il bouge.</p>' + noter;
   const sens = t.mois == null ? '' : Math.abs(t.mois) < 0.4 ? ' C\'est stable depuis un mois.' : ' C\'est ' + P.kg(Math.abs(t.mois)) + ' kg de ' + (t.mois > 0 ? 'plus' : 'moins') + ' qu\'il y a un mois.', M0 = K.mesures().slice(0, 4);
   return '<p style="max-width:62ch"><b>' + P.kg(t.moyenne) + ' kg</b> en moyenne sur 7 jours.' + sens + '</p>' + courbe(l, auj) + '<p class="doux" style="max-width:62ch">D\'un matin à l\'autre, jusqu\'à ' + P.kg(t.moyenne * 0.007) + ' kg d\'écart ne veut rien dire (' + Pr.cite('racinais15') + ').</p>' +
     (M0.length ? '<p class="petit-titre" style="margin-top:14px">Ta sueur, mesurée</p><ul class="liste-p">' + M0.map(m => '<li><span>' + esc(V.maj(V.jourCourt(m.date)) + (m.nom ? ', ' + m.nom : '') + (m.chaleur ? ', à la chaleur' : '')) + '</span><b>' + P.kg(m.lh) + ' L/h</b></li>').join('') + '</ul>' : '') + '<div class="rang" style="margin-top:12px">' + noter + '</div>' +

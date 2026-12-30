@@ -6,7 +6,6 @@ const S = racine.Socle, I = racine.Intervals, IA = racine.IA, D = racine.Donnees
 const VERSION = (document.querySelector('meta[name=version]') || {}).content || '', $ = id => document.getElementById(id), BASE = 'data/users/moi/';
 let L = null; // outils d'app.js
 const dessin = d => '<svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">' + d + '</svg>';
-const MICRO = dessin('<path d="M12 3.2a2.9 2.9 0 0 0-2.9 2.9v5.2a2.9 2.9 0 0 0 5.8 0V6.1A2.9 2.9 0 0 0 12 3.2zM6.3 11.2a5.7 5.7 0 0 0 11.4 0M12 16.9v3.6M9 20.5h6"/>'), CAMERA = dessin('<path d="M3.5 8.2h3.6l1.7-2.7h6.4l1.7 2.7h3.6v10.9h-17z"/><circle cx="12" cy="13.3" r="3.5"/>');
 const PARTAGE = dessin('<path d="M12 14.5v-11M8.2 7L12 3.2 15.8 7M7 10.5H5.2v10h13.6v-10H17"/>'), PLUS = dessin('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>'), POINTS = dessin('<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3"/>');
 const btn = (a, t, c = '', d = '') => '<button class="btn' + (c ? ' ' + c : '') + '" type="button" data-a="' + a + '"' + (d ? ' ' + d : '') + '>' + t + '</button>', carte = (t, b = '') => '<div class="question"><p>' + t + '</p>' + b + '</div>';
 const octets = n => n > 1e6 ? V.nb(n / 1e6, 1) + ' Mo' : Math.max(1, Math.round(n / 1000)) + ' Ko', jourSeul = j => { const r = V.relatif(j, L.etat.auj); return r ? r.toLowerCase() : 'le ' + V.jourCourt(j); };
@@ -48,7 +47,6 @@ SRC.avis = e => {
   l.push(...SRC.muettes(d).map(questionMuette));
   return l.join('');
 };
-SRC.boutonsJour = btn('t-parler', MICRO + 'Parler', 'jaune') + '<label class="btn creux" for="t-camera">' + CAMERA + 'Photo</label>' + btn('noter', 'Chercher un aliment', 'fin');
 SRC.relire = async () => { if (!I.relie()) return ouvrirCle(); $('etat-coros').lastElementChild.textContent = 'Lecture…'; const ok = await I.relire(true), x = L.etat.erreurs.recentes || L.etat.erreurs.calendrier; L.bulle(ok ? 'Séances et plan à jour' : x ? x.message : 'Une partie d\'Intervals n\'a pas répondu.'); envoyer(); };
 
 /* ───────── Photos gardées sur le téléphone ───────── */

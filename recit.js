@@ -82,7 +82,7 @@ function creer(o) {
     for (const x of r.ressentis) e.ressentis[x.seance] = x.note; Object.assign(e.roles, r.roles || {}); for (const x of r.sensations || []) e.sensations[x.seance] = x.v; for (const x of r.nages) if (Nage.lire(x.texte)) e.nages[x.seance] = x.texte; poserEau(r.eau); trier(); return reste;
   }
   /* L'eau dite pour la journée. Un total remplace ce qui était là, une quantité de plus s'y ajoute. */
-  const poserEau = x => { const e = E(), a = jour().eau; if (x && x.tout && !x.jour && !e.eau && a.dit > 0 && x.ml <= a.bu) x = { ml: x.ml, tout: false }; /* « j'ai bu 1 litre », avec déjà 1,5 L de noté : c'est en plus */ if (x) e.eau = x.tout || !e.eau ? { ml: x.ml, tout: x.tout } : { ml: e.eau.ml + x.ml, tout: e.eau.tout }; };
+  const poserEau = x => { const e = E(), a = jour().eau; if (x && x.tout && !x.jour && !e.eau && a.dit + a.seules > 0 && x.ml <= a.bu) x = { ml: x.ml, tout: false }; /* « j'ai bu 1 litre », avec déjà 1,5 L de noté : c'est en plus */ if (x) e.eau = x.tout || !e.eau ? { ml: x.ml, tout: x.tout } : { ml: e.eau.ml + x.ml, tout: e.eau.tout }; };
   /* Un poids dit : au réveil, avant ou après une séance. Ce qui a été bu pendant devient une boisson de cette séance. Rend vrai s'il y en avait un. */
   const PE = racine.Pesees, sesSeances = d => K().jour(d).seances.map(s => ({ id: s.id, sport: s.sport, debut: s.debut, fin: s.fin, statut: s.statut }));
   function peser(l) {
@@ -261,7 +261,7 @@ function creer(o) {
     $('dr-veille').hidden = !!plein || !!stop || e.date < C.decaler(etat.auj, -1); $('dr-veille').textContent = e.date === etat.auj ? 'Plutôt hier' : 'Plutôt aujourd\'hui'; $('dr-dire').hidden = !e.ecrire; $('dr-dire').classList.toggle('court', e.ecrire === 'court'); $('dr-plus').hidden = e.ecrire === true; $('dr-plus').firstElementChild.textContent = e.ecrire === 'court' ? 'Écrire' : 'Ajouter ou corriger'; $('dr-label').textContent = plein ? 'Qu\'est-ce que tu ajoutes ou corriges ?' : 'Qu\'est-ce que tu as mangé ' + nomDuJour(e.date) + ', et à quelle heure ?';
     $('dr-texte').placeholder = plein ? 'Et une pomme à 16 h. En fait, 200 g de riz, pas 250.' : 'À 8 h, 80 g de flocons d\'avoine et une banane. À midi, 250 g de pâtes cuites avec du poulet. Pendant le vélo, 2 gels.'; $('dr-texte').disabled = !!stop;
     $('dr-envoyer').textContent = stop ? 'Arrêter' : 'Envoyer'; $('dr-envoyer').className = 'btn' + (stop ? ' creux' : ''); $('dr-photo-l').hidden = !(claude && claude.images || D.SRC.photoPrise) || !!stop; if (D.SRC.memo) D.SRC.memo($('dr-memo'), e.date); if (claude && claude.types) $('dr-photo').accept = claude.types; $('dr-micro').hidden = !dictee || !!stop; $('dr-voix-l').hidden = !voix;
-    $('dr-info').textContent = message || (plein ? '' : dictee ? 'Parle ou écris, dans l\'ordre que tu veux. À peu près suffit.' : 'Écris, ou touche le micro de ton clavier et parle. À peu près suffit.'); $('dr-info').hidden = !$('dr-info').textContent; N.galerie($('dr-photos'), photos.concat(cliches), 'dr-oter-photo'); $('dr-recommencer').hidden = !plein || !!stop;
+    $('dr-info').textContent = message || (plein || dictee ? '' : 'Écris, ou touche le micro de ton clavier et parle.'); $('dr-info').hidden = !$('dr-info').textContent; N.galerie($('dr-photos'), photos.concat(cliches), 'dr-oter-photo'); $('dr-recommencer').hidden = !plein || !!stop;
     $('dr-sauter').hidden = !!plein || !!stop || !questions().length;
   }
   function rQuestion() {

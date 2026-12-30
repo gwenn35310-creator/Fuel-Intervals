@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="27db795f">
+<meta name="version" content="937b1c44">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Fuel Intervals</title>
 <meta name="description" content="Tes repas et ta muscu, reliés à Intervals.icu. Parle ou prends en photo : l'appli dit si tu manges assez avant, pendant et après l'entraînement.">
@@ -48,7 +48,8 @@
         <p id="ph-texte">Tes séances et ton plan arrivent d'Intervals.</p>
         <div class="rang" id="ph-actions"></div>
         <dl class="apports" id="apports"></dl>
-        <div id="pourquoi"></div>
+        <div id="j-plus"></div>
+        <div id="pourquoi" class="depli" hidden></div>
       </div>
       <figure class="cuve" id="cuve" hidden>
         <figcaption><span class="k-j"><i></i>Jambes <b class="v-j"></b></span><span class="k-f"><i></i>Foie <b class="v-f"></b></span><span class="v-t"></span></figcaption>
@@ -59,8 +60,8 @@
     </div>
   </div></div>
   <div class="cadre corps"><div class="deux">
-    <div><div class="titre-l"><h2>Tes séances</h2><button class="btn fin" type="button" data-a="ajouter-seance">Ajouter</button></div><div id="seances"></div><div id="boire" hidden></div></div>
-    <div><div class="titre-l"><h2>Tes repas</h2><div class="rang" style="gap:0"><button class="btn fin" type="button" id="j-recit" data-a="recit">Raconter</button><button class="btn fin" type="button" data-a="noter">Noter</button></div></div><div id="avis-repas"></div><ol id="creneaux"></ol></div>
+    <div><div class="titre-l"><h2>Tes séances</h2><button class="btn fin" type="button" data-a="ajouter-seance">+ Séance</button></div><div id="seances"></div><div id="boire" hidden></div></div>
+    <div><div class="titre-l"><h2>Tes repas</h2></div><div id="avis-repas"></div><ol id="creneaux"></ol></div>
   </div></div>
   <div class="cloture"><div class="cadre" id="cloture"></div></div>
 </section>
@@ -138,7 +139,7 @@
 
 <!-- ───────── Profil ───────── -->
 <section class="vue" id="v-profil" hidden>
-  <div class="bande"><div class="cadre"><h1>Ton profil</h1><p style="font-size:18px;margin-top:10px;max-width:62ch">Intervals remplit ce qu'il connaît. Ce que tu écris ici passe avant, et s'enregistre tout seul.</p><div class="mesures" id="p-mesures" style="margin-top:24px"></div></div></div>
+  <div class="bande"><div class="cadre"><h1>Ton profil</h1><p style="font-size:18px;margin-top:10px;max-width:62ch">Intervals remplit ce qu'il connaît. Ce que tu écris ici passe avant, et s'enregistre tout seul.</p><button class="voir" type="button" id="p-aide" data-a="aide" aria-pressed="false">Voir les explications</button><div class="mesures" id="p-mesures" style="margin-top:24px"></div></div></div>
   <div class="cadre corps" style="display:grid;gap:clamp(34px,4vw,52px)">
     <section><h2>Ton corps et ton objectif</h2><div class="champs" style="margin-top:16px">
       <div class="champ"><label for="p-poids">Poids, en kg</label><input id="p-poids" data-r="poids" inputmode="decimal" autocomplete="off"><em id="e-poids"></em></div>
@@ -150,25 +151,25 @@
       <div class="champ manuel"><label for="p-taille">Taille, en cm</label><input id="p-taille" data-r="taille" inputmode="decimal" autocomplete="off"></div>
       <div class="champ manuel"><label for="p-vo2max">VO2max</label><input id="p-vo2max" data-r="vo2max" inputmode="decimal" autocomplete="off"></div>
     </div></section>
-    <section><h2>Pendant l'effort</h2><div class="champs" style="margin-top:16px">
+    <details class="volet"><summary><h2>Pendant l'effort</h2></summary><div class="champs" style="margin-top:16px">
       <div class="champ"><label for="p-tolerance">Glucides que ton ventre accepte</label><div class="avec"><input type="range" id="p-tolerance" data-r="tolerance" min="30" max="120" step="5" value="60"><output id="o-tolerance">60 g/h</output></div><em>Garde la valeur que tu as vraiment tenue à l'entraînement. Deux semaines de pratique suffisent à la monter. Au-dessus de 90 g/h, aucun gain n'est démontré.</em></div>
       <div class="champ"><label for="p-gel">Ton gel habituel</label><select id="p-gel" data-r="gel"></select></div>
       <div class="champ"><label for="p-bidon">Ta boisson habituelle</label><select id="p-bidon" data-r="bidon"></select></div>
       <div class="champ"><label for="p-meteo">Temps des séances dehors</label><select id="p-meteo" data-r="meteo"><option value="">Selon la saison</option><option value="froid">Froid</option><option value="doux">Doux</option><option value="chaud">Chaud</option></select></div>
       <div class="champ"><label for="p-sudation">Transpiration mesurée, en litres par heure</label><input id="p-sudation" data-r="sudation" inputmode="decimal" autocomplete="off" placeholder="Estimée si vide"><em>Plus simple : note ton poids avant et après une séance, dans la journée. Le calcul se fait tout seul.</em></div>
       <div class="champ"><label for="p-ftp">FTP vélo, en watts</label><input id="p-ftp" data-r="ftp" inputmode="numeric" autocomplete="off" placeholder="Estimée si vide"><em>Utile pour les séances prévues en pourcentage. Celles en watts s'en passent.</em></div>
-    </div></section>
-    <section><h2>Muscu</h2><div class="champs" style="margin-top:16px">
+    </div></details>
+    <details class="volet"><summary><h2>Muscu</h2></summary><div class="champs" style="margin-top:16px">
       <div class="champ"><label for="p-zone">Zone à ménager</label><select id="p-zone" data-r="zone"><option value="">Selon les consignes de mon plan</option><option value="aucune">Aucune</option><option value="genou">Genou</option><option value="hanche">Hanche</option><option value="dos">Dos</option><option value="epaule">Épaule</option><option value="cheville">Cheville, tendon d'Achille</option><option value="ischio">Ischio-jambiers</option></select><em>Les exercices qui chargent cette zone sortent des propositions. Ton coach et ton kiné passent avant.</em></div>
-    </div></section>
-    <section><h2>Tes horaires</h2><div class="champs" style="margin-top:16px">
+    </div></details>
+    <details class="volet"><summary><h2>Tes horaires</h2></summary><div class="champs" style="margin-top:16px">
       <div class="champ"><label for="p-lever">Réveil</label><input type="time" id="p-lever" data-h="lever"></div>
       <div class="champ"><label for="p-petitdej">Petit-déjeuner</label><input type="time" id="p-petitdej" data-h="petitdej"></div>
       <div class="champ"><label for="p-dejeuner">Déjeuner</label><input type="time" id="p-dejeuner" data-h="dejeuner"></div>
       <div class="champ"><label for="p-gouter">Goûter</label><input type="time" id="p-gouter" data-h="gouter"></div>
       <div class="champ"><label for="p-diner">Dîner</label><input type="time" id="p-diner" data-h="diner"></div>
       <div class="champ"><label for="p-collation">Collation du matin</label><select id="p-collation" data-r="collation"><option value="">Les gros jours seulement</option><option value="toujours">Tous les jours</option><option value="jamais">Jamais</option></select></div>
-    </div></section>
+    </div></details>
     <section><h2>Tes produits</h2><p class="doux" style="margin:6px 0 14px">Un gel, un yaourt ou une recette qui manque : recopie son étiquette ou prends-la en photo. Tu le retrouves ensuite dans « Noter ».</p>
       <button class="btn" type="button" data-a="produit-neuf">Ajouter un produit</button><ul id="p-produits" style="margin-top:14px"></ul></section>
     <section id="p-appli"><h2>Ton appli</h2><div id="p-connexions" style="margin-top:12px;display:grid;gap:12px;max-width:74ch"></div>
@@ -193,30 +194,31 @@
     <section><h2>Les cibles autour d'une séance</h2>
       <div class="scroll"><table class="stack"><thead><tr><th>Moment</th><th>Règle</th><th>Repère d'origine</th><th>Solidité</th></tr></thead><tbody>
         <tr><th scope="row">Avant</th><td data-l="Règle">De 0,3 g/kg pour une séance facile et courte à 2,6 g/kg pour une très longue, dans les 4 heures. Ce qui est mangé entre 4 et 6 heures avant compte pour moitié. Départ tôt : 0,4 à 1,1 g/kg.</td><td data-l="Repère">1 à 4 g/kg dans les 1 à 4 heures (ACSM, 2016). La place exacte dans la fourchette est un réglage de la page.</td><td data-l="Solidité"><span class="solide n3">Solide</span></td></tr>
-        <tr><th scope="row">Pendant</th><td data-l="Règle">Moins de 45 min : rien. 45 à 75 min : 20 g/h si c'est intense. 75 à 150 min : 30 à 60 g/h. Au-delà : 55 à 90 g/h. Toujours sous ta tolérance et sous ce que tu brûles. Au-dessus de 90, seulement si tu montes ta tolérance.</td><td data-l="Repère">ACSM, 2016 ; Jeukendrup, 2014 ; Morton, 2026. Au-dessus de 60 g/h, il faut un mélange de glucose et de fructose. Au-dessus de 90, aucun gain n'est démontré (Podlogar, 2022 ; Meininger, 2026).</td><td data-l="Solidité"><span class="solide n3">Solide</span></td></tr>
+        <tr><th scope="row">Pendant</th><td data-l="Règle">Moins de 45 min : rien. 45 à 60 min : 20 g/h si c'est intense. 60 à 150 min : 30 à 60 g/h. Au-delà : 55 à 90 g/h. Des séances enchaînées, à moins de 30 minutes d'écart, comptent comme une seule longue. Toujours sous ta tolérance et sous ce que tu brûles. Au-dessus de 90, seulement si tu montes ta tolérance.</td><td data-l="Repère">ACSM, 2016 ; Jeukendrup, 2014 ; Morton, 2026. Au-dessus de 60 g/h, il faut un mélange de glucose et de fructose. Au-dessus de 90, aucun gain n'est démontré (Podlogar, 2022 ; Meininger, 2026).</td><td data-l="Solidité"><span class="solide n3">Solide</span></td></tr>
         <tr><th scope="row">Glucides après</th><td data-l="Règle">Moitié du déficit dans les 3 heures. Si la séance suivante est à moins de 10 heures : 1,1 g/kg par heure, 3 heures au plus.</td><td data-l="Repère">1 à 1,2 g/kg par heure pendant 4 heures quand il faut recharger vite (Burke, 2017). Sans urgence, c'est le total de la journée qui compte.</td><td data-l="Solidité"><span class="solide n2">Moyen</span></td></tr>
         <tr><th scope="row">Protéines après</th><td data-l="Règle">0,4 g/kg après l'endurance, jugé suffisant dès 0,3. Après la muscu ou une séance de moins d'une heure : 0,3.</td><td data-l="Repère">Environ 0,5 après l'endurance, de 0,26 à 0,72 selon les calculs ; 0,24 après la muscu (Witard, 2025).</td><td data-l="Solidité"><span class="solide n2">Moyen</span></td></tr>
         <tr><th scope="row">Boire dans la journée</th><td data-l="Règle">1,6 litre pour un homme, 1,3 pour une femme, plus la sueur estimée de tes séances. L'eau des aliments fait le reste. Soupes, yaourts et alcools ne sont pas comptés comme des boissons.</td><td data-l="Repère">2,5 et 2 litres par jour, aliments compris, pour une activité modérée (EFSA, 2010). En France, les aliments en apportent 35 à 38 % (Armstrong, 2018). Le besoin exact de chacun n'est pas connu.</td><td data-l="Solidité"><span class="solide n2">Moyen</span></td></tr>
         <tr><th scope="row">Boire à l'effort</th><td data-l="Règle">65 % de la sueur estimée d'après ta chaleur produite et la météo, ou de ta mesure. Le sel est facultatif, sauf sur une épreuve de plus de 5 heures.</td><td data-l="Repère">Sueur mesurée chez des athlètes d'endurance : 1,3 L/h en moyenne, avec de gros écarts (Barnes, 2019). Une prédiction se trompe facilement de 0,4 L/h (Jay, 2024). Remplacer le sel n'est pas nécessaire sur un marathon (McCubbin, 2022).</td><td data-l="Solidité"><span class="solide n2">Moyen</span></td></tr>
         <tr><th scope="row">Boire après une pesée</th><td data-l="Règle">Le poids perdu, plus un tiers. Plus la moitié si une autre séance suit dans les 6 heures.</td><td data-l="Repère">De 1 à 1,5 fois la perte (Racinais, 2015). Il faut plus que la perte, et du sel (Shirreffs, 1996).</td><td data-l="Solidité"><span class="solide n2">Moyen</span></td></tr>
         <tr><th scope="row">Avant une course</th><td data-l="Règle">Plus de 90 min : 10 g/kg par jour pendant 2 jours. Plus courte : 7 g/kg la veille.</td><td data-l="Repère">10 à 12 g/kg pendant 36 à 48 heures au-delà de 90 min (ACSM, 2016). Un jour suffit au repos (Bussau, 2002).</td><td data-l="Solidité"><span class="solide n3">Solide</span></td></tr>
-        <tr><th scope="row">Verdict</th><td data-l="Règle">Suffisant dès 90 % de la cible, un peu juste de 65 à 90 %, insuffisant en dessous.</td><td data-l="Repère">Seuils de la page.</td><td data-l="Solidité"><span class="solide n0">Réglage</span></td></tr>
+        <tr><th scope="row">Verdict</th><td data-l="Règle">Suffisant dès 90 % de la cible, un peu juste de 65 à 90 %, insuffisant en dessous. Une cible est un minimum : manger plus n'est jamais compté comme une erreur.</td><td data-l="Repère">Seuils de la page.</td><td data-l="Solidité"><span class="solide n0">Réglage</span></td></tr>
       </tbody></table>
       </div><p><b>Solide</b> : un consensus ou une méta-analyse. <b>Moyen</b> : plusieurs études, avec des écarts entre elles. <b>Fragile</b> : peu ou pas d'études sur ce point. <b>Réglage</b> : un choix de la page, sans étude directe.</p>
       <p>Un même repas peut compter deux fois : après une séance, et avant la suivante.</p></section>
     <div class="lire cote">
-      <section><h2>Énergie du jour</h2><p class="formule">Cible = (repos + activité hors sport + séances) ÷ 0,9</p>
+      <section><h2>Énergie du jour</h2><p class="formule">Cible = (repos + à côté du sport + séances × 1,06) ÷ 0,9</p>
         <p>Repos = 11,936 × poids + 587,728 × taille en mètres − 8,129 × âge + 191 chez l'homme + 29. Chez toi : <b data-q="rmr">–</b> kcal. Une méta-analyse de 2023 classe cette équation première chez les athlètes (O'Neill, 2023).</p>
-        <p>L'activité hors sport est estimée à 28 % du repos : <b data-q="neat">–</b> kcal. Si tu marches beaucoup dans la journée, tu dépenses plus. La division par 0,9 couvre le coût de la digestion.</p>
+        <p>À côté du sport : 28 % du repos pour vivre debout ou assis, plus 0,35 kcal par kilo pour 1 000 pas (Hall, 2004), ceux des séances retirés. Chez toi : <b data-q="neat">–</b> kcal. Sans tes pas, la page en compte 8 000. S'entraîner beaucoup ne fait pas baisser cette part (Drenowatz, 2013).</p>
+        <p>Après une séance, le corps brûle encore 6 à 15 % de son coût (LaForgia, 2006) : la page prend 6 %. La division par 0,9 couvre la digestion. Le total est un minimum : les athlètes d'endurance mesurés sont en moyenne à 68 kcal par kilo et par jour (Heydenreich, 2017).</p>
         <p>Les calories d'une montre se trompent souvent de plus de 10 % (O'Driscoll, 2020). En course, les coureurs entraînés mesurés en labo dépensent 0,94 à 1,04 kcal par kilo et par km (Barnes et Kilding, 2015).<span id="m-cout"></span></p>
         <p>Une séance compte pour 75 % le jour même, 10 % la veille au soir et 15 % le lendemain, le temps de refaire les réserves.</p></section>
       <section><h2>Glucides brûlés</h2><p class="formule">Part des glucides = f(intensité, durée, sexe, âge, VO2max, alimentation, apport pendant)</p>
         <p>L'intensité est la dépense de la séance rapportée à ta VO2max. L'équation de Rothschild (2022) donne ensuite le quotient respiratoire, donc le partage entre glucides et graisses. Elle vient d'études à vélo, à intensité modérée. J'y ajoute trois corrections : plus de graisses en course à pied (Achten, 2003), pas de baisse au fil des heures quand tu prends 90 g/h (King, 2019 ; Podlogar, 2022), et plus de glucides au-dessus de 70 % de VO2max (Burke, 2017).</p>
         <p>Compte une marge de 15 à 20 % en plus ou en moins. L'équation explique environ 40 % des écarts entre athlètes, le reste vient de toi. Pour la musculation, la part de glucides est fixée à 62 %.</p></section>
       <section><h2>Répartition</h2><p class="formule">Glucides = 3 g/kg + glucides brûlés + énergie restante</p>
-        <p>Protéines : 1,8 g/kg, 2 g/kg les jours légers ou en perte de poids (Witard, 2025). Lipides : au moins 1 g/kg, au plus 35 % de l'énergie et 2,4 g/kg. Les glucides sont plafonnés à 12 g/kg.</p>
+        <p>Protéines : 1,8 g/kg, 2 g/kg les jours légers ou en perte de poids (Witard, 2025). Lipides : au moins 1 g/kg, au plus 35 % de l'énergie les gros jours, 40 % les jours légers, et 2,7 g/kg. En France, le repère est de 35 à 40 % (Anses). Les glucides sont plafonnés à 12 g/kg.</p>
         <p>La base suit tes repas habituels. Le carburant des séances se place à 45 % dans les 5 heures avant et 55 % dans les 5 heures après.</p>
-        <p>Un repas est Bas sous 0,75 g/kg de glucides, Haut au-dessus de 1,5. Ces deux seuils sont ceux de la page, pas ceux de Hexis.</p></section>
+</section>
       <section><h2>La cuve</h2><p class="formule">Jambes <span data-q="jambes">–</span> g, foie <span data-q="foie">–</span> g quand tout est plein</p>
         <p>La taille du réservoir des jambes suit ta VO2max (Areta et Hopkins, 2018), celle du foie ton poids (Gonzalez, 2016). Le calcul avance de 5 minutes en 5 minutes : les repas arrivent plus ou moins vite selon leur gras et leurs protéines, l'effort puise, la nuit vide le foie. Sous 60 % de réserve, les muscles puisent moins vite : ce freinage est calé sur la même méta-analyse. Avant une course, 10 g/kg au repos portent les jambes à 112 % d'un plein normal (Bussau, 2002).</p>
         <p>La ligne « zone basse » marque 300 mmol de glycogène par kg de muscle sec. En dessous, la haute intensité devient difficile.</p></section>
@@ -287,23 +289,22 @@
 
 <!-- ───────── Noter un repas ───────── -->
 <dialog id="feuille" aria-labelledby="f-titre">
-  <div class="d-tete"><h2 id="f-titre">Noter</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-tete"><h2 id="f-titre">Ajouter</h2><button class="btn fin" type="button" id="f-modes" data-a="recit">Toute la journée</button><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="d-corps">
-    <div class="modes" id="f-modes" role="group" aria-label="Ce que tu notes"><button type="button" aria-pressed="true">Un repas</button><button type="button" data-a="recit" aria-pressed="false">Toute la journée</button></div>
     <div class="puces defile" id="f-types" role="group" aria-label="Moment"></div>
-    <div class="champ" style="grid-template-columns:auto 130px;align-items:center;justify-content:start;gap:12px"><label for="f-heure">Heure</label><input type="time" id="f-heure"></div>
+    <div class="champ f-quand"><label for="f-heure">À</label><input type="time" id="f-heure"><span id="f-ou" class="doux" aria-live="polite"></span></div>
     <div class="decrire">
-      <label for="f-texte" id="f-label">Qu'est-ce que tu as mangé ?</label>
+      <label for="f-texte" id="f-label" class="muet">Qu'est-ce que tu as mangé ou bu ?</label>
       <div class="voixphoto"><button class="btn creux" type="button" id="f-micro" data-a="dicter" hidden><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3.2a2.9 2.9 0 0 0-2.9 2.9v5.2a2.9 2.9 0 0 0 5.8 0V6.1A2.9 2.9 0 0 0 12 3.2zM6.3 11.2a5.7 5.7 0 0 0 11.4 0M12 16.9v3.6M9 20.5h6"/></svg><span>Parler</span></button><label class="btn creux" id="f-photo-l" for="f-photo" hidden><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3.5 8.2h3.6l1.7-2.7h6.4l1.7 2.7h3.6v10.9h-17z"/><circle cx="12" cy="13.3" r="3.5"/></svg><span>Photo</span></label><input type="file" id="f-photo" accept="image/*" multiple hidden></div>
       <div class="vignettes" id="f-photos" hidden></div>
-      <textarea id="f-texte" rows="2"></textarea>
+      <textarea id="f-texte" rows="1"></textarea>
       <p class="info" id="f-info" role="status" hidden></p>
       <div id="f-choix" hidden></div>
       <div class="rang"><button class="btn" type="button" id="f-lire" data-a="lire">Lire avec Claude</button></div>
     </div>
-    <div class="champ"><label for="f-cherche">Cherche un aliment, un gel, une boisson</label><input type="search" id="f-cherche" autocomplete="off" placeholder="pâtes, skyr, gel…"></div>
     <ul class="resultats" id="f-resultats" hidden></ul>
     <div id="f-rapide"></div>
+    <div id="f-boire"></div>
     <div id="f-question" aria-live="polite"></div>
     <div id="f-lignes"></div>
   </div>
@@ -312,13 +313,12 @@
 
 <!-- ───────── Raconte ta journée ───────── -->
 <dialog id="d-recit" aria-labelledby="dr-titre">
-  <div class="d-tete"><h2 id="dr-titre">Raconte ta journée</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-tete"><h2 id="dr-titre">Raconte ta journée</h2><button class="btn fin" type="button" data-a="un-repas">Un moment</button><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="d-corps">
-    <div class="modes" role="group" aria-label="Ce que tu notes"><button type="button" data-a="un-repas" aria-pressed="false">Un repas</button><button type="button" aria-pressed="true">Toute la journée</button></div>
     <div class="rang quand"><p class="doux" id="dr-jour"></p><button class="btn fin" type="button" id="dr-veille" data-a="dr-veille" hidden>Plutôt hier</button></div>
     <div id="dr-question" aria-live="polite"></div>
     <div class="decrire" id="dr-dire">
-      <label for="dr-texte" id="dr-label">Qu'est-ce que tu as mangé aujourd'hui, et à quelle heure ?</label>
+      <label for="dr-texte" id="dr-label" class="muet">Qu'est-ce que tu as mangé aujourd'hui, et à quelle heure ?</label>
       <div class="voixphoto"><button class="btn jaune" type="button" id="dr-micro" data-a="dr-micro" hidden><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3.2a2.9 2.9 0 0 0-2.9 2.9v5.2a2.9 2.9 0 0 0 5.8 0V6.1A2.9 2.9 0 0 0 12 3.2zM6.3 11.2a5.7 5.7 0 0 0 11.4 0M12 16.9v3.6M9 20.5h6"/></svg><span>Parler</span></button><label class="btn creux" id="dr-photo-l" for="dr-photo" hidden><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3.5 8.2h3.6l1.7-2.7h6.4l1.7 2.7h3.6v10.9h-17z"/><circle cx="12" cy="13.3" r="3.5"/></svg><span>Photo</span></label><input type="file" id="dr-photo" accept="image/*" multiple hidden></div>
       <div id="dr-memo" hidden></div>
       <div class="vignettes" id="dr-photos" hidden></div>
@@ -512,6 +512,7 @@
 <script src="ia.js"></script>
 <script src="scan.js"></script>
 <script src="vues.js"></script>
+<script src="jour.js"></script>
 <script src="exos.js"></script>
 <script src="strava.js"></script>
 <script src="muscu-dite.js"></script>

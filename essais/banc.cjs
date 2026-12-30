@@ -54,4 +54,8 @@ const controle = page => page.evaluate(() => {
   for (const e of racine.querySelectorAll('*')) { if (!vu(e) || !e.childNodes.length || ![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue; const f = parseFloat(getComputedStyle(e).fontSize); if (f < 13) l.push('texte de ' + f + ' px : ' + e.textContent.trim().slice(0, 30)); }
   return [...new Set(l)].slice(0, 25);
 });
-module.exports = { retard, ouvrir, fermer, controle, monde, CLE, dec, versions, VUES: __dirname + '/vues/', APP };
+/* Raconter toute la journée : depuis la fiche « Ajouter », comme sur le téléphone. */
+const recit = async page => { await page.click('#ph-actions [data-a=noter]'); await page.click('#f-modes'); await page.waitForTimeout(150); };
+/* Déplier la fiche d'une séance, si elle ne l'est pas. nom : son début, ou son rang. */
+const fiche = async (page, nom) => { const l = page.locator('#seances [data-a=fiche-seance]'), b = typeof nom === 'number' ? l.nth(nom) : l.filter({ hasText: nom }).first(); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); await page.waitForTimeout(120); };
+module.exports = { recit, fiche, retard, ouvrir, fermer, controle, monde, CLE, dec, versions, VUES: __dirname + '/vues/', APP };

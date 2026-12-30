@@ -1,7 +1,7 @@
 /* vues.js : transforme les résultats en HTML. Toute valeur venue d'ailleurs passe par esc(). */
 (function (racine) {
 'use strict';
-const { esc, picto } = racine.Graphes, { heure, rond, NOMS } = racine.Calcul, M = racine.Moteur, A = racine.Assiettes, C = racine.Coros, Pr = racine.Preuves, Nage = racine.Nage, T = racine.Donnees.SRC;
+const { esc, picto } = racine.Graphes, { heure } = racine.Calcul, M = racine.Moteur, A = racine.Assiettes, C = racine.Coros, Pr = racine.Preuves, Nage = racine.Nage, T = racine.Donnees.SRC;
 const nb = (x, d = 0) => Number(x || 0).toLocaleString('fr-FR', { maximumFractionDigits: d });
 const duree = m => { m = Math.round(m); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''); };
 const date = j => { const [a, m, d] = j.split('-').map(Number); return new Date(a, m - 1, d); };
@@ -14,35 +14,12 @@ const pc = x => Math.round(x * 100);
 /* États : une icône et un mot, jamais la couleur seule. */
 const I = {
   ok: '<circle cx="8" cy="8" r="6.6"/><path d="M5 8.2l2.1 2.1L11.2 6"/>', juste: '<circle cx="8" cy="8" r="6.6"/><path d="M8 1.4a6.6 6.6 0 0 1 0 13.2z" fill="currentColor"/>', manque: '<circle cx="8" cy="8" r="6.6"/><path d="M8 4.2v4.6M8 11.3v.4"/>',
-  trop: '<circle cx="8" cy="8" r="6.6"/><path d="M8 11.5v-7M5.2 7L8 4.2 10.8 7"/>', avenir: '<circle cx="8" cy="8" r="6.6"/><path d="M8 4.5V8l2.4 1.5"/>', vide: '<path d="M3 13l.6-2.8L10.8 3a1.4 1.4 0 0 1 2.1 2.1L5.7 12.4z"/>', rien: '<path d="M8 2c2.6 3.2 4 5.3 4 7.2a4 4 0 0 1-8 0C4 7.3 5.4 5.2 8 2z"/>', jeun: '<circle cx="8" cy="8" r="6.6"/><path d="M3.5 3.5l9 9"/>'
+  avenir: '<circle cx="8" cy="8" r="6.6"/><path d="M8 4.5V8l2.4 1.5"/>', vide: '<path d="M3 13l.6-2.8L10.8 3a1.4 1.4 0 0 1 2.1 2.1L5.7 12.4z"/>', rien: '<path d="M8 2c2.6 3.2 4 5.3 4 7.2a4 4 0 0 1-8 0C4 7.3 5.4 5.2 8 2z"/>', jeun: '<circle cx="8" cy="8" r="6.6"/><path d="M3.5 3.5l9 9"/>'
 };
 const icone = k => '<svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[k] || I.avenir) + '</svg>';
-const MOT = { ok: 'Suffisant', juste: 'Un peu juste', manque: 'Insuffisant', trop: 'Trop', vide: 'Pas noté', jeun: 'À jeun, voulu', rien: 'De l\'eau', encours: 'Encore à manger', avenir: 'À prévoir' };
-
-/* ───────── Jour : bandeau ───────── */
-function apports(J) {
-  const c = J.cible, m = J.mange;
-  const l = (nom, v, x, u, g) => '<div class="apport' + (g ? ' g' : '') + '"><dt>' + nom + '</dt><dd>' + (J.futur ? '<b>' + nb(x) + '</b> ' + u + (g ? ', soit ' + nb(c.gkg, 1) + ' g/kg' : '') : '<b>' + nb(v) + '</b> / ' + nb(x) + ' ' + u + '<span class="jauge"><i style="width:' + Math.min(100, x ? v / x * 100 : 0).toFixed(0) + '%"></i></span>') + '</dd></div>';
-  return l(J.futur ? 'Glucides à prévoir' : 'Glucides mangés', m.G, c.G, 'g', true) + l('Protéines', m.P, c.P, 'g') + l('Lipides', m.L, c.L, 'g') + l('Énergie', m.k, c.kcal, 'kcal') + '<div class="apport"><dt>' + (J.futur ? 'À boire' : 'Eau bue') + '</dt><dd>' + (J.futur ? '' : '<b>' + bus(J.eau.bu) + '</b> / ') + (J.futur ? '<b>' + litres(J.eau.cible) + '</b>' : litres(J.eau.cible)) + ' L' + (J.futur ? '' : '<span class="jauge"><i style="width:' + Math.min(100, J.eau.bu / J.eau.cible * 100).toFixed(0) + '%"></i></span>') + '</dd></div>';
-}
-/* ───────── Jour : boire ───────── */
-/* bus : ce qui a été bu, au plus près (0,75 L) ; litres : un repère, arrondi (2,4 L). BIDONS : ce qu'on ajoute d'une touche. */
-const litres = ml => nb(Math.round(ml / 100) / 10, 1), bus = ml => nb(Math.round(ml / 50) / 20, 2), BIDONS = [[250, '250 ml'], [500, '500 ml'], [750, '750 ml'], [1000, '1 L']];
-/* Ses boissons qui reviennent, à noter d'une touche, et celles déjà notées seules, à rouvrir. */
-const miennes = l => l && l.length ? '<div class="boissons" role="group" aria-label="Tes boissons habituelles">' + l.map((x, n) => '<button class="usuel" type="button" data-a="boisson" data-n="' + n + '"><b>+ ' + esc(racine.Boissons.nom(x.items)) + '</b><span>' + esc(racine.Boissons.detail(x.items)) + '</span></button>').join('') + '</div>' : '';
-const bues = l => l.map(r => '<div class="mange"><button type="button" data-a="ouvrir-repas" data-id="' + esc(r.id) + '">' + heure(r.t) + ' : ' + esc(racine.Boissons.nom(r.items) + ', ' + racine.Boissons.detail(r.items)) + '</button></div>').join('');
-/* o.ecrire : le champ du total est ouvert. o.boissons : celles qui reviennent. */
-function boire(J, o) {
-  const x = J.eau, quand = J.auj ? 'aujourd\'hui' : 'ce jour-là', L = t => litres(t) + ' litre' + (t >= 1950 ? 's' : ''), detail = L(x.base) + ' pour la journée' + (x.sueur ? ', plus ' + L(x.sueur) + (x.pese ? ' pour remplacer ta sueur, d\'après ta pesée' : ' pour la sueur de tes séances') : '') + '.';
-  if (J.futur) return '<div class="titre-l"><h2>Boire</h2><span class="val"><b>' + litres(x.cible) + '</b> L</span></div><p class="doux">' + detail + '</p>' + Pr.pourquoiEau(J, o.q);
-  const dire = { vide: 'Rien de noté ' + quand + '. Vise environ ' + L(x.cible) + ' : ' + detail.charAt(0).toLowerCase() + detail.slice(1), encours: 'Encore environ ' + L(Math.max(100, x.reste)) + ' d\'ici ce soir, à ta soif.', ok: 'C\'est suffisant. Repère : ' + detail.charAt(0).toLowerCase() + detail.slice(1), juste: 'Un peu juste : ' + L(x.reste) + ' sous ton repère.' + (J.auj ? ' Bois un verre, puis reprends dès le réveil.' : ''), manque: 'Trop peu : ' + L(x.reste) + ' sous ton repère.' + (J.auj ? ' Ne rattrape pas tout ce soir : reprends dès le réveil.' : ''), trop: 'C\'est bien plus que ton repère. Bois à ta soif : trop d\'eau dilue le sodium du sang.' }[x.etat];
-  const de = x.repas && x.bu ? (x.tout ? '' : x.dit || x.seules ? 'Dont ' + bus(x.repas) + ' L avec tes repas et tes séances.' : 'Compté d\'après tes repas et tes séances. Ajoute ce que tu as bu à côté.') : '';
-  const plus = '<div class="bidons" role="group" aria-label="Ajouter de l\'eau">' + BIDONS.map(([v, t]) => '<button class="btn creux" type="button" data-a="eau-plus" data-v="' + v + '">+ ' + t + '</button>').join('') + '</div>';
-  return '<div class="titre-l"><h2>Boire</h2><span class="val"><b>' + bus(x.bu) + '</b> / ' + litres(x.cible) + ' L</span></div><div class="fil"><i style="width:' + Math.min(100, x.bu / x.cible * 100).toFixed(0) + '%"></i></div><p>' + dire + (de ? ' <span class="doux">' + de + '</span>' : '') + '</p>' + (o.sec ? '<p>Au réveil, tu pesais ' + racine.Pesees.kg(o.sec) + ' kg de moins que d\'habitude : il te manque sans doute de l\'eau.</p>' : '') +
-    (o.ecrire ? '<div class="eau-total"><label for="eau-total">En tout ' + quand + '</label><span class="qte"><input id="eau-total" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="' + (x.bu ? bus(x.bu) : '') + '"><span>L</span></span><button class="btn" type="button" data-a="eau-ok">Noter</button><button class="btn fin" type="button" data-a="eau-ouvrir">Annuler</button></div>' :
-      plus + miennes(o.boissons) + '<div class="rang" style="margin-left:-12px;gap:0 6px"><button class="btn fin" type="button" data-a="autre-boisson">Autre boisson</button><button class="btn fin" type="button" data-a="eau-ouvrir">' + (x.dit ? 'Corriger le total' : 'Écrire le total') + '</button><button class="btn fin" type="button" data-a="poids">' + (J.poids ? 'Poids : ' + racine.Pesees.kg(J.poids) + ' kg' : 'Mon poids') + '</button></div>') + bues(J.boissons || []) + Pr.pourquoiEau(J, o.q);
-}
-const clesCuve = G => { const e = new Set(G.repas.map(r => r.etat)); return (e.has('note') ? '<span class="k1"><i></i>Mangé</span>' : '') + (e.has('prevu') ? '<span class="k2"><i></i>À manger</span>' : '') + (e.has('suppose') ? '<span class="k3"><i></i>Pas noté, supposé pris</span>' : '') + '<span>Disques : grammes de glucides</span>'; };
+/* bus : ce qui a été bu, au plus près (0,75 L) ; litres : un repère, arrondi (2,4 L). */
+const litres = ml => nb(Math.round(ml / 100) / 10, 1), bus = ml => nb(Math.round(ml / 50) / 20, 2);
+const clesCuve = G => { const e = new Set(G.repas.map(r => r.etat)); return (e.has('note') ? '<span class="k1"><i></i>Mangé</span>' : '') + (e.has('prevu') ? '<span class="k2"><i></i>À manger</span>' : '') + (e.has('suppose') ? '<span class="k3"><i></i>Pas noté, supposé pris</span>' : ''); };
 
 /* ───────── Ressenti, de 1 à 10 ───────── */
 const CR10 = ['', 'très facile', 'facile', 'modéré', 'un peu dur', 'dur', 'dur', 'très dur', 'très, très dur', 'presque maximal', 'maximal']; // les mots donnés aux nageurs d'Ieno et coll., 2020
@@ -57,102 +34,23 @@ const double = (g, J) => '<div class="question demande"><p>' + racine.Roles.ques
 /* ───────── Natation : les séries, et le fichier qui les porte dans Intervals ───────── */
 const ORIGINE_N = { toi: 'Tes séries', strava: 'Tes séries, lues dans ' + T.muscu, plan: 'Tes séries, d\'après ton plan' };
 function nage(s, id, o) {
-  const z = s.series, b = (a, t, c) => '<button class="btn' + (c ? ' ' + c : '') + '" type="button" data-a="' + a + '" data-id="' + id + '">' + t + '</button>'; if (s.statut !== 'faite') return '';
-  if (!z) return '<div class="question"><p>Dis tes séries en une phrase : le calcul devient plus juste' + (o.fichier ? (T.envoyerNage ? ', et elles partent dans Intervals' : ', et Ravito prépare le fichier qui les affiche dans Intervals') : '') + '.</p>' + b('nage', 'Décrire mes séries', 'creux') + '</div>';
+  const z = s.series, b = (a, t, c) => '<button class="btn' + (c ? ' ' + c : '') + '" type="button" data-a="' + a + '" data-id="' + id + '">' + t + '</button>'; if (s.statut !== 'faite' || !z) return '';
   return '<div class="assiette nages"><p class="petit-titre">' + ORIGINE_N[z.de] + '</p><ul>' + Nage.dire(z.liste).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' + (z.oublie ? '<p class="doux">' + (z.de === 'plan' && !T.mobile ? 'Coros coupe la fin du plan : il manque ' + nb(z.oublie) + ' m, comptés souples.' : nb(z.oublie) + ' m de plus ne sont pas décrits, comptés souples.') + '</p>' : '') + (T.nageDouble && T.nageDouble(s) ? '<p class="doux">Strava l\'a déjà mise dans Intervals : je ne l\'envoie pas une deuxième fois.</p>' : '') + '<div class="rang">' + (o.fichier && !s.icu ? b('nage-fichier', T.envoyerNage ? 'Envoyer à Intervals' : 'Fichier pour Intervals') : '') + (T.mobile && z.de === 'toi' ? b('nage-strava', 'Copier pour Strava', 'creux') : '') + b('nage', z.de === 'plan' ? 'Dire ce que j\'ai nagé' : 'Corriger', 'creux') + '</div></div>';
 }
 
-/* ───────── Jour : une séance ───────── */
 const sel = p => p.sodiumH ? (p.selUtile ? ' Sur une épreuve aussi longue, ajoute environ ' + p.sodiumH + ' mg de sodium par heure.' : ' Le sel est facultatif : ' + p.sodiumH + ' mg de sodium par heure si tu en prends.') : '';
 const fructose = l => l.length ? esc(maj(l.join(' et '))) + (l.length > 1 ? ' n\'ont' : ' n\'a') + ' pas de fructose. Au-dessus de 60 g/h, prends un produit qui mélange glucose et fructose : l\'intestin en absorbe plus.' : 'Au-dessus de 60 g/h, prends des produits qui mélangent glucose et fructose.';
 /* « 1 h 05, dont 48 min de nage » : la natation compte ses récupérations. */
 const tempsDe = s => duree(s.min) + (s.nageMin && s.min - s.nageMin >= 2 ? ', dont ' + duree(s.nageMin) + ' de nage' : '');
-function seance(s, J, K, G, o) {
-  const jeun = s.ajeun, a = s.avant, p = s.pendant, r = s.apres, t = o.now, vif = J.auj, g = G.seances.find(x => x.id === s.id), id = esc(s.id);
-  const statut = s.statut === 'faite' ? 'faite' : s.statut === 'aconfirmer' ? 'à confirmer' : (s.heureSure ? 'prévue' : 'heure estimée');
-  const suite = [heure(s.debut), tempsDe(s), s.km ? nb(s.km, s.km < 20 ? 1 : 0) + ' km' : '', (s.kcal > 0 ? '' : 'environ ') + nb(s.a.kcal) + ' kcal', s.sport === 'velo' && s.watts ? s.watts + ' W' + (s.np ? ', NP ' + s.np : '') : '', statut, s.ressenti ? 'ressenti ' + s.ressenti + ' sur 10' : '', s.sensation ? racine.Roles.DITES[s.sensation] : ''].filter(Boolean).join(' · ');
-  const cas = (cle, titre, quand, mange, cible, etat, mot, u) => '<button type="button" class="cas ' + (etat === 'avenir' && u ? 'faim' : etat) + '" data-a="noter-seance" data-v="' + cle + '" data-id="' + id + '" aria-label="' + titre + ' : ' + mange + ' sur ' + cible + ' grammes, ' + (mot || MOT[etat]) + '. Noter."><span class="quand">' + titre + '</span><small class="doux">' + quand + '</small><span class="nb">' + (etat === 'avenir' && !mange ? cible + '<small> g</small>' : etat === 'rien' ? '0<small> g</small>' : mange + '<small> / ' + cible + ' g</small>') + '</span><span class="st">' + icone(etat === 'encours' ? 'manque' : etat) + (mot || MOT[etat]) + '</span></button>';
-  const lie = (cle, titre, x) => '<div class="cas rien"><span class="quand">' + titre + '</span><small class="doux">' + (cle === 'avant' ? 'compté avant ' : 'compté après ') + esc(x.avec) + '</small><span class="nb">' + (x.mange ? x.mange + '<small> g</small>' : '–') + '</span><span class="st">Enchaînée</span></div>';
-  const proche = vif && a.etat === 'avenir' && s.debut - t <= 330 && a.manque >= 12;
-  const trio = '<div class="trio">' +
-    (a.etat === 'enchaine' ? lie('avant', 'Avant', a) : cas('avant', 'Avant', 'jusqu\'à ' + heure(s.debut), a.mange, a.cible, a.etat, a.etat === 'avenir' ? (a.mange ? 'Continue' : 'À manger') : '', proche)) +
-    cas('pendant', 'Pendant', p.etat === 'rien' ? 'courte ou facile' : p.gh + ' g par heure', p.mange, p.cible, p.etat, p.etat === 'avenir' ? 'À emporter' : '') +
-    (r.etat === 'enchaine' ? lie('apres', 'Après', r) : cas('apres', 'Après', 'avant ' + rond(r.a), r.mange, r.cible, r.etat, '')) + '</div>';
-  const L = [], dit = (b, x) => L.push('<p><b>' + b + '</b> ' + x + '</p>');
-  if (a.etat === 'avenir' && a.manque >= 8) { const i = M.idee(a.manque, J.auj ? (s.debut - t > 150 ? 'loin' : s.debut - t > 30 ? 'proche' : 'dernier') : a.court ? 'proche' : 'loin'); dit('Avant :', i ? esc(i.texte) + ' (' + i.g + ' g).' + (a.court ? ' Peu et facile à digérer, le temps est court.' : '') : ''); }
-  if (['manque', 'juste'].includes(a.etat)) { const i = M.idee(a.manque, 'loin'); dit('Avant :', 'il manquait ' + a.manque + ' g' + (i ? ', soit ' + esc(i.texte) : '') + '.'); }
-  if (a.bloc > 1 && a.etat !== 'jeun') L.push('<p class="doux">L\'avant couvre les ' + a.bloc + ' séances enchaînées.</p>');
-  if (a.etat === 'trop') dit('Avant :', 'c\'est beaucoup pour cette séance. Avance le repas ou garde une partie pour après.');
-  if (p.cible >= 10 && p.etat !== 'ok') {
-    if (['manque', 'juste'].includes(p.etat)) { const i = M.idee(p.manque, 'pendant'); dit('Pendant :', 'il manquait ' + p.manque + ' g' + (i ? ', soit ' + esc(i.texte) : '') + '.'); }
-    else if (p.etat !== 'trop' && p.plan) {
-      dit('Pendant :', esc(p.plan.texte) + ', ' + p.plan.rythme + '.' + (s.sport === 'natation' ? '' : ' Bois ' + p.mlh + ' ml par heure.' + sel(p)));
-      if (p.melange) L.push('<p>' + fructose(p.melange) + '</p>');
-      if (p.gh > 90) L.push('<p class="doux">Au-dessus de 90 g/h, aucun gain n\'est démontré. Garde-le seulement si ton ventre suit.</p>');
-    }
-    if (p.limite) L.push('<p class="doux">L\'idéal serait ' + p.ideal + ' g/h. Ta tolérance déclarée s\'arrête avant : elle se travaille à l\'entraînement.</p>');
-  }
-  if (p.etat === 'trop') dit('Pendant :', 'plus que ce que l\'intestin absorbe d\'habitude. Si ton ventre a suivi, monte ta tolérance dans le profil.');
-  if (p.etat === 'rien' && s.min >= 45 && !J.passe) dit('Pendant :', 'bois ' + p.mlh + ' ml par heure si tu as soif.');
-  if (['avenir', 'encours'].includes(r.etat) && s.statut !== 'faite' && !J.passe || r.etat === 'encours') dit('Après :', (r.etat === 'encours' ? 'encore ' + [r.manque >= 3 || !r.manqueP ? r.manque + ' g de glucides' : '', r.manqueP ? r.manqueP + ' g de protéines' : ''].filter(Boolean).join(' et ') : r.cible + ' g de glucides et ' + r.prot + ' g de protéines') + ' avant ' + rond(r.a) + '.' + (r.urgent ? ' La séance suivante arrive vite, ne traîne pas.' : ''));
-  if (['manque', 'juste'].includes(r.etat)) dit('Après :', 'il manquait ' + [r.manque >= 8 ? r.manque + ' g de glucides' : '', r.manqueP >= 4 ? r.manqueP + ' g de protéines' : ''].filter(Boolean).join(' et ') + '.');
-  if (s.bilan) L.push(racine.PeseesApp.resultat(s.bilan, { salee: o.salee, passe: J.passe }));
-  if (g) L.push('<p class="doux">' + pc(g.depart.j) + ' % de réserve dans les jambes au départ, ' + pc(g.arrivee.j) + ' % à l\'arrivée. ' + nb(s.a.glu) + ' g de glucides ' + (s.statut === 'faite' ? 'brûlés' : 'à brûler') + '.</p>');
-  const dite = s.sport === 'muscu' && o.muscu ? o.muscu(s) : '', dire = T.mobile && s.sport === 'muscu' && s.statut === 'faite' && s.strava && !dite ? '<div class="question"><p>Dis tes séries : elles nourrissent tes courbes de muscu.</p><button class="btn creux" type="button" data-a="m-corriger" data-id="' + esc(s.strava) + '">Dire mes séries</button></div>' : ''; if (dite) L.unshift('<p>' + dite + ' <a href="#muscu-seances">Voir la séance</a></p>');
-  const q = s.statut === 'aconfirmer' && !(T.muettes && T.muettes(J.date).length) ? '<div class="question"><p>' + (s.sport === 'natation' ? (T.mobile ? 'Intervals ne me la montre pas.' : o.strava ? 'Pas encore dans Strava.' : 'La natation n\'arrive pas dans Coros.') + ' Tu l\'as faite ?' : 'Tu l\'as faite ?') + '</p><button class="btn" type="button" data-a="statut" data-v="faite" data-id="' + id + '">Oui' + (s.heureSure ? '' : ', à ' + heure(s.debut)) + '</button>' + (s.heureSure ? '' : '<button class="btn creux" type="button" data-a="editer-seance" data-id="' + id + '">À une autre heure</button>') + '<button class="btn creux" type="button" data-a="statut" data-v="pasfaite" data-id="' + id + '">Non</button></div>' : '';
-  const dur = s.statut === 'faite' && s.min >= 20 && !s.ressenti && o.recent ? '<div class="question ressenti"><p>' + (s.role === 'echauffement' ? 'Ton échauffement, c' : s.role === 'retour' ? 'Ton retour au calme, c' : 'C') + '\'était dur comment ?</p>' + dix('ressenti', 0, ' data-id="' + id + '"') + '</div>' : '';
-  const sens = s.statut === 'faite' && s.min >= 20 && s.ressenti && !s.sensation && !racine.Roles.annexe(s) && o.recent ? '<div class="question ressenti"><p>Et tes sensations ?</p>' + cinq('sensation', 0, ' data-id="' + id + '"') + '</div>' : '';
-  return '<article class="seance"><header><span class="rond">' + picto(s.sport, 26) + '</span><div><h3>' + esc(s.nom) + '</h3><p>' + esc(suite) + '</p></div><button class="btn fin" type="button" data-a="editer-seance" data-id="' + id + '" aria-label="Modifier ' + esc(s.nom) + '">Modifier</button></header>' + q + dur + sens + dire + trio + '<div class="conseils">' + L.join('') + '</div>' + (s.sport === 'natation' ? nage(s, id, o) : '') + (s.pesee || o.recent && s.sport !== 'muscu' && s.min >= 30 && (s.statut === 'faite' || J.auj) ? '<button class="btn fin" type="button" data-a="poids" data-id="' + id + '" style="margin-left:-12px">' + (s.pesee ? 'Corriger la pesée' : 'Pesée avant et après') + '</button>' : '') + Pr.pourquoi(s, id, K.q, K.seuilNage) + '</article>';
-}
-function ecartee(s, J, o) {
-  const id = esc(s.id), b = (v, t, c) => '<button class="btn ' + (c || 'creux') + '" type="button" data-a="statut" data-v="' + v + '" data-id="' + id + '">' + t + '</button>', nom = esc(s.nom) + ', ' + duree(s.min);
-  if (s.statut === 'pasfaite') return '<div class="question" style="background:var(--panneau)"><p>' + nom + ' : annulée.</p>' + b('', 'Remettre', 'fin') + '</div>';
-  if (s.statut === 'aconfirmer') return '<div class="question"><p>' + nom + ' était au plan. Tu l\'as faite ?</p>' + b('faite', 'Oui', '') + b('pasfaite', 'Non') + '</div>';
-  return '<div class="question" style="background:var(--panneau)"><p>' + nom + ' : ' + 'au plan, ' + (J.auj ? 'pas encore dans ' : 'introuvable dans ') + (T.mobile ? 'Intervals.' : o.strava ? 'Coros ni Strava.' : 'Coros.') + '</p>' + (J.auj ? b('prevue', 'Je vais la faire') : '') + b('faite', 'Faite') + b('pasfaite', 'Annulée', 'fin') + '</div>';
-}
-function seances(J, K, G, o) {
-  const s = (o.recent ? (J.doubles || []).map(g => double(g, J)).join('') : '') + J.seances.map(x => seance(x, J, K, G, o)).join('') + J.ecartees.filter(x => x.statut !== 'pasfaite' || J.auj || J.futur).map(x => ecartee(x, J, o)).join('');
-  return s || '<div class="vide-s"><p>' + (o.inconnu ? 'Tes séances n\'ont pas pu être lues. Tu peux en ajouter une à la main.' : J.passe ? 'Aucune séance ce jour-là.' : 'Pas de séance prévue. Jour de repos : la base de glucides suffit, et les protéines montent à 2 g/kg.') + '</p><button class="btn creux" type="button" data-a="ajouter-seance">Ajouter une séance</button></div>';
-}
 
-/* ───────── Jour : repas ───────── */
-const code = n => '<span class="code ' + n + '"><i></i>' + { bas: 'Bas', moyen: 'Moyen', haut: 'Haut' }[n] + '</span>';
+/* ───────── Repas ───────── */
 const resume = l => l.map(i => esc(i.nom) + ' ' + (typeof i.qte === 'number' ? '× ' + nb(i.qte, 1) : nb(i.g) + (racine.Boissons.enMl(i) ? ' ml' : ' g'))).join(', ');
-function assiette(x, o, q) {
-  const cible = { G: Math.max(0, x.vise - (x.note ? x.mange.G : 0)), P: Math.max(0, x.P - (x.note ? x.mange.P : 0)), L: Math.max(0, x.L - (x.note ? x.mange.L : 0)) };
-  const p = A.composer(x.id, cible, o.rang, o.base, { vege: o.vege }); if (!p) return '';
-  return '<div class="assiette"><h3>' + esc(p.nom) + '</h3><ul style="margin-top:6px">' + p.items.map(i => '<li><span>' + esc(i.nom) + '</span><span>' + esc(i.qte) + (i.cru ? '<br>soit ' + esc(i.cru) : '') + '</span></li>').join('') + '</ul><p>' + p.G + ' g de glucides, ' + p.P + ' g de protéines, ' + p.L + ' g de lipides.</p><div class="rang"><button class="btn" type="button" data-a="noter-assiette" data-v="' + x.id + '">Je mange ça</button><button class="btn creux" type="button" data-a="autre-assiette" data-v="' + x.id + '">Autre idée</button></div></div>';
-}
 /* Le repas qu'il refait à ce moment-là, à noter d'un geste. l : [{ repas, comme }]. Pas proposé avant l'heure. */
 const aNoter = (x, J, o) => !x.note && x.etat !== 'saute' && !J.futur && (J.passe || o.now >= x.h - 60);
-const usuel = (t, l, titre) => l.map((x, n) => '<button class="usuel" type="button" data-a="habitude" data-v="' + t + '" data-n="' + n + '"><b>' + (n ? 'Ou bien' : titre || 'Comme ' + (x.comme || 'd\'habitude')) + '</b><span>' + esc(maj(x.repas.items.map(i => i.nom.toLowerCase()).join(', '))) + '</span></button>').join('');
-function creneaux(J, K, o) {
-  return J.creneaux.map(x => {
-    const c = x.vise, r = c ? Math.min(100, x.mange.G / c * 100) : 0, etat = x.etat === 'vide' ? 'pas noté' : x.etat === 'saute' ? 'sauté' : '';
-    const note = x.note ? x.repas.filter(m => (m.items || []).length).map(m => '<div class="mange"><button type="button" data-a="ouvrir-repas" data-id="' + esc(m.id) + '">' + resume(m.items) + '</button></div>').join('') : '';
-    const info = x.report ? (x.report > 0 ? '+' + x.report + ' g pour rattraper les repas précédents' : x.report + ' g, tu as déjà pris de l\'avance') : '';
-    const ouvert = o.ouvertes.has(J.date + x.id);
-    return '<li class="creneau"><div class="l1"><h3>' + NOMS[x.id] + '<span>' + heure(x.h) + (etat ? ', ' + etat : '') + '</span></h3><span class="val">' + (x.note ? '<b>' + nb(x.mange.G) + '</b> / ' + c + ' g' : '<b>' + c + '</b> g') + '</span></div>' +
-      '<div class="fil"><i style="width:' + r.toFixed(0) + '%"></i></div><div class="rang" style="justify-content:space-between;gap:4px 12px">' + code(x.niveau) + '<span class="doux" style="font-size:15px">' + (x.note ? nb(x.mange.P) + ' / ' : '') + x.P + ' g de protéines</span></div>' +
-      (info ? '<p class="doux" style="font-size:15px;margin-top:4px">' + info + '</p>' : '') + note + (T.photosDe ? T.photosDe(J.date, x.id) : '') + (o.usuels && aNoter(x, J, o) ? usuel(x.id, o.usuels(x.id), '') : '') +
-      '<div class="rang" style="margin-top:4px;gap:0 6px;margin-left:-12px"><button class="btn fin" type="button" data-a="noter-creneau" data-v="' + x.id + '">' + (x.note ? 'Compléter' : 'Noter') + '</button>' + (x.etat !== 'note' || x.mange.G < c * 0.8 ? '<button class="btn fin" type="button" data-a="assiette" data-v="' + x.id + '" aria-expanded="' + ouvert + '">' + (ouvert ? 'Fermer l\'idée' : 'Une idée ?') + '</button>' : '') + (x.etat === 'vide' ? '<button class="btn fin" type="button" data-a="sauter" data-v="' + x.id + '">Sauté</button>' : x.etat === 'saute' && !J.complet ? '<button class="btn fin" type="button" data-a="remettre" data-v="' + x.id + '">Remettre</button>' : '') + '</div>' +
-      (ouvert ? assiette(x, { ...o, rang: o.rangs[J.date + x.id] || 0 }, K.q) : '') + '</li>';
-  }).join('');
-}
-
-/* ───────── Jour : clôture ───────── */
-const motDispo = x => x >= 40 ? 'Confortable.' : x >= 30 ? 'À surveiller si ça dure plusieurs jours.' : 'Bas. Sur une journée ce n\'est pas grave, répété ça le devient.';
-function cloture(J, o) {
-  if (J.futur) return '<h2>Pour ce jour-là</h2><div class="mesures"><div><span class="chiffre">' + nb(J.cible.kcal) + '<small> kcal</small></span><p>à manger en tout, dont ' + nb(J.net) + ' pour les séances.</p></div><div><span class="chiffre">' + nb(J.cible.glu) + '<small> g</small></span><p>de glucides brûlés pendant les séances.</p></div></div>';
-  const envoi = T.envoi ? T.envoi(J) : '<div class="rang">' + (o.intervals ? '<button class="btn" type="button" data-a="envoyer">Envoyer à Intervals</button>' : '') + '<button class="btn creux" type="button" data-a="copier">Copier pour Intervals</button></div>';
-  const h = '<h2>' + (J.passe ? 'Bilan de la journée' : 'En fin de journée') + '</h2><label class="coche"><input type="checkbox" id="complet" data-a="complet"' + (J.complet ? ' checked' : '') + '> Tout ce que j\'ai mangé est noté</label>';
-  if (!J.note) return h + '<p class="doux" style="max-width:62ch">Coche quand ta journée est complète. La page calcule alors ton énergie disponible et les heures passées en déficit.</p>';
-  if (!J.complet) return h + envoi;
-  const d = J.dispo, s = J.deficit.heuresSous;
-  return h + '<div class="mesures"><div><span class="chiffre">' + nb(d) + '<small> kcal/kg de masse maigre</small></span><p>d\'énergie disponible. ' + motDispo(d) + '</p></div><div><span class="chiffre">' + pc(J.mange.G / J.cible.G) + ' %</span><p>de tes glucides, ' + pc(J.mange.P / J.cible.P) + ' % de tes protéines.</p></div><div><span class="chiffre">' + s + '<small> h</small></span><p>avec plus de 400 kcal de retard. ' + (s >= 10 ? 'Mange plus tôt autour des séances.' : 'Bien réparti sur la journée.') + '</p></div></div>' + envoi;
-}
-
+/* de : le rang du premier à montrer, quand les précédents sont déjà proposés en haut. */
+const usuel = (t, l, titre, de = 0) => l.map((x, n) => n < de ? '' : '<button class="usuel" type="button" data-a="habitude" data-v="' + t + '" data-n="' + n + '"><b>' + (n ? 'Ou bien' : titre || 'Comme ' + (x.comme || 'd\'habitude')) + '</b><span>' + esc(maj(x.repas.items.map(i => i.nom.toLowerCase()).join(', '))) + '</span></button>').join('');
 /* ───────── Semaine ───────── */
+const motDispo = x => x >= 40 ? 'Confortable.' : x >= 30 ? 'À surveiller si ça dure.' : 'Bas : à éviter plusieurs jours de suite.';
 /* Une séance paraît-elle plus dure quand on a peu mangé avant ? Dit seulement avec assez de séances de chaque côté. */
 function ressentis(jours) {
   const l = jours.flatMap(J => J.seances).filter(s => s.ressenti && s.statut === 'faite'), bien = l.filter(s => s.avant.etat === 'ok' && s.avant.cible >= 20), peu = l.filter(s => ['manque', 'juste'].includes(s.avant.etat)), moy = x => x.reduce((a, s) => a + s.ressenti, 0) / x.length;
@@ -162,15 +60,15 @@ function semaine(K, e) {
   const L = [], P = []; for (let i = 0; i < 7; i++) L.push(K.jour(C.decaler(e.auj, i))); for (let i = -7; i < 0; i++) P.push(K.jour(C.decaler(e.auj, i)));
   const col = J => ({ date: J.date, nom: date(J.date).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''), num: date(J.date).getDate(), cible: J.cible.G, mange: J.note ? J.mange.G : null, niveau: J.cible.niveau, sports: J.seances.map(s => s.sport), noms: J.seances.map(s => s.nom) });
   const max = Math.max(...L.map(J => J.cible.G), ...P.map(J => Math.max(J.cible.G, J.note ? J.mange.G : 0))) * 1.02, top = L.reduce((a, b) => b.cible.G > a.cible.G ? b : a), gros = L.filter(J => J.cible.niveau === 'haut').length;
-  const bus = [...P, L[0]].filter(J => J.eau.dit), moyenne = l => l.reduce((a, x) => a + x, 0) / l.length;
+  const bus = [...P, L[0]].filter(J => J.eau.dit || J.eau.seules), moyenne = l => l.reduce((a, x) => a + x, 0) / l.length;
   const nomJ = J => J.auj ? 'aujourd\'hui' : date(J.date).toLocaleDateString('fr-FR', { weekday: 'long' }), vides = L.filter(J => !J.seances.length && !J.auj).length, b = K.bilan(7);
   return {
     titre: 'Le plus gros jour est ' + nomJ(top) + ' : ' + nb(top.cible.G) + ' g de glucides',
-    texte: gros ? gros + ' jour' + (gros > 1 ? 's' : '') + ' à fort besoin sur les 7 qui viennent. Prévois les courses, et mange plus dès la veille au soir.' : 'Semaine calme : la base suffit presque tous les jours.' + (vides ? ' Certains jours n\'ont pas encore de séance au plan.' : ''),
+    texte: gros ? gros + (gros > 1 ? ' grosses journées' : ' grosse journée') + ' sur les 7 qui viennent.' : 'Semaine calme.' + (vides ? ' Certains jours n\'ont pas encore de séance au plan.' : ''),
     avenir: racine.Graphes.colonnes(L.map(col), max), passe: racine.Graphes.colonnes(P.map(col), max, { passe: true }),
     programme: L.map(J => '<li><b>' + maj(J.auj ? 'aujourd\'hui' : jourCourt(J.date)) + '</b><p>' + (J.seances.length ? J.seances.map(s => esc(s.nom) + ' <span class="doux">' + duree(s.min) + '</span>').join(', ') : '<span class="doux">Rien au plan</span>') + '</p><span class="g">' + nb(J.cible.G) + '<small> g</small></span></li>').join(''),
     eau: bus.length ? '<p style="max-width:70ch"><b>Boire.</b> ' + litres(moyenne(bus.map(J => J.eau.bu))) + ' L par jour en moyenne, pour un repère de ' + litres(moyenne(bus.map(J => J.eau.cible))) + ' L (' + bus.length + (bus.length > 1 ? ' jours notés).' : ' jour noté).') + '</p>' : '',
-    bilan: (b.jours ? '<div class="mesures"><div><span class="chiffre">' + nb(b.dispo) + '<small> kcal/kg</small></span><p>d\'énergie disponible en moyenne. ' + motDispo(b.dispo) + '</p></div><div><span class="chiffre">' + pc(b.couv) + ' %</span><p>de tes glucides couverts.</p></div><div><span class="chiffre">' + nb(b.prot, 1) + '<small> g/kg</small></span><p>de protéines par jour. Vise 1,8 à 2.</p></div><div><span class="chiffre">' + nb(b.sous, 0) + '<small> h par jour</small></span><p>avec plus de 400 kcal de retard.</p></div></div><p class="doux">Sur ' + b.jours + ' journée' + (b.jours > 1 ? 's complètes' : ' complète') + '.' + (b.jours < 4 ? ' À partir de 4, la moyenne devient parlante.' : '') + '</p><p class="doux" style="max-width:70ch">En notant ses repas, on en oublie : en moyenne 19 % de l\'énergie manque dans les carnets d\'athlètes (' + Pr.cite('capling17') + '). Si la page dit « pas assez » alors que ton poids ne bouge pas, vérifie d\'abord ce que tu notes.</p>' : '<p style="max-width:62ch">Note tes repas pendant 4 jours et coche « Tout ce que j\'ai mangé est noté ». Tu verras ici si l\'énergie, les glucides et les protéines suivent ton entraînement.</p>') + ressentis([...P, L[0]])
+    bilan: (b.jours ? '<div class="mesures"><div><span class="chiffre">' + nb(b.dispo) + '<small> kcal/kg</small></span><p>d\'énergie disponible en moyenne. ' + motDispo(b.dispo) + '</p></div><div><span class="chiffre">' + pc(b.couv) + ' %</span><p>de tes glucides couverts.</p></div><div><span class="chiffre">' + nb(b.prot, 1) + '<small> g/kg</small></span><p>de protéines par jour. Vise 1,8 à 2.</p></div><div><span class="chiffre">' + nb(b.sous, 0) + '<small> h par jour</small></span><p>avec plus de 400 kcal de retard.</p></div></div><p class="doux">Sur ' + b.jours + ' journée' + (b.jours > 1 ? 's complètes' : ' complète') + '.' + (b.jours < 4 ? ' À partir de 4, la moyenne devient parlante.' : '') + '</p><p class="doux" style="max-width:70ch">On oublie en moyenne 19 % de ce qu\'on mange (' + Pr.cite('capling17') + '). Si ton poids ne bouge pas, vérifie d\'abord ce que tu notes.</p>' : '<p style="max-width:62ch">Note tout pendant 4 jours et coche « Tout ce que j\'ai mangé est noté » : la réponse s\'affiche ici.</p>') + ressentis([...P, L[0]])
   };
 }
 
@@ -245,5 +143,5 @@ function tableProduits(l) {
   return '<table class="produits"><thead><tr><th>Produit, une unité</th><th>Glucides</th><th>Sodium</th><th>Source</th></tr></thead>' + marques.map(m => '<tbody><tr class="fabricant"><th colspan="4" scope="rowgroup">' + esc(m) + '</th></tr>' + l.filter(p => p.m === m).map(p => { const [u, t] = ORIGINE[p.src](p); return '<tr><td>' + esc(p.n) + '<small>' + esc(p.u) + (p.caf ? ', ' + nb(p.caf) + ' mg de caféine' : '') + (p.mix === 1 && p.t !== 'sel' ? ', glucose et fructose' : '') + '</small></td><td>' + nb(p.G, 1) + ' g</td><td>' + (p.Na == null ? 'non indiqué' : nb(p.Na) + ' mg') + '</td><td>' + (/^https:/.test(u) ? '<a href="' + esc(u) + '">' + t + '</a>' : t) + '</td></tr>'; }).join('') + '</tbody>').join('') + '</table>';
 }
 
-racine.Vues = { bus, tempsDe, cinq, morceau, usuel, aNoter, CR10, dix, nb, duree, jourLong, jourCourt, relatif, maj, apports, boire, litres, clesCuve, seances, creneaux, cloture, semaine, FORMATS, parties, segments, planCourse, SPORTS, mesures, connexions, ilya, resume, icone, tableProduits };
+racine.Vues = { bus, tempsDe, cinq, double, nage, morceau, usuel, aNoter, CR10, dix, nb, duree, jourLong, jourCourt, relatif, maj, litres, motDispo, clesCuve, semaine, FORMATS, parties, segments, planCourse, SPORTS, mesures, connexions, ilya, resume, icone, tableProduits };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
