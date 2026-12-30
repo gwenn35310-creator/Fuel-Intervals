@@ -220,8 +220,9 @@ function placer(prevues, occupees, h, prefs = {}, min0 = 0) {
 /* Les pas faits à côté du sport, en milliers, jour par jour, et leur médiane. Une course en compte environ 165 par minute, un tapis aussi ; une marche ou une rando est déjà une séance. */
 const PAS_MIN = { course: 165, autre: 90 };
 function pasHorsSport(sante, seances, auj) {
-  const jours = {}; for (const j in sante) { if (!(sante[j].pas > 0)) continue; jours[j] = Math.max(0, sante[j].pas - somme(seances.filter(x => x.date === j), x => (PAS_MIN[x.sport] || 0) * x.min)) / 1000; }
-  const v = Object.keys(jours).filter(j => j < auj).map(j => jours[j]); return { jours, mediane: v.length >= 3 ? mediane(v) : null };
+  const debut = seances.reduce((a, x) => x.date < a ? x.date : a, decaler(auj, -10)), mois = decaler(auj, -28), jours = {}; for (const j in sante) { if (!(sante[j].pas > 0) || j < debut) continue; // au-delà de dix jours, et avant la première séance connue, on ne sait pas lesquels retirer
+    jours[j] = Math.max(0, sante[j].pas - somme(seances.filter(x => x.date === j), x => (PAS_MIN[x.sport] || 0) * x.min)) / 1000; }
+  const v = Object.keys(jours).filter(j => j < auj && j >= mois).map(j => jours[j]); return { jours, mediane: v.length >= 3 ? mediane(v) : null };
 }
 
 racine.Coros = { texte, lireProfil, lireForme, lirePoids, lireSante, lireSeances, lireResume, lireCalendrier, lirePlan, lireSyntaxe, seancesPrevues, rapprocher, habitudes, placer, pasHorsSport, jourLocal, decaler, compact, sportDe, duree };

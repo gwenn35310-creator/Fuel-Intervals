@@ -28,6 +28,7 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `pesees.cjs` | le poids au réveil, avant et après une séance : 24 phrases, le calcul de la perte et de ce qu'il faut boire, la fenêtre, le récit, la courbe, l'envoi |
 | `acces.cjs` | entre Claude et Fuel : coller une séance d'une touche ; copier l'identifiant et la clé Intervals sans les afficher |
 | `moments.cjs` | manger et boire ensemble, rangés avant, pendant et après ; des minimums, jamais « trop » ; les pas et la faim dans la cible ; peu de mots à l'écran |
+| `series.cjs` | séries de natation tapées vite : « 1 SV2 / 1 récup », « S2 », « 3x75/25 », « 1'22/21 », « sur les 100 » |
 | `nageneuve.cjs` | une natation racontée de zéro : 12 phrases, la carte, l'envoi tout seul à Intervals, une seule fois, et pas de double avec Strava |
 | `produits.cjs` | un fichier « mes aliments » repris et reconnu à la voix |
 | `morceaux.cjs` | échauffement et séance enregistrés à part : la question, la voix, les sensations, ce que reçoit Intervals |

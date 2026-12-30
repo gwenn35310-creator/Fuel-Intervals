@@ -171,10 +171,13 @@ function eauHeure(kcalMin, q, s) {
 /* Référence européenne pour une activité modérée, eau des aliments comprise : 2,5 l chez l'homme, 2 l chez la femme (EFSA 2010). En France, les aliments
    en apportent 35 à 38 % (Armstrong et Johnson 2018) : le reste est à boire, plus la sueur estimée des séances. s.a : la séance analysée. En ml. */
 const EAU_JOUR = { h: 2500, f: 2000 }, EAU_ALIMENTS = 0.35, cent = x => Math.round(x / 100) * 100;
+const sueurMl = (s, q) => s.aRemplacer != null ? s.aRemplacer : s.min > 0 && s.a ? eauHeure(s.a.kcal / s.min, q, s).sueur * s.min / 60 * 1000 : 0; // aRemplacer : ce qu'une pesée dit de boire, à la place de l'estimation
 function eauJour(q, S) {
-  const base = cent((EAU_JOUR[q.sexe] || 2250) * (1 - EAU_ALIMENTS)), sueur = cent(somme(S, s => s.aRemplacer != null ? s.aRemplacer : s.min > 0 && s.a ? eauHeure(s.a.kcal / s.min, q, s).sueur * s.min / 60 * 1000 : 0));
-  return { base, sueur, cible: base + sueur, pese: S.some(s => s.aRemplacer > 0) }; // aRemplacer : ce qu'une pesée dit de boire, à la place de l'estimation
+  const base = cent((EAU_JOUR[q.sexe] || 2250) * (1 - EAU_ALIMENTS)), sueur = cent(somme(S, s => sueurMl(s, q)));
+  return { base, sueur, cible: base + sueur, pese: S.some(s => s.aRemplacer > 0) };
 }
+/* Trop d'eau, c'est trop d'un coup : au repos, le corps n'en élimine pas plus de 0,8 à 0,9 l par heure (Noakes 2001). Prévenir au-delà de 2,7 l en trois heures, en plus de la sueur de ces heures-là. Un gros total réparti sur la journée n'inquiète pas. P : [{ t, ml }]. */
+const tropVite = (P, S, q) => P.some(x => somme(P.filter(y => y.t >= x.t && y.t < x.t + 180), y => y.ml) > 2700 + somme(S.filter(s => s.debut < x.t + 180 && s.debut + s.min > x.t - 60), s => sueurMl(s, q)));
 /* Ce qu'une ligne du journal donne à boire, en ml. Soupes, laitages à la cuillère, fruits, poudres et alcools n'en sont pas. */
 const LIQUIDE = /^(?:eau\b|saint-yorre|vichy|badoit|rozana|jus\b|nectar|cafe|the\b|thes\b|infusion|tisane|lait\b|boisson|cola\b|coca|soda|limonade|sirop.*dilue|smoothie|chocolat chaud|yaourt a boire|kefir|kombucha|bouillon)/, PAS_LIQUIDE = /poudre|concentre|sec\b|alcool/;
 function aBoire(i) {
@@ -485,6 +488,6 @@ function provisions(P, o) { // bidons et gels à préparer, toutes parties confo
 /* Cafés, gels caféinés : 3 mg/kg est l'ordre de grandeur étudié avant une course. */
 const cafeineRepere = q => Math.round(3 * q.poids / 10) * 10;
 
-racine.Moteur = { K, borne, lerp, somme, profil, horsSport, pendantBloc, metabolismeRepos, kcalEstimees, partGlucides, rer, analyserSeance, ciblePendant, plafondHeure, cibleAvant, poidsAvant, cibleApres, avantBloc, apresBloc, ENCHAINE, eauHeure, eauJour, aBoire, calerCreneaux,
+racine.Moteur = { K, borne, lerp, somme, profil, horsSport, pendantBloc, metabolismeRepos, kcalEstimees, partGlucides, rer, analyserSeance, ciblePendant, plafondHeure, cibleAvant, poidsAvant, cibleApres, avantBloc, apresBloc, ENCHAINE, eauHeure, eauJour, tropVite, aBoire, calerCreneaux,
   cibleJour, niveauJour, niveauRepas, repartir, capacites, simuler, tauRepas, total, zero, disponibilite, etatDispo, deficitHoraire, verdict, idee, planPendant, planCourse, ciblePendantCourse, provisions, cafeineRepere };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

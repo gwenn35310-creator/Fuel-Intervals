@@ -12,8 +12,8 @@ const ZONES = {
   endurance: { nom: 'endurance', v: 0.9, icu: 2 }, tempo: { nom: 'tempo', v: 0.96, icu: 3 }, seuil: { nom: 'seuil', v: 1, icu: 4 }, vite: { nom: 'vite', v: 1.06, icu: 5 }, sprint: { nom: 'sprint', v: 1.15, icu: 6 }
 };
 const MOTS = [ // le premier qui correspond gagne
-  ['sprint', /^(sprints?|max|maxi|maximum|fond|z6|z7|explosif|explosifs)$/], ['vite', /^(vite|rapides?|vma|pma|vo2|vo2max|z5|soutenu|vitesse|fort)$/], ['seuil', /^(seuil|sv2|css|z4|threshold)$/], ['tempo', /^(tempo|z3|allure|a3)$/],
-  ['souple', /^(souples?|facile|recup|recuperation|cool|tranquille|echauffement|echauff|echauf|warm|warmup|calme|relache|z1|rac|easy)$/], ['technique', /^(educ|educs|educatifs?|technique|techniques|tech|drill|drills|godille|sculling)$/], ['jambes', /^(jambes?|battements?|jbes|kick)$/], ['endurance', /^(endurance|aerobie|aero|sv1|ef|z2|a1|a2)$/]
+  ['sprint', /^(sprints?|max|maxi|maximum|fond|z6|z7|explosif|explosifs)$/], ['vite', /^(vite|rapides?|vma|pma|vo2|vo2max|z5|soutenu|vitesse|fort|a400)$/], ['seuil', /^(seuil|sv2|s2|css|z4|threshold|a1500)$/], ['tempo', /^(tempo|z3|allure|a3)$/],
+  ['souple', /^(souples?|facile|recup|recuperation|cool|tranquille|echauffement|echauff|echauf|warm|warmup|calme|relache|z1|rac|easy)$/], ['technique', /^(educ|educs|educatifs?|technique|techniques|tech|drill|drills|godille|sculling)$/], ['jambes', /^(jambes?|battements?|jbes|kick)$/], ['endurance', /^(endurance|aerobie|aero|sv1|s1|ef|z2|a1|a2)$/]
 ];
 const MATERIEL = [['pull-buoy', /^(pull|pullbuoy|pb)$/], ['plaquettes', /^(plaquettes?|plaq|plaqs|paddles?)$/], ['élastique', /^(elastique|elast)$/], ['palmes', /^(palmes?)$/], ['tuba', /^tuba$/], ['4 nages', /^(quatrenages|4n)$/], ['dos', /^dos$/], ['brasse', /^brasse$/], ['papillon', /^(papillon|pap)$/]];
 
@@ -22,28 +22,35 @@ const UN = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept:
 const NB = '(?:' + Object.keys(UN).join('|') + '|cents?|mille)', SUITE = new RegExp('\\b' + NB + '\\b(?:[ -](?:et[ -])?' + NB + '\\b)*', 'g');
 const nombre = s => { let tot = 0, c = 0; for (const m of s.split(/[ -]+/)) { if (/^cent/.test(m)) c = (c || 1) * 100; else if (m === 'mille') { tot += (c || 1) * 1000; c = 0; } else if (/^vingt/.test(m) && c % 100 === 4) c += 76; else if (UN[m]) c += UN[m]; } return tot + c; };
 function plat(t) {
+  const proches = (a, l) => l.every(x => x < 60 && Math.abs(x - a) <= 10);
   return String(t || '').replace(/\r/g, '').replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/[×✕✖*]/g, 'x').replace(/[’‘′´`]/g, '\'').replace(/[“”″]|''/g, '"').replace(/[‐‑–—−]/g, '-').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    .replace(/\b(?:4|quatre) ?nages?\b|\b4 ?n\b/g, 'quatrenages').replace(/pull[ -]?buoy/g, 'pullbuoy').replace(/retour au calme/g, 'rac').replace(/\ba fond\b/g, 'fond')
+    .replace(/\b(?:4|quatre) ?nages?\b|\b4 ?n\b/g, 'quatrenages').replace(/pull[ -]?buoy/g, 'pullbuoy').replace(/retour au calme/g, 'rac').replace(/\ba fond\b|\ball?[ -]?in\b/g, 'fond').replace(/\ball(?:ure)?s? ?(?:du |de |d')?(50|100|200|400|800|1500)\b(?! ?(?:x|'|:|"))/g, (_, m) => m < 400 ? 'fond' : m > 400 ? 'a1500' : 'a400')
     .replace(SUITE, (s, i, tout) => /^une?$/.test(s) && !/^ (?:fois|x|min(?:ute)?)\b/.test(tout.slice(i + s.length)) ? s : String(nombre(s)))
     .replace(/(\d) ?km\b/g, '$1km').replace(/(\d+)[.,](\d{1,2})km\b/g, (_, a, b) => String(+a * 1000 + +(b + '000').slice(0, 3)) + ' m').replace(/(\d+)km\b/g, (_, a) => a * 1000 + ' m')
+    .replace(/(\d{1,2})'(\d\d)((?: ?\/ ?\d\d(?![\d'":]))+)(?!\s*(?:m\b|x|[a-z]))/g, (tout, m, s, suite) => { const l = suite.match(/\d\d/g); return proches(s, l) ? m + '\'' + s + l.map(x => '/' + m + '\'' + x).join('') : tout; }) // « 1'22/21/20 »
+    .replace(/(^|[\s(])(\d\d) ?([/-]) ?(\d\d) ?(?=")/g, (tout, a, x, c, y) => proches(x, [y]) ? a + x + '"' + c + y : tout) // « 36-38" »
     .replace(/(\d+)\s*fois\s*(?:le |un |une |du |des |de )?(?=\d|\()/g, '$1x').replace(/(^|[^\d'x:])([1-3]) (\d00)(?= ?m\b|\s*(?:$|[\n,;+]| [a-z]))/g, '$1$2$3');
 }
 
 /* ───────── Durées ───────── */
 const T = '(?:(\\d{1,2}) ?(?:\'|:|min(?:utes?)?\\b|mn\\b|m(?=\\d\\d)) ?(\\d{1,2}(?!\\d))? ?(?:"|s(?:ec(?:ondes?)?)?\\b)?|(\\d{1,3}) ?(?:"|s(?:ec(?:ondes?)?)?\\b))', NU = '(\\d{1,3}(?:[.,]\\d\\d)?)(?![\\d\'":x]| ?m\\b)';
 const sec = (m, i) => m[i] ? +m[i] * 60 + (+m[i + 1] || 0) : m[i + 2] ? +m[i + 2] : null;
+const PLUS = '(' + T + '(?: ?(?:[/-]|a|et) ?' + T + ')*)', vus = t => [...t.matchAll(new RegExp(T, 'g'))].map(m => sec(m, 1)).filter(x => x > 0);
 const secNu = v => { const d = /^(\d+)[.,](\d\d)$/.exec(v); if (d) return +d[1] * 60 + +d[2]; return +v <= 5 ? +v * 60 : +v; }; // « r20 » : 20 s, « r1 » : 1 min, « D1.45 » : 1 min 45
 
 /* ───────── Jetons ───────── */
 const ordre = [
   ['repos', new RegExp('(?:r|repos|pause|rec|recup(?:eration)?) ?[:=]? ?(?:de )?' + T, 'y'), m => sec(m, 1)],
-  ['repos', new RegExp('(?:r|repos|pause) ?[:=]? ?(?:de )?' + NU, 'y'), m => secNu(m[1])],
+  ['repos', new RegExp('(?:r|repos|pause) ?[:=]? ?(?:de )?' + NU, 'y'), m => { const s = secNu(m[1]); return s <= 300 ? s : null; }],
   ['repos', new RegExp(T + ' ?(?:de )?(?:r|repos|recup(?:eration)?|pause)\\b', 'y'), m => sec(m, 1)],
   ['depart', new RegExp('(?:d|dep|departs?|toutes les|tous les|cycle) ?[:=]? ?(?:a |en |de |toutes les |tous les )?' + T, 'y'), m => sec(m, 1)],
   ['depart', new RegExp('(?:d|dep|departs?|cycle) ?[:=]? ?(?:a |en |de |toutes les |tous les )?' + NU, 'y'), m => secNu(m[1])],
   ['allure', new RegExp(T + ' ?(?:/|aux?|par|les) ?100 ?m?\\b', 'y'), m => sec(m, 1)],
+  ['pour', new RegExp(PLUS + ' (?:sur|pour) (?:les|mes|chaque) (\\d{2,4})(?: ?m\\b)?', 'y'), m => ({ m: +m[m.length - 1], t: vus(m[1]) })],
+  ['pour', new RegExp('(\\d{2,4})(?: ?m\\b)? ?[-=]> ?' + PLUS, 'y'), m => ({ m: +m[1], t: vus(m[2]), seul: true })],
   ['temps', new RegExp(T, 'y'), m => sec(m, 1)],
   ['ouvre', /(\d{1,2}) ?x ?\(/y, m => +m[1]], ['par', /\(/y, () => 1], ['ferme', /\)/y, () => 1],
+  ['paire', /(\d{1,2}) ?x ?(\d{2,3})(?: ?m\b)? ?\/ ?(?:(?:r|recup|souple) ?)?(\d{2,3})(?: ?m\b)?(?![\d'":]| ?x)/y, m => m[2] % 25 || m[3] % 25 || (+m[2] + +m[3]) % 50 ? null : { n: +m[1], a: +m[2], b: +m[3] }],
   ['serie', /(?:(\d{1,2}) ?x ?)?(?:(\d{1,2}) ?x ?)?(\d{2,4})(?: ?m(?:etres?)?\b)?(?![\d'":%]| ?(?:x|s\b|sec|min|mn|kcal|kg|bpm|w\b))/y, m => ({ a: m[2] ? +m[1] : null, n: +(m[2] || m[1] || 1), m: +m[3] })],
   ['fin', /\n/y, () => '\n'], ['coupe', /[,;+/]|\.(?=\s|$)|\b(?:puis|ensuite|apres|et)\b/y, () => ','], ['mot', /[a-z][a-z0-9]*/y, m => m[0]], ['nombre', /\d+(?:[.,]\d+)?%?/y, m => m[0]]
 ];
@@ -84,30 +91,47 @@ function lireIcu(t) {
 }
 
 /* ───────── Lecture ───────── */
+/* « 6 x 200 : 1 SV2 2'44 / 1 récup / 1 à fond » : ce que chaque répétition a de particulier. Seulement si le compte tombe juste ; « dont 2 vite » laisse les autres telles quelles. */
+const DIT = ['mot', 'temps', 'allure', 'depart', 'repos'], zoneDe = l => MOTS.find(([, re]) => l.some(m => re.test(m)));
+function repartir(J, i) {
+  const { n, m } = J[i].v, tous = [], parts = [], suite = l => { while (J[k] && DIT.includes(J[k].k)) l.push(J[k++]); return l; }; let k = i + 1; suite(tous);
+  const dont = tous.findIndex(j => j.v === 'dont'), par = J[k] && J[k].k === 'par'; if (dont >= 0) tous.splice(dont, 1); if (par || J[k] && J[k].t === ',') k++;
+  while (J[k] && J[k].k === 'nombre' && /^[1-9]\d?$/.test(J[k].v)) {
+    const p = { n: +J[k++].v, j: suite([]).flatMap((j, x) => j.v === 'r' ? { k: 'mot', v: 'recup' } : !x && j.k === 'repos' && /^r/.test(j.t) ? [{ k: 'mot', v: 'recup' }, j.v / m >= 0.6 ? { k: 'temps', v: j.v } : j] : j) }; // « 1 récup 3'10 » : le temps de la récup nagée
+    if (!p.j.some(j => j.k === 'temps' || j.k === 'allure' || j.k === 'mot' && zoneDe([j.v]))) return null; parts.push(p); if (J[k] && J[k].k === 'coupe' && J[k + 1] && J[k + 1].k === 'nombre') k++;
+  }
+  if (par && !(J[k] && J[k++].k === 'ferme')) return null; let s = parts.reduce((a, p) => a + p.n, 0); if (dont >= 0 && s && s < n) { parts.unshift({ n: n - s, j: [] }); s = n; }
+  return parts.length > 1 && n % s === 0 ? { tous, parts, fois: n / s, fin: k } : null;
+}
 /* Rend { series, m } ou null. Une série : { n, m, zone, mat, depart, repos, temps, de, a } ; un bloc : { n, sous: [], repos, depart }. */
 function lire(texte) {
   const icu = lireIcu(texte || ''); if (icu) return icu;
-  const J = jetons(plat(texte)), racineL = [], pile = [{ sous: racineL }]; let cour = null, attente = [], libre = true, ligne = false, dans = 0;
-  const poser = (x, j) => {
+  const J = jetons(plat(texte)), racineL = [], pile = [{ sous: racineL }]; let cour = null, attente = [], libre = true, ligne = false, dans = 0, titre = null, garni = false;
+  const ici = () => pile[pile.length - 1].sous, poser = (x, j) => {
+    if (x.tete && j.k !== 'repos' && j.k !== 'depart') x = x.tete;
     if (j.k === 'repos') x.repos = j.v; else if (j.k === 'depart') x.depart = j.v; else if (j.k === 'allure') { if (x.m) x.temps = Math.round(j.v * x.m / 100); } else if (j.k === 'temps') (x.vus ||= []).push(j.v); else if (j.k === 'mot') (x.mots ||= []).push(j.v);
   };
   const vider = net => { if (cour) for (const j of attente) if (!net || j.k === 'repos' || j.k === 'depart') poser(cour, j); attente = []; };
   const serie = x => { if (!distance(x.m)) return; const total = attente.some(j => j.k === 'mot' && /^(total|soit|distance|volume|bassin|piscine)$/.test(j.v)); if (total) { attente = []; return; }
-    const s = { n: Math.max(1, x.n), m: x.m }; for (const j of attente) poser(s, j); attente = []; if (x.a) { const g = { n: x.a, sous: [s] }; pile[pile.length - 1].sous.push(g); } else pile[pile.length - 1].sous.push(s); cour = s; libre = false; ligne = true; };
-  for (const j of J) {
+    const s = { n: Math.max(1, x.n), m: x.m }; for (const j of attente) poser(s, j); attente = []; if (x.a) { const g = { n: x.a, sous: [s] }; ici().push(g); } else ici().push(s); if (titre && s.n > 1) { s.titre = titre; garni = true; } cour = s; libre = false; ligne = true; };
+  for (let i = 0; i < J.length; i++) { const j = J[i], debut = !i || J[i - 1].k === 'fin', fini = !J[i + 1] || J[i + 1].k === 'fin';
     if (dans) { if (j.k === 'par' || j.k === 'ouvre') dans++; else if (j.k === 'ferme') dans--; else if (cour && ['repos', 'depart'].includes(j.k)) poser(cour, j); else if (cour && j.k === 'mot') (cour.dedans ||= []).push(j.v); continue; } // une parenthèse qui décrit : ses distances sont déjà comptées
-    if (j.k === 'serie') { if (!libre && !attente.length) vider(); serie(j.v); }
+    if (j.k === 'serie') { if (!libre && !attente.length) vider(); const r = j.v.n > 1 && !j.v.a && distance(j.v.m) ? repartir(J, i) : null;
+      if (r) { const l = r.parts.map(p => { const s = { n: p.n, m: j.v.m }; for (const x of attente.concat(r.tous, p.j)) poser(s, x); return s; }); if (r.fois > 1) ici().push({ n: r.fois, sous: l }); else ici().push(...l); attente = []; cour = l[l.length - 1]; libre = false; ligne = true; i = r.fin - 1; } else serie(j.v); }
+    else if (j.k === 'paire') { vider(!ligne); const s = { n: 1, m: j.v.a }, g = { n: j.v.n, sous: [s, { n: 1, m: j.v.b, mots: ['souple'] }], tete: s }; ici().push(g); cour = g; libre = false; ligne = true; } // « 3x75/25 » : la fin de chaque longueur, souple
+    else if (j.k === 'pour') { vider(!ligne); const l = feuilles(racineL).filter(x => x.m === j.v.m && !x.vus && !x.temps && !(j.v.seul && x.n < 2)); if (l.length) for (const x of l) x.vus = [...j.v.t]; else if (j.v.seul) { serie({ n: 1, m: j.v.m }); if (cour) for (const v of j.v.t) poser(cour, { k: 'temps', v }); } ligne = true; } // « 1'22/1'25 sur les 100 »
+    else if (j.k === 'mot' && debut && fini && ['sprint', 'vite', 'seuil', 'tempo', 'endurance'].includes((zoneDe([j.v]) || [])[0])) { titre = zoneDe([j.v])[0]; garni = false; } // « Seuil », seul sur sa ligne : l'intensité des séries qui suivent
     else if (j.k === 'ouvre') { vider(); const g = { n: j.v, sous: [] }; pile[pile.length - 1].sous.push(g); pile.push(g); cour = null; libre = true; }
     else if (j.k === 'par') { if (cour && !libre) dans = 1; else { const g = { n: 1, sous: [] }; pile[pile.length - 1].sous.push(g); pile.push(g); cour = null; } }
     else if (j.k === 'ferme') { vider(); if (pile.length > 1) { cour = pile.pop(); libre = false; } }
-    else if (j.k === 'fin') { vider(!ligne); libre = true; ligne = false; } // une ligne sans distance est un commentaire
+    else if (j.k === 'fin') { if (debut && garni) titre = null; vider(!ligne); libre = true; ligne = false; } // une ligne sans distance est un commentaire
     else if (j.k === 'coupe') { vider(!ligne); libre = true; }
     else if (['repos', 'depart', 'temps', 'allure', 'mot'].includes(j.k)) { if (libre || !cour) attente.push(j); else poser(cour, j); }
   }
   vider(!ligne);
   const finir = l => l.filter(x => !x.sous || x.sous.length).map(x => {
     if (x.sous) { const g = { n: x.n, sous: finir(x.sous) }; if (x.repos != null) g.repos = x.repos; if (x.depart != null) g.depart = x.depart; return g; }
-    const y = { n: x.n, m: x.m }, mots = x.mots || [], zone = l => MOTS.find(([, re]) => l.some(m => re.test(m))), z = zone(mots) || zone(x.dedans || []), mat = MATERIEL.filter(([, re]) => mots.some(m => re.test(m))).map(([n]) => n);
+    const y = { n: x.n, m: x.m }, mots = x.mots || [], z = zoneDe(mots) || zoneDe(x.dedans || []) || (x.titre ? [x.titre] : null), mat = MATERIEL.filter(([, re]) => mots.some(m => re.test(m))).map(([n]) => n);
     if (z) y.zone = z[0]; if (mat.length) y.mat = mat; if (x.repos != null) y.repos = x.repos; if (x.depart != null) y.depart = x.depart;
     const ok = (x.temps ? [x.temps] : x.vus || []).filter(t => t / x.m >= 0.45 && t / x.m <= 2.4); // de 45 s à 4 min aux 100 m : au-delà, ce n'est pas un temps de nage
     if (ok.length) { y.temps = Math.round(ok.reduce((a, b) => a + b, 0) / ok.length); const a = Math.min(...ok), b = Math.max(...ok); if (b > a) { y.de = a; y.a = b; } }

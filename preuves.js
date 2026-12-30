@@ -63,6 +63,7 @@ const REF = {
   racinais15: ['Racinais, 2015', '10.1007/s40279-015-0343-6', 'Racinais et coll., 2015. S\'entraîner et courir à la chaleur, consensus. Sports Medicine', 1],
   evans17: ['Evans, 2017', '10.1152/japplphysiol.00745.2016', 'Evans et coll., 2017. Se réhydrater après l\'effort, revue. J Appl Physiol'],
   cheuvront17: ['Cheuvront et Kenefick, 2017', '10.1152/japplphysiol.00433.2017', 'Cheuvront et Kenefick, 2017. Mesurer la sueur par la pesée, et ses pièges. J Appl Physiol'],
+  noakes01: ['Noakes, 2001', 'https://pubmed.ncbi.nlm.nih.gov/11732457/', 'Noakes et coll., 2001. L\'eau que le corps peut éliminer en une heure. S Afr Med J'],
   dermott17: ['McDermott, 2017', '10.4085/1062-6050-52.9.02', 'McDermott et coll., 2017. Boire quand on s\'entraîne, position de la NATA. J Athl Train'],
   reds23: ['CIO, 2023', '10.1136/bjsports-2023-106994', 'Mountjoy et coll., 2023. Consensus du CIO sur le REDs. Br J Sports Med'],
   torst18: ['Torstveit, 2018', '10.1123/ijsnem.2017-0337', 'Torstveit et coll., 2018. Déficit au fil de la journée chez l\'athlète. Int J Sport Nutr Exerc Metab'],
@@ -190,7 +191,7 @@ function pourquoiJour(J, q) {
 function pourquoiEau(J, q) {
   const x = J.eau, l = ml => g1(ml / 1000) + ' litre' + (ml >= 2000 ? 's' : ''), L = [point('La base', 2, 'Pour une activité modérée, ' + (q.sexe === 'f' ? '2 litres par jour chez la femme' : '2,5 litres par jour chez l\'homme') + ', eau des aliments comprise (' + cite('efsa10') + '). En France, les aliments en apportent 35 à 38 % (' + cite('arm18') + ') : il reste environ ' + l(x.base) + ' à boire. Cette référence vient surtout de ce que les gens boivent : le besoin exact de chacun n\'est pas connu.')];
   if (x.sueur) L.push(point('Tes séances', 1, 'Environ ' + l(x.sueur) + ' de sueur, d\'après l\'énergie dépensée et la saison. Une prédiction se trompe facilement de 0,4 litre par heure (' + cite('jay24') + ') : une pesée avant et après la remplace.'));
-  L.push(point('Pas plus que ta soif', 2, 'Boire trop présente aussi un risque : le sodium du sang se dilue (' + cite('dermott17') + '). Prends ce chiffre comme un repère, pas comme un quota.')); return pli('eau', 'D\'où vient ce repère ?', L);
+  L.push(point('Pas plus que ta soif', 2, 'Boire trop d\'un coup présente aussi un risque : le sodium du sang se dilue (' + cite('dermott17') + '). Au repos, le corps n\'élimine qu\'environ 0,8 litre par heure (' + cite('noakes01') + '). Prends ce chiffre comme un repère, pas comme un quota.')); return pli('eau', 'D\'où vient ce repère ?', L);
 }
 
 /* Se peser autour d'une séance : d'où vient ce qu'il faut boire. */

@@ -29,7 +29,7 @@ function creer(e) {
 
   /* ───── Profil : Coros, puis tes réglages par-dessus ───── */
   const nages = (e.strava || []).filter(a => a.sport === 'natation'), hab = C.habitudes((e.anciennes && e.anciennes.length ? e.anciennes : e.seances).concat(nages));
-  const auto = { ...(e.profilCoros || {}), ...(e.forme || {}), kcalKm: hab.kcalKm, kcalMinMuscu: hab.kcalMinMuscu }, pas = C.pasHorsSport(e.sante || {}, e.seances, e.auj); auto.kpas = pas.mediane;
+  const auto = { ...(e.profilCoros || {}), ...(e.forme || {}), kcalKm: hab.kcalKm, kcalMinMuscu: hab.kcalMinMuscu }, pas = C.pasHorsSport(e.sante || {}, (e.anciennes || []).concat(e.seances), e.auj); auto.kpas = pas.mediane;
   /* Le poids écrit ici passe avant celui de la montre et du profil. Les cibles suivent la moyenne de 7 jours, pas un matin isolé. */
   const suivi = PE.suite(e.poids, Object.entries(e.jours || {}).map(([j, x]) => ({ j, kg: x && x.poids }))), pese = suivi.find(x => x.toi), frais = pese && pese.j >= dec(e.auj, -14); if (suivi.length) auto.poids = frais ? Math.round(PE.moyenne(suivi, pese.j) * 10) / 10 : suivi[0].kg;
   const poidsDe = date => { const x = e.jours && e.jours[date]; return x && x.poids > 0 ? x.poids : null; };
@@ -141,7 +141,7 @@ function creer(e) {
   const boire = (date, S, R0) => {
     const d = ((e.jours && e.jours[date]) || {}).eau || {}, L = R0.flatMap(r => r.items || []), ml = f => Math.round(somme(R0.filter(f).flatMap(r => r.items || []), M.aBoire)), repas = ml(r => r.type !== 'boisson'), seules = ml(r => r.type === 'boisson'), dit = d.ml > 0 ? d.ml : 0, tout = !!(d.tout && dit), c = M.eauJour(q, S);
     const depuis = tout && d.maj ? ml(r => r.type === 'boisson' && r.cree > d.maj) : 0, bu = tout ? Math.max(dit + depuis, repas) : dit + repas + seules; // une boisson notée après le total s'y ajoute
-    return { ...c, bu, dit, tout, repas, seules, aliments: Math.round(somme(L, i => M.aBoire(i) ? 0 : +i.eau || 0)), reste: Math.max(0, c.cible - bu), etat: !bu ? 'vide' : bu > c.cible + 1500 && bu > 1.5 * c.cible ? 'trop' : bu >= 0.9 * c.cible ? 'ok' : date === e.auj && e.now < 1290 ? 'encours' : bu >= 0.65 * c.cible ? 'juste' : 'manque' };
+    return { ...c, bu, dit, tout, repas, seules, aliments: Math.round(somme(L, i => M.aBoire(i) ? 0 : +i.eau || 0)), reste: Math.max(0, c.cible - bu), etat: !bu ? 'vide' : bu > c.cible + 5000 || M.tropVite(R0.map(r => ({ t: r.t, ml: somme(r.items || [], M.aBoire) })).filter(x => x.ml > 0 && x.t >= 0), S, q) ? 'trop' : bu >= 0.9 * c.cible ? 'ok' : date === e.auj && e.now < 1290 ? 'encours' : bu >= 0.65 * c.cible ? 'juste' : 'manque' };
   };
 
   const buDe = l => Math.round(racine.Boissons.volume(l.flatMap(r => r.items || []))); // le volume bu, tel que l'athlète le compte
