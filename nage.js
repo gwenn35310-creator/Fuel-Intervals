@@ -91,7 +91,7 @@ function lireIcu(t) {
 }
 
 /* ───────── Lecture ───────── */
-/* « 6 x 200 : 1 SV2 2'44 / 1 récup / 1 à fond » : ce que chaque répétition a de particulier. Seulement si le compte tombe juste ; « dont 2 vite » laisse les autres telles quelles. */
+/* « 6 x 200 : 1 SV2 2'50 / 1 récup / 1 à fond » : ce que chaque répétition a de particulier. Seulement si le compte tombe juste ; « dont 2 vite » laisse les autres telles quelles. */
 const DIT = ['mot', 'temps', 'allure', 'depart', 'repos'], zoneDe = l => MOTS.find(([, re]) => l.some(m => re.test(m)));
 function repartir(J, i) {
   const { n, m } = J[i].v, tous = [], parts = [], suite = l => { while (J[k] && DIT.includes(J[k].k)) l.push(J[k++]); return l; }; let k = i + 1; suite(tous);
