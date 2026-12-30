@@ -36,10 +36,11 @@ Une cible est un minimum : l'appli ne dit jamais « trop », n'affiche pas « 45
 Il tape ses natations dans Strava, et Strava interdit à Intervals de les transmettre : Fuel ne les voit pas. Claude, lui, peut les lire et les ranger dans Intervals. Fuel les y trouve ensuite tout seul.
 1. Lis-la avec le connecteur Strava (`search_activities`, `sport_types: ["Swim"]`, ou `list_activities`). Sans précision, prends la dernière séance tapée à la main. S'il te la dicte, pas besoin de Strava.
 2. Réécris les séries dans des mots simples : « 3 × 200 : 1 SV2 / 1 récup / 1 all in » devient « 200 au seuil, 200 récup, 200 à fond », avec les temps s'il y en a. SV2 : au seuil. Allure 400 : VO2. All in : à fond. N'invente ni ressenti ni sensation.
-3. Écris la fiche hors du dépôt, puis `node outils/seance.cjs fiche.json`. Il montre ce qu'il a compris, et refuse si les mètres ne tombent pas juste.
-4. `--envoyer` l'envoie, sans doubler celle qui y est déjà, puis relit ce qu'Intervals a gardé. Dis-le-lui en une phrase. Ne publie rien ailleurs.
+3. **Le plus simple, sans aucune clé : un texte à coller dans Fuel.** Mets-le seul dans un bloc de code : « J'ai nagé à 7h15 pendant 60 minutes, 3000 m : 200 libre, 5 x 100 seuil en 1'20, 100 récup… ». Vérifie avant que les mètres tombent juste. Dans Fuel : « Ajouter à manger ou à boire », « Toute la journée », **Coller**, puis « Tout enregistrer ». Fuel l'envoie lui-même à Intervals, sauf si Strava l'y a déjà mise.
+4. Avec la clé : écris la fiche hors du dépôt, puis `node outils/seance.cjs fiche.json`. Il montre ce qu'il a compris, et refuse si les mètres ne tombent pas juste.
+5. `--envoyer` l'envoie, sans doubler celle qui y est déjà, puis relit ce qu'Intervals a gardé. Dis-le-lui en une phrase. Ne publie rien ailleurs.
 
-La clé est un secret réseau de l'environnement « Fuel Intervals » pour `intervals.icu` : identifiant `API_KEY`, mot de passe la clé. `node outils/seance.cjs --essai` dit si elle marche. Sinon, passe par le formulaire sécurisé (`request_credential`), jamais par la conversation. Dans Fuel, Profil, « Relier Claude » copie les deux valeurs exactes à y coller. Au 30 décembre, l'envoi n'a été vérifié que contre un faux Intervals.
+La clé est un secret réseau de l'environnement « Fuel Intervals » pour `intervals.icu` : identifiant `API_KEY`, mot de passe la clé. `node outils/seance.cjs --essai` dit si elle marche. Sinon, passe par le formulaire sécurisé (`request_credential`), jamais par la conversation. Dans Fuel, Profil, « Relier Claude » copie les deux valeurs exactes à y coller. Au 30 décembre, Intervals refuse la clé enregistrée dans cet environnement (401), malgré plusieurs essais : passe par le texte à coller, et n'insiste pas. L'envoi par `seance.cjs` n'a donc été vérifié que contre un faux Intervals.
 
 ## Comment la lancer
 ```bash

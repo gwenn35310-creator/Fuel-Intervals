@@ -26,7 +26,7 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `usuels.cjs` | le repas habituel noté d'un geste : ce qui fait une habitude, où le bouton paraît, ce qu'il enregistre |
 | `boissons.cjs` | ce qui se boit et apporte du sucre ou du sel : 80 phrases (volume et glucides), les fiches scannées, puis les boissons qui reviennent, notées d'une touche, à la voix, après une séance |
 | `pesees.cjs` | le poids au réveil, avant et après une séance : 24 phrases, le calcul de la perte et de ce qu'il faut boire, la fenêtre, le récit, la courbe, l'envoi |
-| `acces.cjs` | « Relier Claude » : Fuel copie l'identifiant et la clé Intervals, sans les afficher |
+| `acces.cjs` | entre Claude et Fuel : coller une séance d'une touche ; copier l'identifiant et la clé Intervals sans les afficher |
 | `moments.cjs` | manger et boire ensemble, rangés avant, pendant et après ; des minimums, jamais « trop » ; les pas et la faim dans la cible ; peu de mots à l'écran |
 | `nageneuve.cjs` | une natation racontée de zéro : 12 phrases, la carte, l'envoi tout seul à Intervals, une seule fois, et pas de double avec Strava |
 | `produits.cjs` | un fichier « mes aliments » repris et reconnu à la voix |
