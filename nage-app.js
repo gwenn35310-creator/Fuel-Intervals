@@ -52,10 +52,10 @@ function creer(o) {
   }
 
   /* Le fichier : mêmes heure et durée que la séance Strava, pour qu'Intervals reconnaisse la même natation. */
+  const fabriquer = (x, liste, date) => { const [a, m, j] = date.split('-').map(Number), debut = new Date(a, m - 1, j, Math.floor(x.debut / 60), Math.round(x.debut % 60), x.sec || 0), min = x.nageMin ? x.min : x.ecoule > x.min ? x.ecoule : x.min, d = Nage.derouler(liste, { seuil: o.K().seuilNage.s, min, m: x.km ? x.km * 1000 : null }); return { debut, nom: 'natation-' + date, f: Nage.fit({ debut, pas: d.pas, bassin: bassin(), kcal: x.a ? x.a.kcal : 0 }) }; };
   async function fichier(x, liste) {
     if (!bassin()) { if (!$('d-nage').open) ouvrir(x.id); info('Choisis d\'abord la longueur de ton bassin.'); $('dn-bassin').scrollIntoView({ block: 'nearest' }); return; }
-    const [a, m, j] = o.ui().date.split('-').map(Number), debut = new Date(a, m - 1, j, Math.floor(x.debut / 60), Math.round(x.debut % 60), x.sec || 0), min = x.nageMin ? x.min : x.ecoule > x.min ? x.ecoule : x.min;
-    const d = Nage.derouler(liste, { seuil: o.K().seuilNage.s, min, m: x.km ? x.km * 1000 : null }), nom = 'natation-' + o.ui().date, f = Nage.fit({ debut, pas: d.pas, bassin: bassin(), kcal: x.a ? x.a.kcal : 0 });
+    const { debut, nom, f } = fabriquer(x, liste, o.ui().date);
     if (T.envoyerNage) { const y = await T.envoyerNage({ fit: f, zip: () => Nage.zip(nom + '.fit', f, debut), nom, seance: x }); o.bulle(y.texte); if ($('d-nage').open) info(y.ok ? '' : y.texte); return; }
     try { await dl.save({ filename: nom + '.zip', data: new Blob([Nage.zip(nom + '.fit', f, debut)], { type: 'application/zip' }) }); o.bulle('Fichier prêt : importe-le dans Intervals'); if ($('d-nage').open) info(''); }
     catch (e) { const c = e && e.code; if (c === 'declined') return; if (c === 'rate_limited') return o.bulle('Une demande est déjà ouverte. Réessaie dans un instant.');
@@ -65,13 +65,15 @@ function creer(o) {
   return {
     actions: {
       nage: b => ouvrir(b.dataset.id), 'nage-fichier': b => { const x = seance(b.dataset.id); if (x && x.series) fichier(x, x.series.liste); },
+      /* Ce qu'il reste à coller dans Strava : la description. */
+      'nage-strava': b => { const x = seance(b.dataset.id); if (x && x.series) o.copier(Nage.dire(x.series.liste).join('\n'), 'Copié : colle-le dans la description, dans Strava'); },
       'dn-lire': lireClaude, 'dn-enregistrer': () => enregistrer(), 'dn-fichier': async () => { const r = lu(); if (!r) return; await fichier(s, r.series); if (bassin() && $('dn-texte').value.trim() !== lue.trim()) { lue = $('dn-texte').value; enregistrer(true); } }, 'dn-copier': () => { const r = lu(); if (r) o.copier(Nage.texteIntervals(r.series, bassin()), 'Copié : colle-le dans la description d\'une natation prévue dans Intervals'); },
       bassin: b => { o.regler('bassin', +b.dataset.v); message = ''; rendre(); },
       'dn-micro': () => { if (dictee.active()) { dictee.stop(); return; } dictee.start().catch(e => { if (e.code !== 'stopped') info(D.sourd(e)); }); }
     },
     taper(e) { if (e.id !== 'dn-texte') return false; dit = e.value; message = ''; clearTimeout(attente); attente = setTimeout(rendre, 160); return true; },
     changer(e) { if (e.id === 'dn-seuil') { const a = allure(e.value); if (e.value.trim() && !a) info('Écris ton allure comme 1\'21.'); else { o.regler('allureNage', a || ''); $('dn-seuil-e').textContent = ''; } return true; } return e.id === 'dn-texte'; },
-    claude(r) { claude = r; if ($('d-nage').open) rendre(); }, telecharger(d) { dl = d; o.demander(); }, peut: () => !!dl,
+    claude(r) { claude = r; if ($('d-nage').open) rendre(); }, telecharger(d) { dl = d; o.demander(); }, peut: () => !!dl, fabriquer: (x, date) => bassin() && x.series ? fabriquer(x, x.series.liste, date) : null,
     dictee(d) {
       dictee = d; if (!d) return; const joindre = t => (dit + (dit && t && !/\s$/.test(dit) ? ' ' : '') + t).replace(/^\s+/, '');
       d.onFinal(({ text }) => { dit = $('dn-texte').value = joindre(text); message = ''; rendre(); }); d.onPartial(({ text }) => { $('dn-texte').value = joindre(text || ''); });

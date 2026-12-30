@@ -225,5 +225,27 @@ function zip(nom, data, quand) {
   return new Uint8Array([...a, ...data, ...b, 0x50, 0x4B, 5, 6, 0, 0, 0, 0, 1, 0, 1, 0, ...le(b.length, 4), ...le(a.length + data.length, 4), 0, 0]);
 }
 
-racine.Nage = { ZONES, simple, P_SEUIL, lire, metres, feuilles, seuilEstime, seuilLu, derouler, blocs, dire, texteIntervals, fit, zip, mmss, plat };
+/* ───────── Une natation racontée de zéro ───────── */
+const bas = t => t.normalize('NFC').toLowerCase().split('').map(c => { const x = c.normalize('NFD')[0]; return x || c; }).join('');
+const NAGER = /\b(?:nage[er]?|natation|piscine|seance de nat|nat(?= )|crawl|brasse coulee|papillon|pull[ -]?buoy|plaquettes|palmes)\b/, AILLEURS = /\b(?:petits?[ -]?dej(?:euner)?|dejeuner?|gouter|diner|collation|mang(?:e|er|ee|ees)|repas|velo|roule|couru|footing|tapis|muscu(?:lation)?|bu|boire|litres?|ml|cl|gels?|bidons?|pese[er]?|poids|kilos?|kg|sensations?|\d+ ?g(?:rammes?)?(?= d))\b/;
+const H_ = '(\\d{1,2}) ?(?:h|heures?)(?: ?([0-5]\\d)(?!\\d| ?m\\b))?', DEA = new RegExp('\\b(?:de |entre )?' + H_ + ' ?(?:a|et|-|jusqu\'a) ?' + H_), PENDANT = /\b(?:pendant|durant|en|dure|duree(?: de)?|ca a dure|environ|fait|nage) (?:environ )?(?:(\d) ?(?:h|heures?)(?: ?(?:et )?(\d{1,2}|quart|demie?))?(?: ?min(?:utes?)?)?|(une) heure(?: (?:et )?(quart|demie?|\d{1,2}))?|(\d{2,3}) ?(?:min(?:utes?)?|mn)|(trois quarts d'heure))\b/, DE_NAGE = /\b(?:(\d) ?(?:h|heures?)(?: ?(\d{1,2}))?|(une) heure(?: (quart|demie?))?|(\d{2,3}) ?(?:min(?:utes?)?|mn))(?= (?:de |a )?(?:nage|natation|nat|piscine|bassin|nager)\b)/, A_LHEURE = new RegExp('\\b(?:a|vers|des|sur les|a partir de|debut(?: a)?|commence a) ' + H_);
+const quart = x => !x ? 0 : /^q/.test(x) ? 15 : /^d/.test(x) ? 30 : +x, duree = m => !m ? null : m[6] ? 45 : m[5] ? +m[5] : (m[1] ? +m[1] : 1) * 60 + quart(m[2] || m[4]);
+/* « J'ai nagé à 15 h 45 pendant 45 minutes : 500 crawl, 500 tuba, 5 x 100 pull » : l'heure, la durée, la distance, les séries, et où c'est dans la phrase.
+   Rend null s'il n'est pas question de nager, ou s'il n'y a ni distance ni durée. */
+function raconter(texte) {
+  const t = String(texte).normalize('NFC').replace(/[’`´]/g, '\''), p = bas(t), k = NAGER.exec(p); if (!k || p.length !== t.length) return null;
+  const coupe = (de, a) => Math.max(...['\n', '. ', '; '].map(c => { const i = p.slice(de, a).lastIndexOf(c); return i < 0 ? de : de + i + c.length; })); let i = coupe(0, k.index); if (AILLEURS.test(p.slice(i, k.index))) i = Math.max(i, ...[', ', ' puis ', ' et '].map(c => { const x = p.lastIndexOf(c, k.index); return x < i ? i : x + c.length; }));
+  let j = p.length; const autre = AILLEURS.exec(p.slice(k.index + k[0].length)); if (autre) { const z = k.index + k[0].length + autre.index, x = p.slice(k.index, z); j = k.index + Math.max(0, ...[', ', '. ', '\n', '; ', ' puis ', ' et '].map(c => x.lastIndexOf(c))); if (j <= k.index + k[0].length) j = z; }
+  let q = p.slice(i, j), brut = t.slice(i, j), debut = null, min = null; const oter = m => { const a = m.index, b = a + m[0].length; q = q.slice(0, a) + ' '.repeat(b - a) + q.slice(b); brut = brut.slice(0, a) + ' '.repeat(b - a) + brut.slice(b); }, h = (a, b) => +a < 24 ? +a * 60 + (+b || 0) : null;
+  let m = DEA.exec(q); if (m && h(m[3], m[4]) > h(m[1], m[2])) { debut = h(m[1], m[2]); min = h(m[3], m[4]) - debut; oter(m); } if (min == null && (m = PENDANT.exec(q))) { min = duree(m); oter(m); } if (min == null && (m = DE_NAGE.exec(q))) { min = duree([0, m[1], m[2], m[3], m[4], m[5]]); oter(m); } if (debut == null && (m = A_LHEURE.exec(q))) { debut = h(m[1], m[2]); oter(m); } if (debut == null && (m = /\b(?:ce |a |le )?midi\b/.exec(q))) { debut = 735; oter(m); }
+  let note = null; if ((m = /\b(?:ressenti|rpe|effort)(?: (?:de|a|:))? ?(10|[1-9])\b(?: ?(?:sur|\/) ?10)?|\b(10|[1-9]) ?(?:sur|\/) ?10\b/.exec(q))) { note = +(m[1] || m[2]); oter(m); }
+  brut = brut.replace(/(\d+) ?km ?(\d{1,3})(?!\d| ?(?:x|fois|m\b|min|h))/gi, '$1,$2 km'); // « 2 km 5 »
+  const r = lire(brut.replace(/^[\s,:.]*(?:(?:et|puis|ce matin|cet apr[eè]s-midi|ce soir|aujourd'hui|hier|j'ai|on a|je suis all[ée]e? (?:à la|a la)?|s[ée]ance de|fait|une|de la|ma|la)\s+)*(?:bien |encore )?(?:nag[ée]|nager|natation|piscine|nat)\b[\s,:]*/i, '')); if (!r && !min) return null;
+  let liste = r ? r.series : null, metre = r ? r.m : null; if (liste && liste.length > 1 && !liste[0].sous && liste[0].n === 1 && !liste[0].zone && !(liste[0].mat || []).length) { const reste = metres(liste.slice(1)), un = liste[0].m; if (un >= 500 && reste >= 0.35 * un && reste <= 1.1 * un && (reste >= 0.6 * un || /^\D*\d+ ?(?:m|metres?)? ?(?::|dont|avec)/.test(bas(brut.trim())))) { metre = un; liste = liste.slice(1); } } // « 3 000 m : 400 souple, 10 x 100… » : le total, puis le détail
+  return { i, j, debut, min: min > 0 && min <= 300 ? min : null, m: metre, series: liste, texte: liste ? dire(liste).join('\n') : '', note };
+}
+/* Combien de temps prend cette natation, à l'allure de l'athlète et avec ses repos : à 5 minutes près. */
+const tempsProbable = (liste, seuil) => Math.max(10, Math.round(derouler(liste, { seuil }).s / 300) * 5);
+
+racine.Nage = { raconter, tempsProbable, ZONES, simple, P_SEUIL, lire, metres, feuilles, seuilEstime, seuilLu, derouler, blocs, dire, texteIntervals, fit, zip, mmss, plat };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

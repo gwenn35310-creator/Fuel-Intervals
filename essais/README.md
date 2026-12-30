@@ -25,6 +25,8 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `habitudes.cjs`, `precis.cjs` | aliment choisi ou changé, puis retrouvé ; « pareil », « comme d'habitude » |
 | `usuels.cjs` | le repas habituel noté d'un geste : ce qui fait une habitude, où le bouton paraît, ce qu'il enregistre |
 | `boissons.cjs` | ce qui se boit et apporte du sucre ou du sel : 80 phrases (volume et glucides), les fiches scannées, puis les boissons qui reviennent, notées d'une touche, à la voix, après une séance |
+| `pesees.cjs` | le poids au réveil, avant et après une séance : 24 phrases, le calcul de la perte et de ce qu'il faut boire, la fenêtre, le récit, la courbe, l'envoi |
+| `nageneuve.cjs` | une natation racontée de zéro : 12 phrases, la carte, l'envoi tout seul à Intervals, une seule fois, et pas de double avec Strava |
 | `produits.cjs` | un fichier « mes aliments » repris et reconnu à la voix |
 | `morceaux.cjs` | échauffement et séance enregistrés à part : la question, la voix, les sensations, ce que reçoit Intervals |
 | `seances.cjs` | 120 phrases sur les séances (morceaux, effort, sensations), avec leur réponse : `phrases-seances.txt` |

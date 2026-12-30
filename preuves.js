@@ -55,6 +55,11 @@ const REF = {
   cubbin25: ['McCubbin, 2025', '10.1186/s44410-025-00011-9', 'McCubbin, 2025. Sodium et endurance, état des connaissances. Performance Nutrition'],
   efsa10: ['EFSA, 2010', '10.2903/j.efsa.2010.1459', 'EFSA, 2010. Apports de référence en eau. EFSA Journal'],
   arm18: ['Armstrong et Johnson, 2018', '10.3390/nu10121928', 'Armstrong et Johnson, 2018. Combien d\'eau par jour, revue. Nutrients', 1],
+  acsm07: ['ACSM, 2007', '10.1249/mss.0b013e31802ca597', 'Sawka et coll., 2007. Boire à l\'effort, position de l\'ACSM. Med Sci Sports Exerc'],
+  shirreffs96: ['Shirreffs, 1996', '10.1097/00005768-199610000-00009', 'Shirreffs et coll., 1996. Se réhydrater après l\'effort : volume et sodium, 12 hommes. Med Sci Sports Exerc'],
+  racinais15: ['Racinais, 2015', '10.1007/s40279-015-0343-6', 'Racinais et coll., 2015. S\'entraîner et courir à la chaleur, consensus. Sports Medicine', 1],
+  evans17: ['Evans, 2017', '10.1152/japplphysiol.00745.2016', 'Evans et coll., 2017. Se réhydrater après l\'effort, revue. J Appl Physiol'],
+  cheuvront17: ['Cheuvront et Kenefick, 2017', '10.1152/japplphysiol.00433.2017', 'Cheuvront et Kenefick, 2017. Mesurer la sueur par la pesée, et ses pièges. J Appl Physiol'],
   dermott17: ['McDermott, 2017', '10.4085/1062-6050-52.9.02', 'McDermott et coll., 2017. Boire quand on s\'entraîne, position de la NATA. J Athl Train'],
   reds23: ['CIO, 2023', '10.1136/bjsports-2023-106994', 'Mountjoy et coll., 2023. Consensus du CIO sur le REDs. Br J Sports Med'],
   torst18: ['Torstveit, 2018', '10.1123/ijsnem.2017-0337', 'Torstveit et coll., 2018. Déficit au fil de la journée chez l\'athlète. Int J Sport Nutr Exerc Metab'],
@@ -150,7 +155,7 @@ function pourquoi(s, id, q, seuilN) {
       d < 150 ? 'Jusqu\'à 2 h 30, les consensus donnent 30 à 60 g/h (' + cite('acsm16') + ' ; ' + cite('uci26') + '). Plus la séance brûle, plus tu montes.' : 'Au-delà de 2 h 30, ils montent jusqu\'à 90 g/h avec un mélange de glucose et de fructose (' + cite('jeuk14') + ' ; ' + cite('morton26') + '). Plus la séance brûle, plus tu montes.'));
   if (r.etat !== 'enchaine') L.push(point('Glucides après', r.urgent ? 3 : 2, r.urgent ? 'Une autre séance arrive : 1 à 1,2 g/kg par heure refait les réserves au plus vite (' + cite('refaire17') + ').' : 'Sans séance proche, c\'est le total de la journée qui refait les réserves (' + cite('refaire17') + '). En mettre la moitié dans les 3 heures est un réglage de la page.'));
   if (r.etat !== 'enchaine') L.push(point('Protéines après', 2, muscu || d < 60 ? '0,3 g/kg : le muscle ne construit presque rien de plus au-delà (' + cite('witard25') + ').' : '0,4 g/kg, et c\'est bon dès 0,3. Les mesures donnent environ 0,5 après l\'endurance, avec une marge de 0,26 à 0,72 (' + cite('witard25') + ').'));
-  if (!eau && !muscu && p.mlh) L.push(point('Boire', 2, '65 % de la sueur estimée. Même les meilleures prédictions se trompent facilement de 0,4 litre par heure (' + cite('jay24') + ') : pèse-toi avant et après une sortie, puis note le résultat dans le profil.' + (p.sodiumH && !p.selUtile ? ' Même sur un marathon, le sodium n\'a pas besoin d\'être remplacé (' + cite('cubbin22') + ').' : '')));
+  if (!eau && !muscu && p.mlh) L.push(point('Boire', 2, '65 % de la sueur estimée. Même les meilleures prédictions se trompent facilement de 0,4 litre par heure (' + cite('jay24') + ') : pèse-toi avant et après une sortie, et la page corrige les suivantes.' + (p.sodiumH && !p.selUtile ? ' Même sur un marathon, le sodium n\'a pas besoin d\'être remplacé (' + cite('cubbin22') + ').' : '')));
   const [bas, haut] = labos();
   L.push(muscu ? point('Glucides brûlés', 1, 'La part des glucides est fixée à 62 % de l\'énergie, faute de mesure simple pour la muscu.') : eau ? point('Glucides brûlés', 1, 'Le calcul vient du vélo. Dans l\'eau, c\'est une extrapolation : l\'intensité est rapportée à la VO2max de nage, plus basse d\'environ 22 % que celle du vélo chez des triathlètes (' + cite('roels05') + ').') :
     point('Glucides brûlés', 2, 'Calculés selon l\'intensité, la durée et ce que tu manges (' + cite('roth22') + '). Face à cinq études en labo, le résultat va ' + autour([bas, haut]) + ' de la mesure.'));
@@ -179,9 +184,16 @@ function pourquoiJour(J, q) {
 /* L'eau de la journée : la base, la sueur, et leurs limites. */
 function pourquoiEau(J, q) {
   const x = J.eau, l = ml => g1(ml / 1000) + ' litre' + (ml >= 2000 ? 's' : ''), L = [point('La base', 2, 'Pour une activité modérée, ' + (q.sexe === 'f' ? '2 litres par jour chez la femme' : '2,5 litres par jour chez l\'homme') + ', eau des aliments comprise (' + cite('efsa10') + '). En France, les aliments en apportent 35 à 38 % (' + cite('arm18') + ') : il reste environ ' + l(x.base) + ' à boire. Cette référence vient surtout de ce que les gens boivent : le besoin exact de chacun n\'est pas connu.')];
-  if (x.sueur) L.push(point('Tes séances', 1, 'Environ ' + l(x.sueur) + ' de sueur, d\'après l\'énergie dépensée et la saison. Une prédiction se trompe facilement de 0,4 litre par heure (' + cite('jay24') + ') : ta mesure, dans le profil, la remplace.'));
+  if (x.sueur) L.push(point('Tes séances', 1, 'Environ ' + l(x.sueur) + ' de sueur, d\'après l\'énergie dépensée et la saison. Une prédiction se trompe facilement de 0,4 litre par heure (' + cite('jay24') + ') : une pesée avant et après la remplace.'));
   L.push(point('Pas plus que ta soif', 2, 'Boire trop présente aussi un risque : le sodium du sang se dilue (' + cite('dermott17') + '). Prends ce chiffre comme un repère, pas comme un quota.')); return pli('eau', 'D\'où vient ce repère ?', L);
 }
+
+/* Se peser autour d'une séance : d'où vient ce qu'il faut boire. */
+const pourquoiPesee = () => pli('pesee', 'D\'où vient ce calcul ?', [
+  point('1 kg perdu, environ 1 litre', 2, 'Pendant l\'effort, le poids qui part est surtout de l\'eau. Ce que tu as bu s\'y ajoute pour connaître ta sueur. Un repas, les toilettes ou des vêtements trempés faussent la mesure (' + cite('cheuvront17') + ').'),
+  point('Boire plus que la perte', 2, 'Une partie de ce que tu bois repart dans les urines : boire juste la perte ne suffit pas (' + cite('shirreffs96') + '). Le consensus sur la chaleur va de 1 à 1,5 fois la perte (' + cite('racinais15') + '). Ici : la perte plus un tiers, ou plus la moitié si une autre séance suit dans les 6 heures. Le tiers et les 6 heures sont des réglages.'),
+  point('Avec du sel ou un repas', 2, 'Sans assez de sodium, boire plus fait surtout uriner plus (' + cite('shirreffs96') + ' ; ' + cite('evans17') + ').'),
+  point('La limite de 2 %', 2, 'On cherche en général à ne pas perdre plus de 2 % de son poids pendant l\'effort (' + cite('acsm07') + '). C\'est discuté : à vélo, jusqu\'à 4 % n\'a parfois rien changé (' + cite('racinais15') + ').')]);
 
 /* ───────── Méthode : le tableau des études ───────── */
 /* Une seule échelle pour toutes : l'écart à la mesure, de −40 à +40 %. Bande : écart habituel entre athlètes. */
@@ -200,5 +212,5 @@ function resume() {
 }
 const sources = () => Object.values(REF).sort((a, b) => a[2].localeCompare(b[2], 'fr')).map(([, d, t, lu]) => '<li><a href="' + lien(d) + '">' + t + '</a> <small class="lu">' + (lu ? 'article complet' : 'résumé') + '</small></li>').join('');
 
-racine.Preuves = { REF, cite, NIVEAU, etiq, comparer, consensus, pourquoi, pourquoiJour, pourquoiEau, fourchette, tableau, resume, sources, labos };
+racine.Preuves = { REF, cite, NIVEAU, etiq, comparer, consensus, pourquoi, pourquoiJour, pourquoiEau, pourquoiPesee, fourchette, tableau, resume, sources, labos };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -9,7 +9,7 @@
      produits [catalogue], } */
 (function (racine) {
 'use strict';
-const M = racine.Moteur, C = racine.Coros, Nage = racine.Nage, { borne, somme } = M;
+const M = racine.Moteur, C = racine.Coros, Nage = racine.Nage, PE = racine.Pesees, { borne, somme } = M;
 
 const ORDRE = ['petitdej', 'collation', 'dejeuner', 'gouter', 'diner'];
 const NOMS = { petitdej: 'Petit-déjeuner', collation: 'Collation', dejeuner: 'Déjeuner', gouter: 'Goûter', diner: 'Dîner', pendant: 'Pendant la séance', boisson: 'Boisson' }; // boisson : prise seule, elle ne remplace aucun repas
@@ -29,9 +29,14 @@ function creer(e) {
   /* ───── Profil : Coros, puis tes réglages par-dessus ───── */
   const nages = (e.strava || []).filter(a => a.sport === 'natation'), hab = C.habitudes((e.anciennes && e.anciennes.length ? e.anciennes : e.seances).concat(nages));
   const auto = { ...(e.profilCoros || {}), ...(e.forme || {}), kcalKm: hab.kcalKm, kcalMinMuscu: hab.kcalMinMuscu, neat: C.activiteHorsSport(e.sante || {}, e.seances, e.auj) };
-  if (e.poids && e.poids.length) auto.poids = e.poids[0].kg;
+  /* Le poids écrit ici passe avant celui de la montre et du profil. Les cibles suivent la moyenne de 7 jours, pas un matin isolé. */
+  const suivi = PE.suite(e.poids, Object.entries(e.jours || {}).map(([j, x]) => ({ j, kg: x && x.poids }))), pese = suivi.find(x => x.toi), frais = pese && pese.j >= dec(e.auj, -14); if (suivi.length) auto.poids = frais ? Math.round(PE.moyenne(suivi, pese.j) * 10) / 10 : suivi[0].kg;
+  const poidsDe = date => { const x = e.jours && e.jours[date]; return x && x.poids > 0 ? x.poids : null; };
   const mois = +e.auj.slice(5, 7); auto.meteo = mois <= 2 || mois === 12 ? 'froid' : mois >= 6 && mois <= 8 ? 'chaud' : 'doux'; // saisons françaises, modifiable dans le profil
-  const q = M.profil({ ...auto, ...R });
+  const q = M.profil({ ...auto, ...R, ...(frais ? { poids: auto.poids } : {}) });
+  /* Ses pesées autour d'une séance corrigent la sueur prévue des suivantes. */
+  const mesures = () => une('mesures', () => Object.values(e.ajust || {}).concat(e.manuelles || []).filter(x => x.pesee && x.pesee.ratio > 0).map(x => ({ date: x.date, chaleur: !!x.chaleur, ...x.pesee })).sort((a, b) => a.date < b.date ? 1 : -1)); q.sueurDe = s => PE.correction(mesures(), s.chaleur);
+  const auChaud = s => PE.CHAUD.test([s.titre, s.nom, s.texte].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
   const H = { ...HORAIRES, ...(R.horaires || {}) }, lever = Math.min(H.petitdej - 15, R.lever || 1440);
   const mien = id => { const p = (e.mesProduits || []).find(p => p.id === id); return p && (p.par === 'unite' || p.portion) ? { n: p.nom, G: Math.round(p.par === 'unite' ? p.G : p.G * p.portion / 100), eau: p.eau } : null; };
   const produit = id => id ? (e.produits || []).find(p => p.id === id) || mien(id) : null;
@@ -63,8 +68,10 @@ function creer(e) {
   const roleDe = s => aj(s.id).role ?? s.role; // dit par l'athlète, sinon déjà marqué dans Intervals
   const seancesDe = date => une('s' + date, () => {
     const passe = date < e.auj, auj = date === e.auj;
-    const regler = s => { const a = aj(s.id), b = s.prevue ? aj(s.prevue.id) : {}; return decrire({ ...s, debut: a.debut ?? s.debut, min: a.min ?? s.min, dureeDite: a.min != null, kcal: a.kcal ?? s.kcal, ajeun: !!(a.ajeun ?? s.ajeun), confort: a.confort, ressenti: a.ressenti ?? b.ressenti ?? s.ressenti ?? null, sensation: a.sensation ?? b.sensation ?? s.sensation ?? null, role: roleDe(s) || null, nage: a.nage ?? b.nage ?? s.nage ?? null, heureSure: s.heureSure || a.debut != null }); }; // ce qui a été dit d'une séance prévue suit la séance faite
-    const toi = (e.manuelles || []).filter(m => m.date === date).map(m => regler({ ...m, source: 'toi', heureSure: true, blocs: m.segments ? m.segments.filter(x => x.p).map(x => ({ min: x.min, p: x.p * (x.sport === 'natation' ? M.K.VO2_NAGE : 1) })) : null, statut: passe || (auj && m.debut + m.min <= e.now) ? 'faite' : 'prevue' }));
+    /* Une séance racontée ici, puis revenue d'Intervals : c'est la même, et ce qui en a été dit la suit. */
+    const ecrites = (e.manuelles || []).filter(m => m.date === date), revenue = m => e.seances.some(s => s.icu && s.date === date && s.sport === m.sport && Math.abs(s.debut - m.debut) <= 30), dite = s => s.icu && ecrites.find(m => m.sport === s.sport && Math.abs(s.debut - m.debut) <= 30) || {};
+    const regler = s => { const a = aj(s.id), b = s.prevue ? { ...dite(s), ...aj(s.prevue.id) } : dite(s); return decrire({ ...s, debut: a.debut ?? s.debut, min: a.min ?? s.min, dureeDite: a.min != null, km: a.km ?? s.km, kcal: a.kcal ?? s.kcal, ajeun: !!(a.ajeun ?? s.ajeun), confort: a.confort, ressenti: a.ressenti ?? b.ressenti ?? s.ressenti ?? null, sensation: a.sensation ?? b.sensation ?? s.sensation ?? null, role: roleDe(s) || null, pesee: a.pesee || b.pesee ? { ...b.pesee, ...a.pesee } : null, chaleur: a.chaleur ?? b.chaleur ?? auChaud(s), nage: a.nage ?? b.nage ?? s.nage ?? null, heureSure: s.heureSure || a.debut != null }); }; // ce qui a été dit d'une séance prévue suit la séance faite
+    const toi = ecrites.filter(m => !revenue(m)).map(m => regler({ ...m, source: 'toi', heureSure: true, blocs: m.segments ? m.segments.filter(x => x.p).map(x => ({ min: x.min, p: x.p * (x.sport === 'natation' ? M.K.VO2_NAGE : 1) })) : null, statut: passe || (auj && m.debut + m.min <= e.now) ? 'faite' : 'prevue' }));
     const coros = e.seances.filter(s => s.date === date && s.min >= 8 && aj(s.id).statut !== 'pasfaite' && !(s.source === 'import' && (e.manuelles || []).some(m => m.date === date && m.sport === s.sport && Math.abs(m.debut - s.debut) <= 90))).map(s => ({ ...s, ...((e.puissances || {})[s.label]) }));
     /* Strava ajoute ce que Coros n'a pas, la natation surtout. Même moment : c'est la même séance. */
     const brut = e.seances.filter(s => s.date === date && s.min >= 8), commun = (a, b) => Math.min(a.debut + a.min, b.debut + b.min) - Math.max(a.debut, b.debut) > 0.4 * Math.min(a.min, b.min);
@@ -136,7 +143,7 @@ function creer(e) {
   /* ───── Une journée complète ───── */
   const jour = date => une('j' + date, () => {
     const passe = date < e.auj, auj = date === e.auj, futur = date > e.auj, t = passe ? 1e9 : futur ? -1 : e.now;
-    const S = analyses(date), c = cible(date), R0 = repasDe(date), fini = complet(date), solides = R0.filter(r => r.type !== 'pendant' && r.type !== 'boisson'), boissons = R0.filter(r => r.type === 'boisson' && (r.items || []).length);
+    const S0 = analyses(date), c = cible(date), R0 = repasDe(date), B = PE.bilans(S0, { matin: poidsDe(date), repas: R0, now: t }), S = B.length ? S0.map(s => { const b = B.find(x => x.id === s.id); return b ? { ...s, bilan: b, aRemplacer: b.boire + b.bu } : B.some(x => x.ids.includes(s.id)) ? { ...s, aRemplacer: 0 } : s; }) : S0, fini = complet(date), solides = R0.filter(r => r.type !== 'pendant' && r.type !== 'boisson'), boissons = R0.filter(r => r.type === 'boisson' && (r.items || []).length);
     const glu = d => somme(analyses(d), s => s.a.glu);
 
     /* créneaux et cibles par repas */
@@ -186,7 +193,7 @@ function creer(e) {
     const mange = M.total(R0.flatMap(r => r.items || [])), aNote = R0.some(r => (r.items || []).length);
     const net = somme(S, s => s.a.net);
     const events = manges.map(r => ({ t: r.t, k: r.tot.k })).concat(R0.filter(r => r.type === 'pendant').map(r => ({ t: r.t, k: r.tot.k })));
-    return { date, passe, auj, futur, seances, ecartees: seancesDe(date).ecartees, doubles: seancesDe(date).doubles, cible: c, creneaux, boissons, mange, eau: boire(date, S, R0), note: aNote, complet: fini, net, course: course(date),
+    return { date, passe, auj, futur, seances, ecartees: seancesDe(date).ecartees, doubles: seancesDe(date).doubles, cible: c, creneaux, boissons, mange, eau: boire(date, S, R0), poids: poidsDe(date), note: aNote, complet: fini, net, course: course(date),
       dispo: fini && aNote ? M.disponibilite(mange.k, net, q) : null, deficit: fini && aNote ? M.deficitHoraire(q, events, S.map(s => ({ t: s.debut, min: s.min, a: s.a }))) : null };
   });
 
@@ -261,7 +268,7 @@ function creer(e) {
     return { jours: l.length, dispo: l.length ? somme(l, J => J.dispo) / l.length : null, couv: l.length ? somme(l, J => J.mange.G) / somme(l, J => J.cible.G) : null, prot: l.length ? somme(l, J => J.mange.P) / l.length / q.poids : null, sous: l.length ? somme(l, J => J.deficit.heuresSous) / l.length : null };
   });
 
-  return { melange, q, auto, seuilNage, hab, H, lever, prevues, seancesDe, repasDe, jour, reservoir, phrase, bilan, cible, analyses, choix };
+  return { suivi, mesures, poidsPese: !!frais, melange, q, auto, seuilNage, hab, H, lever, prevues, seancesDe, repasDe, jour, reservoir, phrase, bilan, cible, analyses, choix };
 }
 
 racine.Calcul = { creer, ORDRE, NOMS, HORAIRES, slug, enMin, heure, rond, hhmm };

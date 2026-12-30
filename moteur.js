@@ -141,6 +141,7 @@ function eauHeure(kcalMin, q, s) {
   const f = s.interieur ? 0.95 : { froid: 0.38, doux: 0.58, chaud: 0.88 }[q.meteo] || 0.58;
   let sueur = kcalMin * 60 * 0.78 * f / 580;
   if (q.sudation > 0) sueur = q.sudation * f / 0.58;
+  const k = q.sueurDe && !q.brut ? q.sueurDe(s) : null; if (k > 0) sueur = Math.min(3.5, kcalMin * 60 * 0.78 * f / 580 * k); // ce que ses pesées ont montré
   if (s.sport === 'natation') sueur *= 0.5;
   if (s.sport === 'muscu') sueur = Math.min(sueur, 0.5);
   const mlh = Math.round(borne(sueur * 0.65, 0.15, 0.9) * 1000 / 50) * 50;
@@ -154,8 +155,8 @@ function eauHeure(kcalMin, q, s) {
    en apportent 35 à 38 % (Armstrong et Johnson 2018) : le reste est à boire, plus la sueur estimée des séances. s.a : la séance analysée. En ml. */
 const EAU_JOUR = { h: 2500, f: 2000 }, EAU_ALIMENTS = 0.35, cent = x => Math.round(x / 100) * 100;
 function eauJour(q, S) {
-  const base = cent((EAU_JOUR[q.sexe] || 2250) * (1 - EAU_ALIMENTS)), sueur = cent(somme(S, s => s.min > 0 && s.a ? eauHeure(s.a.kcal / s.min, q, s).sueur * s.min / 60 * 1000 : 0));
-  return { base, sueur, cible: base + sueur };
+  const base = cent((EAU_JOUR[q.sexe] || 2250) * (1 - EAU_ALIMENTS)), sueur = cent(somme(S, s => s.aRemplacer != null ? s.aRemplacer : s.min > 0 && s.a ? eauHeure(s.a.kcal / s.min, q, s).sueur * s.min / 60 * 1000 : 0));
+  return { base, sueur, cible: base + sueur, pese: S.some(s => s.aRemplacer > 0) }; // aRemplacer : ce qu'une pesée dit de boire, à la place de l'estimation
 }
 /* Ce qu'une ligne du journal donne à boire, en ml. Soupes, laitages à la cuillère, fruits, poudres et alcools n'en sont pas. */
 const LIQUIDE = /^(?:eau\b|saint-yorre|vichy|badoit|rozana|jus\b|nectar|cafe|the\b|thes\b|infusion|tisane|lait\b|boisson|cola\b|coca|soda|limonade|sirop.*dilue|smoothie|chocolat chaud|yaourt a boire|kefir|kombucha|bouillon)/, PAS_LIQUIDE = /poudre|concentre|sec\b|alcool/;

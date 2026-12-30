@@ -76,7 +76,7 @@ function rJour() {
   $('j-nom').textContent = rel ? rel + ', ' + V.jourCourt(d) : V.maj(V.jourLong(d)); $('j-auj').hidden = d === etat.auj; $('j-recit').hidden = d > etat.auj;
   if (!pretes()) return;
   const mur = empeche(), flou = sansPoids(), P = mur || K.phrase(d);
-  const G = K.reservoir(d), o = { now: d === etat.auj ? etat.now : -1, ouvertes, rangs, base: alim.courants, vege: K.q.regime === 'vege', intervals: etat.intervals, inconnu: inconnues(), muscu: MA.ligne, strava: !!etat.strava.lus.recentes && !strava.refus(), fichier: NA.peut(), recent: d <= etat.auj && d >= C.decaler(etat.auj, -2), usuels };
+  const G = K.reservoir(d), o = { now: d === etat.auj ? etat.now : -1, ouvertes, rangs, base: alim.courants, vege: K.q.regime === 'vege', intervals: etat.intervals, inconnu: inconnues(), muscu: MA.ligne, strava: !!etat.strava.lus.recentes && !strava.refus(), fichier: NA.peut(), recent: d <= etat.auj && d >= C.decaler(etat.auj, -2), usuels, salee: PA.salee(d) };
   $('ph-titre').textContent = P.titre; $('ph-texte').textContent = P.texte || ''; $('ph-texte').hidden = !P.texte;
   $('ph-actions').innerHTML = mur ? mur.boutons : P.action === 'noter' ? T.boutonsJour || '<button class="btn jaune" type="button" data-a="noter">Noter ce que j\'ai mangé</button><button class="btn creux" type="button" data-a="recit">Raconter ma journée</button>' : P.action === 'complet' ? '<button class="btn jaune" type="button" data-a="tout-note">Tout est noté</button><button class="btn creux" type="button" data-a="noter">Ajouter</button>' : '';
   if (!mur && P.action === 'noter') { const c = J.creneaux.find(x => ['petitdej', 'dejeuner', 'diner'].includes(x.id) && V.aNoter(x, J, o) && HA.courants(x.id, d, 1).length); if (c) $('ph-actions').insertAdjacentHTML('beforeend', V.usuel(c.id, HA.courants(c.id, d, 1), NOMS[c.id] + ' comme d\'habitude')); }
@@ -84,7 +84,7 @@ function rJour() {
   Graphes.cuve($('cuve'), G, J, { now: etat.now }); $('cuve-cles').innerHTML = V.clesCuve(G); if ($('cuve').querySelector('details').open) $('cuve-table').innerHTML = Graphes.tableCuve(G, J);
   $('seances').innerHTML = (mur ? '' : avis()) + V.seances(J, K, G, o);
   $('avis-repas').innerHTML = etat.stock === 'absent' ? '<div class="question"><p>Rien n\'est enregistré dans cette vue : ce que tu notes disparaît en quittant la page.</p></div>' : etat.stock === 'erreur' ? '<div class="question"><p>L\'enregistrement est coupé. Recharge la page avant de noter autre chose.</p></div>' : '';
-  $('boire').hidden = flou; if (!flou && !$('eau-total')?.matches(':focus')) $('boire').innerHTML = V.boire(J, { q: K.q, ecrire: eauOuverte === d, boissons: miennes(d) });
+  $('boire').hidden = flou; if (!flou && !$('eau-total')?.matches(':focus')) $('boire').innerHTML = V.boire(J, { q: K.q, ecrire: eauOuverte === d, boissons: miennes(d), sec: d === etat.auj && J.poids ? (Pesees.tendance(K.suivi, etat.auj) || {}).sec : 0 });
   $('creneaux').innerHTML = alim.courants.size ? V.creneaux(J, K, o) : '<li class="doux">Chargement des aliments…</li>';
   $('cloture').innerHTML = V.cloture(J, o);
   for (const e of document.querySelectorAll('[data-pli]')) e.open = plis.has(d + e.dataset.pli);
@@ -92,7 +92,7 @@ function rJour() {
 function rSemaine() {
   if (!pretes()) { $('s-texte').textContent = 'Lecture de tes séances…'; return; }
   const S = V.semaine(K, etat); $('s-titre').textContent = S.titre; $('s-texte').textContent = (sansPoids() ? 'Calculé pour 70 kg, faute de connaître ton poids. ' : '') + (inconnues() ? 'Tes séances n\'ont pas pu être lues. ' : S.texte);
-  $('s-avenir').innerHTML = S.avenir; $('s-passe').innerHTML = S.passe; $('s-programme').innerHTML = S.programme; $('s-bilan').innerHTML = S.bilan + S.eau;
+  $('s-avenir').innerHTML = S.avenir; $('s-passe').innerHTML = S.passe; $('s-programme').innerHTML = S.programme; $('s-bilan').innerHTML = S.bilan + S.eau; if (!$('s-poids').querySelector('details[open]')) $('s-poids').innerHTML = PeseesApp.bloc(K, etat.auj);
 }
 function rCourse() {
   const c = ui.course; if (!$('c-modele').options.length) $('c-modele').innerHTML = Object.entries(V.FORMATS).map(([k, f]) => '<option value="' + k + '">' + esc(f[0]) + '</option>').join('') + '<option value="libre">À ma façon</option>';
@@ -115,7 +115,7 @@ function rProfil() {
   }
   for (const k of CHAMPS) { const e = $('p-' + k); if (e && document.activeElement !== e) { const v = R[k] ?? ({ tolerance: 60, objectif: 'maintien' }[k] ?? ''); e.value = typeof v === 'number' && e.type !== 'range' ? String(v).replace('.', ',') : v; if (e.tagName === 'INPUT' && typeof a[k] === 'number') e.placeholder = V.nb(a[k], 1); } }
   $('o-tolerance').textContent = $('p-tolerance').value + ' g/h';
-  $('e-poids').textContent = R.poids ? (a.poids ? T.montre + ' indique ' + V.nb(a.poids, 1) + ' kg.' : 'Tu l\'as écrit toi-même.') : etat.poids.length ? T.montre + ' : ' + V.nb(etat.poids[0].kg, 1) + ' kg, relevé le ' + new Date(etat.poids[0].j + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + '. Corrige-le s\'il a changé.' : 'Tous les calculs en dépendent.';
+  $('e-poids').textContent = K.poidsPese ? 'D\'après tes pesées : ' + V.nb(K.q.poids, 1) + ' kg en moyenne sur 7 jours. Elles passent avant ce champ.' : R.poids ? (a.poids ? T.montre + ' indique ' + V.nb(a.poids, 1) + ' kg.' : 'Tu l\'as écrit toi-même.') : etat.poids.length ? T.montre + ' : ' + V.nb(etat.poids[0].kg, 1) + ' kg, relevé le ' + new Date(etat.poids[0].j + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + '. Corrige-le s\'il a changé.' : 'Tous les calculs en dépendent.';
   for (const e of document.querySelectorAll('[data-h]')) if (document.activeElement !== e) e.value = hhmm(e.dataset.h === 'lever' ? K.lever : K.H[e.dataset.h]);
   for (const e of document.querySelectorAll('.champ.manuel')) { const k = e.querySelector('[data-r]').dataset.r; e.hidden = a[k] != null && !R[k]; }
   $('p-mesures').innerHTML = V.mesures(K); if (T.connexions) T.connexions($('p-connexions')); else $('p-connexions').innerHTML = V.connexions(etat, coros.refus(), strava.refus());
@@ -148,8 +148,9 @@ async function copier(t, ok) { try { await navigator.clipboard.writeText(t); bul
 /* ───────── Feuille « Noter » : noter.js ───────── */
 const f = () => ui.f, idNeuf = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const N = Noter.creer({ $, etat, ui: () => ui, alim, habitudes: HA, oeil: OE, lecteur, K: () => K, ecrire, bulle, idNeuf, nu: d => nu(d), fermer: () => fermer() }), ouvrir = N.ouvrir;
-const RE = Recit.creer({ $, etat, ui: () => ui, alim, fiche: g => N.fiche.ouvrir(g), habitudes: HA, oeil: OE, lecteur, K: () => K, ecrire, completer: (...a) => completer(...a), bulle, idNeuf, nu: d => nu(d), stock, fermer: () => fermer(), local: (k, v) => v === undefined ? lireLocal(k) : ecrireLocal(k, v) });
+const RE = Recit.creer({ $, etat, ui: () => ui, alim, fiche: g => N.fiche.ouvrir(g), habitudes: HA, oeil: OE, lecteur, K: () => K, ecrire, completer: (...a) => completer(...a), noterJour: (...a) => noterJour(...a), pesees: () => PA, regler: (k, v) => regler(k, v), bulle, idNeuf, nu: d => nu(d), stock, fermer: () => fermer(), local: (k, v) => v === undefined ? lireLocal(k) : ecrireLocal(k, v) });
 const NA = NageApp.creer({ $, etat, ui: () => ui, lecteur, K: () => K, ecrire, bulle, copier, nu: d => nu(d), stock, fermer: () => fermer(), regler: (k, v) => regler(k, v), demander, rendre: () => rendre() });
+const PA = PeseesApp.creer({ $, etat, ui: () => ui, K: () => K, noterJour: (...a) => noterJour(...a), completer: (...a) => completer(...a), bulle, fermer: () => fermer(), boissons: d => miennes(d) });
 function fermer() { ui.feuille = false; N.arreter(); NA.arreter(); RE.arreter(); MA.arreter(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); }
 
 /* ───────── Séances ───────── */
@@ -196,7 +197,7 @@ async function rassembler() {
 /* ───────── Boire ───────── */
 let eauOuverte = ''; // jour dont on écrit le total
 /* tout : le total du jour, boissons des repas comprises. Sinon, une quantité de plus. Le reste de la fiche du jour ne bouge pas. */
-async function noterJour(date, x) { await stock.attendre('jours'); const a = etat.joursDoc.find(j => j.id === date), d = { ...(a ? nu(a) : {}), date, ...x }; if (!d.eau) delete d.eau; return await ecrire('jours', date, d) ? () => ecrire('jours', date, a ? nu(a) : null) : null; }
+async function noterJour(date, x) { await stock.attendre('jours'); const a = etat.joursDoc.find(j => j.id === date), d = { ...(a ? nu(a) : {}), date, ...x }; if (!d.eau) delete d.eau; if (!d.poids) delete d.poids; return await ecrire('jours', date, d) ? () => ecrire('jours', date, a ? nu(a) : null) : null; }
 async function noterEau(ml, tout) {
   const date = ui.date, x = K.jour(date).eau, n = Math.max(0, Math.round(tout ? ml : (x.tout ? x.bu : x.dit) + ml)), defaire = await noterJour(date, { eau: n ? { ml: n, ...(tout || x.tout ? { tout: true } : {}), maj: new Date().toISOString() } : null });
   if (defaire) bulle(tout ? (n ? V.bus(n) + ' L notés pour la journée' : 'Eau de la journée effacée') : (ml >= 1000 ? V.bus(ml) + ' L' : ml + ' ml') + ' de plus, ' + V.bus(x.bu + ml) + ' L en tout', defaire);
@@ -231,7 +232,7 @@ const A = {
     const doc = { date: d, type: s ? 'pendant' : 'boisson', seance: s ? s.id : null, hm: hhmm(s ? s.debut + s.min / 2 : auj ? etat.now : enMin(x.hm) ?? K.H.gouter), items: x.items.map(Noter.copie), cree: quand, maj: quand };
     if (await ecrire('repas', id, doc)) bulle(Boissons.nom(x.items) + ' : ' + Boissons.detail(x.items) + (s ? ', pendant « ' + s.nom + ' »' : ''), () => ecrire('repas', id, null)); else b.disabled = false;
   },
-  'autre-boisson': () => ouvrir({ type: 'boisson', date: ui.date }),
+  poids: b => PA.ouvrir(b.dataset.v, b.dataset.id), 'autre-boisson': () => ouvrir({ type: 'boisson', date: ui.date }),
   'eau-plus': b => noterEau(+b.dataset.v), 'eau-ouvrir': () => { eauOuverte = eauOuverte === ui.date ? '' : ui.date; if (document.activeElement) document.activeElement.blur(); rendre(); const e = $('eau-total'); if (e) { e.focus(); e.select(); } },
   'eau-ok': () => { const e = $('eau-total'), v = enMl(e.value || '0'); if (v == null) return bulle('Donne une quantité en litres, comme 2,5.'); e.blur(); eauOuverte = ''; noterEau(v, true); },
   'ajouter-seance': () => editerSeance(null), 'editer-seance': b => editerSeance(b.dataset.id), statut: b => statut(b.dataset.id, b.dataset.v),
@@ -275,7 +276,7 @@ document.addEventListener('input', ev => {
   const e = ev.target; if (N.taper(e) || NA.taper(e) || RE.taper(e) || MA.taper(e)) return; if (e.id === 'me-cherche') MA.filtrer(e.value); if (e.id === 'p-tolerance') $('o-tolerance').textContent = e.value + ' g/h';
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'eau-total') { ev.preventDefault(); A['eau-ok'](); } });
-$('fs').addEventListener('submit', validerSeance);
+$('fs').addEventListener('submit', validerSeance); $('fpo').addEventListener('submit', ev => { ev.preventDefault(); PA.enregistrer(); }); for (const t of ['input', 'change']) $('fpo').addEventListener(t, () => PA.calculer()); for (const t of ['pointerdown', 'pointermove']) $('s-poids').addEventListener(t, PeseesApp.montrer);
 $('fp').addEventListener('submit', N.fiche.valider);
 for (const d of document.querySelectorAll('dialog')) { d.addEventListener('close', () => { if (d.id === 'feuille') ui.feuille = false; if (d.id === 'd-muscu') { MA.arreter(); ui.m.corr = null; } if (d.id === 'd-nage') NA.arreter(); if (d.id === 'd-recit') RE.arreter(); }); d.addEventListener('click', ev => { if (ev.target === d) d.id === 'd-produit' ? N.actions['produit-fermer']() : ['d-retours', 'd-ia', 'd-cle', 'd-photo'].includes(d.id) ? d.close() : fermer(); }); }
 document.addEventListener('toggle', ev => { const k = ev.target.dataset && ev.target.dataset.pli; if (k && document.contains(ev.target)) plis[ev.target.open ? 'add' : 'delete'](ui.date + k); }, true); // une explication ouverte le reste quand la page se met à jour
@@ -304,7 +305,7 @@ function partir(garde) {
   D.use('dictation').then(d => { const c = d && D.canaux(d); N.dictee(c && c('repas')); NA.dictee(c && c('nage')); RE.dictee(c && c('recit')); MA.dictee(c && c('muscu')); if (T.dicteeRetours) T.dicteeRetours(c && c('retours')); });
 }
 const ouvrirIA = () => lecteur.ouvrir().then(r => { N.claude(r); NA.claude(r); RE.claude(r); return r; });
-if (T.brancher) T.brancher({ etat, oeil: OE, ui: () => ui, K: () => K, stock, alim, ecrire, bulle, demander, rendre: () => rendre(), fermer: () => fermer(), ouvrirIA, recit: g => RE.ouvrir(g), photos: l => RE.photos(l), relirePhoto: p => RE.relire(p), recitRendre: () => RE.rendre(), noter: g => ouvrir(g), fiche: g => N.fiche.ouvrir(g), actions: A, nu, idNeuf, coros, strava, regler });
+if (T.brancher) T.brancher({ etat, oeil: OE, ui: () => ui, K: () => K, stock, alim, ecrire, bulle, demander, rendre: () => rendre(), fermer: () => fermer(), ouvrirIA, recit: g => RE.ouvrir(g), photos: l => RE.photos(l), relirePhoto: p => RE.relire(p), recitRendre: () => RE.rendre(), noter: g => ouvrir(g), fiche: g => N.fiche.ouvrir(g), actions: A, nu, idNeuf, coros, strava, regler, natation: (s, d) => NA.fabriquer(s, d) });
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ v: 1, ui: JSON.parse(JSON.stringify(ui)), fiche: N.fiche.garde(), recit: $('d-recit').open, seance: $('d-nage').open ? { nage: NA.garde() } : $('d-seance').open ? { id: enSeance.id, champs: releve(CHAMPS_SEANCE), ressenti: enSeance.ressenti, sensation: enSeance.sensation } : null }));
 if (hot && hot.ready) hot.ready(partir); else partir((hot && hot.data) || null);

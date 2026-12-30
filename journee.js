@@ -155,7 +155,11 @@ function recopier(L) {
 /* o : { H (minutes par moment), seances [{ id, sport, debut, fin, faite }], veille : on raconte hier }.
    Rend { repas: [{ type, hm, dite, jour, seance, choix, texte, saute }], ressentis: [{ seance, note }], nages: [{ seance, texte }], eau: { ml, tout } ou null, sur } */
 function lire(texte, o) {
-  let t = modeles(SEAUX(chiffrer(redire(texte)).replace(/[ \t]+/g, ' '))), p = plat(t); if (p.length !== t.length) { t = p; }
+  /* Les pesées d'abord, sur la phrase d'origine : « 72,5 ce matin » n'est ni un repas ni une séance. */
+  let brut = String(texte).normalize('NFC').replace(/[’`´]/g, '\''), pesees = []; if (racine.Pesees) { const b = plat(brut); if (b.length === brut.length) { const r = racine.Pesees.lire(b, { poids: o.poids }); pesees = r.l; for (const [i, j] of r.bouts) brut = brut.slice(0, i) + ' '.repeat(Math.max(0, j - i)) + brut.slice(j); if (pesees.length) brut = brut.replace(/ {2,}/g, ' ').replace(/^[ ,]+|([.;\n])[ ,]+/g, '$1 ').replace(/^ /, '').replace(/^[ ,.;]+$/, ''); } }
+  /* « j'ai nagé à 15 h 45, 2 000 m : … », sans natation faite ce jour-là : c'est elle qu'on raconte. */
+  const nat = racine.Nage && racine.Nage.raconter && !(o.seances || []).some(s => s.sport === 'natation' && s.faite !== false) ? racine.Nage.raconter(brut) : null; if (nat) brut = (brut.slice(0, nat.i) + ' ' + brut.slice(nat.j)).replace(/^[\s,.;:]*(?:(?:et|puis)\s+)?|[\s,;:]+$/g, '').replace(/[ \t]+/g, ' ');
+  let t = modeles(SEAUX(chiffrer(redire(brut)).replace(/[ \t]+/g, ' '))), p = plat(t); if (p.length !== t.length) { t = p; }
   const S = o.seances || [], ressentis = [], nages = []; let sur = !CORRIGE.test(p) && !RELATIF.test(p) && !(/\bhier\b(?! (?:au |a |dans l')?(?:soir|diner|midi|dejeuner|matin|apres))/.test(p) && !o.veille);
   const trouver = (x, tous) => { const part = x.part, l = S.filter(s => (!x.sport || s.sport === x.sport) && (tous || s.faite !== false) && (!part || (/matin/.test(part) ? s.debut < 720 : /soir/.test(part) ? s.debut >= 1020 : s.debut >= 690))); return x.min != null && l.length > 1 ? l.filter(s => x.min >= s.debut - 20 && x.min <= s.fin + 20) : l; };
   const effacer = (a, b) => { t = t.slice(0, a) + ' '.repeat(b - a) + t.slice(b); p = p.slice(0, a) + ' '.repeat(b - a) + p.slice(b); }, faites = sp => S.filter(s => s.faite !== false && (!sp || s.sport === sp) && !ressentis.some(r => r.seance === s.id));
@@ -279,7 +283,7 @@ function lire(texte, o) {
   recopier(repas);
   const tot = !repas.some(r => r.type === 'petitdej' && !r.jour) && repas.find(r => r.type === 'collation' && !r.jour && !r.rel && r.hm && r.hm < '10:00'); if (tot) tot.type = 'petitdej'; for (const r of repas) delete r.rel; // « à 9 h 30, deux croissants », sans rien avant
   const vecu = morceaux.sensations.length || Object.keys(morceaux.roles).length; if (!repas.length && !ressentis.length && !nages.length && !eau && !vecu) sur = false;
-  return { repas, ressentis, nages, eau, sur, roles: morceaux.roles, sensations: morceaux.sensations };
+  if ((pesees.length || nat) && !repas.length && !brut.trim()) sur = true; return { repas, ressentis, nages, eau, sur, roles: morceaux.roles, sensations: morceaux.sensations, pesees, natation: nat };
 }
 
 racine.Journee = { lire, chiffrer, momentDe, modeles };
