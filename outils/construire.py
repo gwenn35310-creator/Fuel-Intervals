@@ -11,7 +11,7 @@ import hashlib, json, pathlib, re, shutil, sys
 
 R = pathlib.Path(__file__).resolve().parent.parent
 COMMUNS = 'moteur boissons pesees nage coros assiettes calcul preuves graphes donnees vues jour exos strava muscu-dite muscu muscu-vues muscu-app entendre saisie roles habitudes oeil fusion journee noter nage-app pesees-app pendant transfert recit app'.split()
-TELEPHONE = 'socle retours intervals ia scan tel'.split()
+TELEPHONE = 'socle retours intervals strava-tel ia scan tel'.split()
 DONNEES = ['courants.json', 'produits.json', 'aliments.json']
 
 
@@ -31,7 +31,7 @@ def picto(d):
 MICRO = picto('<path d="M12 3.2a2.9 2.9 0 0 0-2.9 2.9v5.2a2.9 2.9 0 0 0 5.8 0V6.1A2.9 2.9 0 0 0 12 3.2zM6.3 11.2a5.7 5.7 0 0 0 11.4 0M12 16.9v3.6M9 20.5h6"/>')
 CAMERA = picto('<path d="M3.5 8.2h3.6l1.7-2.7h6.4l1.7 2.7h3.6v10.9h-17z"/><circle cx="12" cy="13.3" r="3.5"/>')
 CROIX = picto('<path d="M6 6l12 12M18 6L6 18"/>')
-CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'"
+CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://www.strava.com https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'"
 CHAMP = 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"'
 
 TETE = f'''<meta charset="utf-8">
@@ -76,6 +76,33 @@ FENETRES = f'''<input type="file" id="t-camera" accept="image/*" capture="enviro
     <p class="info" id="tc-info" role="status"></p>
   </div>
   <div class="d-pied"><button class="btn fin" type="button" id="tc-delier" data-a="t-cle-delier" style="justify-self:start" hidden>Délier</button><button class="btn" type="button" id="tc-ok" data-a="t-cle-ok" style="grid-column:2">Coller</button></div>
+</dialog>
+
+<!-- ───────── Relier Strava ───────── -->
+<dialog id="d-strava" aria-labelledby="ts-titre">
+  <div class="d-tete"><h2 id="ts-titre">Relier Strava</h2><button type="button" data-a="fermer" aria-label="Fermer">{CROIX}</button></div>
+  <div class="d-corps">
+    <p>À faire une seule fois, avec un abonnement Strava. Tes natations restent sur ton téléphone, 7 jours au plus, et ne vont nulle part.</p>
+    <ol class="etapes-i"><li><b class="num">1</b><span>Ouvre la <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">page des clés de Strava</a> et crée une application. Nom : <b>Fuel perso</b>. Pour le site et le domaine, colle ces deux adresses.</span></li></ol>
+    <div class="rang"><button class="btn creux" type="button" data-a="t-strava-site">Copier le site</button><button class="btn creux" type="button" data-a="t-strava-domaine">Copier le domaine</button><button class="btn fin" type="button" id="ts-safari" data-a="t-strava-page" hidden>Ça plante ? Copier la page pour Safari</button></div>
+    <ol class="etapes-i"><li><b class="num">2</b><span>Strava te donne un <b>ID client</b> et un <b>secret client</b>. Mets-les ici.</span></li></ol>
+    <div class="champ"><label for="ts-id">ID client</label><input id="ts-id" inputmode="numeric" {CHAMP}></div>
+    <div class="champ"><label for="ts-secret">Secret client</label><input id="ts-secret" {CHAMP}></div>
+    <div class="rang"><button class="btn creux" type="button" data-a="t-strava-coller">Coller le secret</button></div>
+    <ol class="etapes-i"><li><b class="num">3</b><span>Touche <b>Autoriser</b>, et laisse les cases cochées chez Strava.</span></li></ol>
+    <p class="info" id="ts-info" role="status"></p>
+    <details id="ts-retour"><summary>Ça n'est pas revenu dans Fuel ?</summary><p style="margin-top:12px">Passe par Safari : colle-y cette adresse, et accepte. La page te donne un code à mettre ici.</p><div class="rang" style="margin-top:10px"><button class="btn creux" type="button" data-a="t-strava-adresse">Copier l'adresse</button></div><div class="champ" style="margin-top:12px"><label for="ts-code">Le code affiché sur l'autre page</label><input id="ts-code" {CHAMP}></div><div class="rang" style="margin-top:10px"><button class="btn creux" type="button" data-a="t-strava-code">Utiliser ce code</button></div></details>
+  </div>
+  <div class="d-pied"><span></span><button class="btn" type="button" data-a="t-strava-ok" style="grid-column:2">Autoriser</button></div>
+</dialog>
+<dialog id="d-strava-code" aria-labelledby="tk-titre">
+  <div class="d-tete"><h2 id="tk-titre">Strava est d'accord</h2><button type="button" data-a="fermer" aria-label="Fermer">{CROIX}</button></div>
+  <div class="d-corps">
+    <p>Il reste à le dire à Fuel, sur ton écran d'accueil. Copie ce code. Dans Fuel : <b>Profil</b>, <b>Relier Strava</b>, « Ça n'est pas revenu dans Fuel ? », et colle-le.</p>
+    <div class="champ"><label for="tk-code">Code</label><input id="tk-code" readonly></div>
+    <p class="info" id="tk-info" role="status"></p>
+  </div>
+  <div class="d-pied"><span></span><button class="btn" type="button" data-a="t-strava-copier" style="grid-column:2">Copier le code</button></div>
 </dialog>
 
 <!-- ───────── Photos lues par une IA ───────── -->
@@ -204,7 +231,7 @@ def page():
 def scripts():
     l = ['socle', 'retours'] + COMMUNS
     i = l.index('donnees') + 1
-    l[i:i] = ['intervals', 'ia', 'scan']
+    l[i:i] = ['intervals', 'strava-tel', 'ia', 'scan']
     l.insert(l.index('app'), 'tel')
     return l
 

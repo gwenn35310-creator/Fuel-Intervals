@@ -81,7 +81,7 @@ const ligneS = (s, J, K, G, o) => '<h3><button type="button" class="s-ligne" dat
 /* Une seule question à la fois pour toute la suite. */
 function question(m, J, o) {
   const S = m.l, nom = s => S.length > 1 ? esc(s.nom) + ' : ' : '', q = (s, t, html, c = '') => '<div class="question' + c + '"><p>' + maj(t) + '</p>' + html + '</div>', id = s => ' data-id="' + esc(s.id) + '"', b = (a, s, t, c, v) => '<button class="btn' + (c ? ' ' + c : '') + '" type="button" data-a="' + a + '"' + (v ? ' data-v="' + v + '"' : '') + id(s) + '>' + t + '</button>';
-  let s = S.find(x => x.statut === 'aconfirmer'); if (s && !(T.muettes && T.muettes(J.date).length)) return q(s, nom(s) + 'tu l\'as faite ?', '<div class="rang">' + b('statut', s, 'Oui' + (s.heureSure ? '' : ', à ' + heure(s.debut)), '', 'faite') + (s.heureSure ? (J.auj && s.source === 'plan' ? b('statut', s, 'Plus tard', 'creux', 'prevue') : '') : b('editer-seance', s, 'À une autre heure', 'creux')) + b('statut', s, 'Non', 'creux', 'pasfaite') + '</div>');
+  let s = S.find(x => x.statut === 'aconfirmer'); if (s && !(T.muettes && T.muettes(J.date).length)) return q(s, nom(s) + 'tu l\'as faite ?', '<div class="rang">' + b('statut', s, 'Oui' + (s.heureSure ? '' : ', à ' + heure(s.debut)), '', 'faite') + (s.heureSure ? (J.auj && s.source === 'plan' ? b('statut', s, 'Plus tard', 'creux', 'prevue') : '') : b('editer-seance', s, 'À une autre heure', 'creux')) + b('statut', s, 'Non', 'creux', 'pasfaite') + (T.chercherNage ? T.chercherNage(s) : '') + '</div>');
   if (!o.recent) return ''; const F = S.filter(x => x.statut === 'faite' && x.min >= 20);
   if (!J.complet && (s = F.find(x => x.min >= 30 && !x.luPendant && !racine.Roles.annexe(x)))) return q(s, nom(s) + 'tu as bu ou mangé pendant ?', '<div class="rang">' + b('pendant', s, 'Oui') + b('pendant-non', s, 'Non', 'creux') + '</div>');
   if ((s = F.find(x => !x.ressenti))) return q(s, (s.role === 'echauffement' ? 'Ton échauffement : ' : s.role === 'retour' ? 'Ton retour au calme : ' : nom(s)) + 'c\'était dur comment ?', dix('ressenti', 0, id(s)), ' ressenti');
@@ -98,7 +98,7 @@ function ecartee(s, J) {
   const b = (v, t, c) => '<button class="btn ' + (c || 'creux') + '" type="button" data-a="statut" data-v="' + v + '" data-id="' + esc(s.id) + '">' + t + '</button>', q = (t, h, c = ' pale') => '<div class="question' + c + '"><p>' + esc(s.nom) + ', ' + duree(s.min) + t + '</p>' + h + '</div>';
   if (s.statut === 'pasfaite') return q(' : annulée.', b('', 'Remettre', 'fin'));
   if (s.statut === 'aconfirmer') return q(' : tu l\'as faite ?', b('faite', 'Oui', '') + b('pasfaite', 'Non'), '');
-  return q(' : pas encore vue.', (J.auj ? b('prevue', 'Je vais la faire') : '') + b('faite', 'Faite') + b('pasfaite', 'Annulée', 'fin'));
+  return q(' : pas encore vue.', (T.chercherNage ? T.chercherNage(s) : '') + (J.auj ? b('prevue', 'Je vais la faire') : '') + b('faite', 'Faite') + b('pasfaite', 'Annulée', 'fin'));
 }
 function seances(J, K, G, o) {
   const s = (o.recent ? (J.doubles || []).map(g => double(g, J)).join('') : '') + J.moments.map(m => suite(m, J, K, G, o)).join('') + J.ecartees.filter(x => x.statut !== 'pasfaite' || J.auj || J.futur).map(x => ecartee(x, J)).join('');

@@ -2,7 +2,7 @@
    la sauvegarde, l'installation et les mises à jour. app.js prête ses outils par SRC.brancher. */
 (function (racine) {
 'use strict';
-const S = racine.Socle, I = racine.Intervals, IA = racine.IA, D = racine.Donnees, SRC = D.SRC, V = racine.Vues, C = racine.Coros, T = racine.Transfert, { esc } = racine.Graphes, { hhmm, heure, enMin, NOMS, ORDRE } = racine.Calcul;
+const S = racine.Socle, I = racine.Intervals, R = racine.StravaTel, IA = racine.IA, D = racine.Donnees, SRC = D.SRC, V = racine.Vues, C = racine.Coros, T = racine.Transfert, { esc } = racine.Graphes, { hhmm, heure, enMin, NOMS, ORDRE } = racine.Calcul;
 const VERSION = (document.querySelector('meta[name=version]') || {}).content || '', $ = id => document.getElementById(id), BASE = 'data/users/moi/';
 let L = null; // outils d'app.js
 const dessin = d => '<svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">' + d + '</svg>';
@@ -36,8 +36,10 @@ SRC.murMuscu = e => e.strava.muscu.length ? null : { titre: 'Ta muscu arrivera i
 SRC.muettes = d => L ? (L.etat.muettes || []).filter(m => m.date === d && !L.etat.reglagesSeances.some(s => s.date === d && s.debut != null && Math.abs(s.debut - m.debut) <= 40)) : [];
 function questionMuette(m) {
   const J = L.K().jour(m.date), prevues = J.ecartees.concat(J.seances.filter(s => s.statut === 'aconfirmer')).filter(s => s.statut !== 'pasfaite').sort((a, b) => (b.sport === 'natation') - (a.sport === 'natation')).slice(0, 3), p = (v, t) => '<button class="puce" type="button" data-a="t-muette" data-id="' + esc(m.id) + '" data-v="' + esc(v) + '">' + esc(t) + '</button>';
-  return '<div class="question demande"><p>Strava a envoyé une séance à ' + heure(m.debut) + ', sans me laisser la lire. C\'était quoi ?</p><div class="puces">' + prevues.map(s => p('plan:' + s.id, s.nom)).join('') + [['natation', 'Natation'], ['course', 'Course'], ['velo', 'Vélo'], ['muscu', 'Muscu'], ['autre', 'Autre']].filter(([k]) => !prevues.some(s => s.sport === k)).map(([k, t]) => p(k, t)).join('') + p('', 'Ignorer') + '</div></div>';
+  return '<div class="question demande"><p>Strava a envoyé une séance à ' + heure(m.debut) + ', sans me laisser la lire. C\'était quoi ?</p><div class="puces">' + prevues.map(s => p('plan:' + s.id, s.nom)).join('') + [['natation', 'Natation'], ['course', 'Course'], ['velo', 'Vélo'], ['muscu', 'Muscu'], ['autre', 'Autre']].filter(([k]) => !prevues.some(s => s.sport === k)).map(([k, t]) => p(k, t)).join('') + p('', 'Ignorer') + '</div>' + (R.relie() ? btn('t-strava-lire', 'Chercher dans Strava', 'creux') : btn('t-strava', 'Relier Strava pour la lire', 'fin')) + '</div>';
 }
+/* Sur une natation attendue et pas vue : aller la chercher tout de suite. */
+SRC.chercherNage = s => s.sport === 'natation' && R.relie() ? btn('t-strava-lire', 'Chercher dans Strava', 'creux') : '';
 SRC.avis = e => {
   if (!L) return ''; const d = L.ui().date, l = [], x = e.erreurs.recentes, t = I.frais();
   if (!I.relie()) l.push(carte('Relie Intervals pour voir tes séances et ton plan.', btn('t-cle', 'Relier', 'creux')));
@@ -47,7 +49,7 @@ SRC.avis = e => {
   l.push(...SRC.muettes(d).map(questionMuette));
   return l.join('');
 };
-SRC.relire = async () => { if (!I.relie()) return ouvrirCle(); $('etat-coros').lastElementChild.textContent = 'Lecture…'; const ok = await I.relire(true), x = L.etat.erreurs.recentes || L.etat.erreurs.calendrier; L.bulle(ok ? 'Séances et plan à jour' : x ? x.message : 'Une partie d\'Intervals n\'a pas répondu.'); envoyer(); };
+SRC.relire = async () => { if (!I.relie()) return ouvrirCle(); $('etat-coros').lastElementChild.textContent = 'Lecture…'; const [ok] = await Promise.all([I.relire(true), R.relire(true)]), x = L.etat.erreurs.recentes || L.etat.erreurs.calendrier; L.bulle(ok ? 'Séances et plan à jour' : x ? x.message : 'Une partie d\'Intervals n\'a pas répondu.'); envoyer(); };
 
 /* ───────── Photos gardées sur le téléphone ───────── */
 /* Une photo prise à midi sert le soir : elle rappelle ce qu'il y avait dans l'assiette. Gardées 90 jours. */
@@ -143,11 +145,11 @@ async function associer() {
     envois[k] = p; await S.ecrire('divers', 'envois', envois).catch(() => {});
   } }
 }
-SRC.nageDouble = s => !s.icu && (L.etat.muettes || []).some(m => m.date === s.date && Math.abs(m.debut - s.debut) <= 40);
+SRC.nageDouble = s => !s.icu && s.source !== 'strava' && I.stubs().some(m => m.date === s.date && Math.abs(m.debut - s.debut) <= 40);
 /* Une natation racontée ici part toute seule dans Intervals, une fois. Pas si Strava l'y a déjà mise : elle compterait deux fois. */
 async function envoyerNages() {
   if (!permis() || !L.natation) return; let n = 0;
-  for (let i = 0; i <= 14; i++) { const d = C.decaler(L.etat.auj, -i), M0 = (L.etat.muettes || []).filter(m => m.date === d); for (const s of L.K().jour(d).seances) {
+  for (let i = 0; i <= 14; i++) { const d = C.decaler(L.etat.auj, -i), M0 = I.stubs().filter(m => m.date === d); for (const s of L.K().jour(d).seances) {
     const a = L.etat.reglagesSeances.find(x => x.id === s.id), k = 'n' + s.id; if (!a || !a.partir || s.sport !== 'natation' || s.icu || s.statut !== 'faite' || !s.series || envois[k] || M0.some(m => Math.abs(m.debut - s.debut) <= 40)) continue; if (Date.now() - a.partir < 9500) { programmer(10000); continue; } const y = L.natation(s, d); if (!y) continue;
     try { envois[k] = await I.deposer(y.f, y.nom + '.fit', s.nom || 'Natation') || '1'; n++; await S.ecrire('divers', 'envois', envois).catch(() => {}); } catch (x) { if (['reseau', 'hors_ligne', 'trop'].includes(x.code)) { programmer(90000); return; } envois[k] = 'refus'; RT.noter('intervals', { quoi: 'natation refusée', code: x.code, detail: x.detail }); }
   } }
@@ -206,8 +208,12 @@ SRC.envoyerNage = async ({ fit, zip, nom, seance }) => {
 /* ───────── Clé Intervals ───────── */
 /* Donner l'accès à Claude sans rien retaper : l'appli a déjà la bonne clé. Elle ne s'affiche jamais. */
 const AVIS_CLE = 'Colle-la seulement dans le formulaire sécurisé, jamais dans une conversation.';
-async function donner(t, ok) { let fait = false; try { if (t) { await navigator.clipboard.writeText(t); fait = true; } } catch { /* refusé par le navigateur */ } $('tl-info').textContent = fait ? ok : 'La copie est bloquée ici. Ouvre Fuel depuis son icône et réessaie.'; }
+async function donner(t, ok, ou = 'tl-info') { let fait = false; try { if (t) { await navigator.clipboard.writeText(t); fait = true; } } catch { /* refusé par le navigateur */ } $(ou).textContent = fait ? ok : 'La copie est bloquée ici. Ouvre Fuel depuis son icône et réessaie.'; }
 const INFO_CLE = 'Elle reste sur ce téléphone. L\'appli s\'en sert pour lire tes séances, ton plan et ton poids, et pour y ranger tes repas.';
+/* Strava : trois étapes, une seule fois. Le retour peut s'ouvrir dans Safari, à côté de l'appli : il donne alors un code à recopier ici. */
+function ouvrirStrava(texte = '') { for (const k of ['ts-id', 'ts-secret', 'ts-code']) $(k).value = ''; $('ts-info').textContent = texte; $('ts-retour').open = false; $('ts-safari').hidden = !(S.APPLE && S.installee()); $('ts-secret').placeholder = ''; R.attente().then(a => { if (a && !$('ts-id').value) { $('ts-id').value = a.id; $('ts-secret').placeholder = 'Déjà noté'; } }); if (!$('d-strava').open) $('d-strava').showModal(); $('d-strava').querySelector('.d-corps').scrollTop = 0; }
+const direStrava = x => L.bulle(!x.lue ? 'Strava est relié. ' + x.texte : x.n ? 'Strava est relié : ' + x.n + ' natation' + (x.n > 1 ? 's lues' : ' lue') : 'Strava est relié. Pas de natation ces dix derniers jours.');
+async function retourStrava(r) { const x = await R.finir(r); if (x.ok) return direStrava(x); if (x.ailleurs && r.code) { $('tk-code').value = r.code; return $('d-strava-code').showModal(); } ouvrirStrava(x.texte); }
 function ouvrirCle() { $('tc-cle').value = ''; $('tc-info').textContent = INFO_CLE; $('tc-delier').hidden = !I.relie(); double('tc-cle'); if (!$('d-cle').open) $('d-cle').showModal(); }
 async function validerCle(champ, info, bouton) {
   if (!await rempli(champ, info)) return false; const k = $(champ).value.trim(), b = $(bouton); b.disabled = true; b.textContent = 'Essai…';
@@ -261,6 +267,7 @@ function apprisHtml() {
 SRC.connexions = el => {
   const e = L.etat, q = I.qui(), t = I.frais(), prev = e.calendrier.filter(x => x.date >= e.auj).length, c = IA.compte(), l = [], coche = (id, v, t) => '<label class="coche petite"><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '> ' + t + '</label>';
   l.push('<section class="bloc"><h3>Intervals.icu</h3>' + (I.relie() ? '<p>' + (q && q.nom ? 'Relié au compte de ' + esc(q.nom) + '. ' : 'Relié. ') + (t ? 'Relu ' + V.ilya(t) + ' : ' + e.seances.length + ' séances sur 10 jours, ' + prev + ' prévues.' : 'Lecture en cours…') + '</p>' + coche('t-envoi', e.reglages.envoi !== false, 'Y envoyer mes repas, mon eau, mon poids et mes ressentis') + bilanVerif() + '<div class="rang">' + btn('t-verifier', 'Vérifier ce qui est arrivé', 'creux') + btn('actualiser', 'Relire mes séances', 'fin') + btn('t-cle', 'Changer la clé', 'fin') + btn('t-acces', 'Relier Claude', 'fin') + '</div>' : '<p>Pas encore relié. Avec ta clé, tes séances, ton plan et ton poids arrivent tout seuls.</p><div class="rang">' + btn('t-cle', 'Relier Intervals') + '</div>') + '</section>');
+  const nS = R.nages().filter(a => a.sport === 'natation').length; l.push('<section class="bloc"><h3>Strava</h3>' + (R.relie() ? '<p>Relié. ' + (R.erreur() ? esc(R.erreur().message) : R.lu() ? 'Relu ' + V.ilya(R.lu()) + ' : ' + (nS ? nS + ' natation' + (nS > 1 ? 's' : '') : 'aucune natation') + ' sur 10 jours.' : 'Lecture en cours…') + '</p><div class="rang">' + btn('t-strava-lire', 'Chercher mes natations', 'creux') + (R.erreur() && ['refus', 'droits', 'cle'].includes(R.erreur().code) ? btn('t-strava', 'Relier à nouveau', 'fin') : '') + btn('t-strava-oter', 'Délier', 'fin') + '</div>' : '<p>Tes natations tapées dans Strava arriveront toutes seules, avec leurs séries.</p><div class="rang">' + btn('t-strava', 'Relier Strava') + '</div>') + '</section>');
   const libre = IA.LIBRES[IA.chez()]; l.push('<section class="bloc"><h3>Tes photos</h3>' + (libre ? '<p>' + libre.nom + ' lit tes plats et tes étiquettes, gratuitement. ' + (c.jourDe === new Date().toISOString().slice(0, 10) ? 'Aujourd\'hui : ' + c.jour + ' sur ' + libre.parJour + '.' : 'Jusqu\'à ' + libre.parJour + ' photos par jour.') + ' Un code-barres se lit sans elle.</p>' + apprisHtml() + '<div class="rang">' + btn('t-ia', 'Changer d\'IA', 'creux') + btn('t-ia-oter', 'Retirer la clé', 'fin') + '</div>' : IA.reliee() ? '<p>Claude reconnaît ce qu\'il y a sur tes photos. ' + (c.n ? 'Ce mois-ci : ' + c.n + ' lecture' + (c.n > 1 ? 's' : '') + ', environ ' + V.nb(c.d, c.d < 1 ? 3 : 2) + ' $.' : 'Pas encore de lecture ce mois-ci.') + '</p><div class="puces" role="group" aria-label="Modèle">' + Object.entries(IA.MODELES).map(([k, m]) => '<button class="puce" type="button" data-a="t-modele" data-v="' + k + '" aria-pressed="' + (IA.modele() === k) + '">' + m.nom + '</button>').join('') + '</div>' + apprisHtml() + '<div class="rang">' + btn('t-ia-oter', 'Retirer la clé', 'fin') + '</div>' : '<p><b>Code-barres :</b> prends-le en photo, le produit est reconnu et gardé. Rien à régler.</p><p><b>Tes plats :</b> relie une IA gratuite, elle reconnaît les aliments et estime les quantités. En trois étapes.</p><div class="rang">' + btn('t-ia', 'Relier une IA gratuite', 'creux') + '</div>') + '</section>');
   l.push(RT.bloc(btn));
   l.push('<section class="bloc"><h3>Tes données</h3><p>Repas, photos et réglages sont sur ce téléphone, nulle part ailleurs' + (place ? ' (' + place + ')' : '') + '. ' + (sauvegarde ? 'Dernière sauvegarde ' + V.ilya(sauvegarde) + '.' : 'Fais une sauvegarde de temps en temps : si tu perds le téléphone, elles partent avec.') + '</p><div class="rang">' + btn('t-sauver', 'Sauvegarder', 'creux') + btn('t-donnees', 'Reprendre des données', 'fin') + btn('t-effacer', 'Tout effacer', 'fin') + '</div></section>');
@@ -326,6 +333,12 @@ if (racine.visualViewport) { const v = racine.visualViewport, r = () => document
 /* ───────── Actions et branchement ───────── */
 SRC.actions = {
   't-parler': () => { L.fermer(); L.recit({ date: jourRacontable() }); parler(); }, 't-cle': ouvrirCle, 't-acces': () => { $('tl-info').textContent = AVIS_CLE; $('d-acces').showModal(); }, 't-acces-id': () => donner('API_KEY', 'Identifiant copié. Colle-le, puis reviens copier ta clé.'), 't-acces-cle': () => donner(I.laCle(), 'Clé copiée. ' + AVIS_CLE), 't-cle-ok': async () => { const r = await validerCle('tc-cle', 'tc-info', 'tc-ok'); if (r) { $('d-cle').close(); L.bulle(r.nom ? 'Relié au compte de ' + r.nom : 'Intervals est relié'); programmer(8000); } },
+  't-strava': () => ouvrirStrava(), 't-strava-domaine': () => donner(R.domaine(), 'Copié : colle-le dans « Authorization Callback Domain ».', 'ts-info'), 't-strava-site': () => donner(location.origin, 'Copié : colle-le dans « Website ».', 'ts-info'), 't-strava-coller': () => coller('ts-secret', 'ts-info'), 't-strava-page': () => donner('https://www.strava.com/settings/api', 'Copié : colle-le dans la barre d\'adresse de Safari.', 'ts-info'),
+  't-strava-adresse': async () => { const x = await R.partir($('ts-id').value, $('ts-secret').value); if (!x.ok) { $('ts-info').textContent = x.texte; $(x.champ).focus(); return; } donner(x.url, 'Copié : colle-le dans la barre d\'adresse de Safari, puis accepte.', 'ts-info'); },
+  't-strava-ok': async () => { const x = await R.partir($('ts-id').value, $('ts-secret').value); if (!x.ok) { $('ts-info').textContent = x.texte; $(x.champ).focus(); return; } $('ts-info').textContent = 'Strava s\'ouvre…'; location.href = x.url; },
+  't-strava-code': async b => { const r = R.lireRetour($('ts-code').value); if (!r) { $('ts-info').textContent = 'Colle le code en entier.'; return; } b.disabled = true; const x = await R.finir(r, true); b.disabled = false; if (!x.ok) { $('ts-info').textContent = x.texte; return; } $('d-strava').close(); direStrava(x); },
+  't-strava-copier': () => donner($('tk-code').value, 'Copié. Retourne dans Fuel, sur ton écran d\'accueil.', 'tk-info'), 't-strava-oter': async () => { await R.delier(); L.bulle('Strava n\'est plus relié'); },
+  't-strava-lire': async b => { b.disabled = true; L.bulle('Je cherche dans Strava…'); const ok = await R.relire(true), n = R.neuves(), a = R.nages().sort((x, y) => x.date < y.date || x.date === y.date && x.debut < y.debut ? 1 : -1)[0]; b.disabled = false; L.bulle(!ok ? R.erreur().message : n > 1 ? n + ' séances trouvées dans Strava' : n && a ? 'Trouvée : ' + a.genre.toLowerCase() + (a.km ? ' de ' + V.nb(a.km * 1000) + ' m' : '') + ', ' + jourSeul(a.date) : 'Rien de neuf dans Strava'); },
   't-cle-delier': async () => { $('d-cle').close(); await I.delier(); L.bulle('Intervals n\'est plus relié'); }, 't-ia': ouvrirIA, 't-ia-ok': validerIA, 't-ia-oter': async () => { await IA.delier(); await L.ouvrirIA(); L.demander(); L.bulle('Clé retirée'); }, 't-modele': async b => { await IA.choisir(b.dataset.v); L.demander(); },
   't-donnees': ouvrirDonnees, 't-donnees-ok': async () => { if (await rempli('td-texte', 'td-info') && await reprendre('td-texte', 'td-info')) versJournee(); }, 't-sauver': sauver, 't-effacer': toutEffacer, 't-installer': installer, 't-version': chercherVersion, 't-maj': () => { vouloir({ t: Date.now(), n: 0 }); prendre(); },
   't-oeil-oublier': () => { const a = L.etat.reglages.oeilDepuis || ''; L.regler('oeilDepuis', new Date().toISOString()); L.bulle('Oublié : la photo repart de zéro', () => L.regler('oeilDepuis', a)); },
@@ -342,12 +355,12 @@ document.addEventListener('change', ev => {
   const e = ev.target; if (e.id === 't-camera') { const l = [...e.files]; e.value = ''; if (l.length) { L.fermer(); L.recit({ date: jourRacontable() }); L.photos(l); } } else if (e.id === 't-envoi') { L.regler('envoi', e.checked ? '' : false); if (e.checked) programmer(1500); } else if (e.id === 'tp-type' && vue) { vue.type = e.value; S.ecrire('photos', vue.id, vue).catch(() => {}); ouvrirPhoto(vue.id); L.demander(); if ($('d-recit').open) SRC.memo($('dr-memo'), L.ui().recit.date); }
   else if (e.id === 'td-fichier') { const f = e.files[0]; e.value = ''; if (f) f.text().then(async t => { $('td-texte').value = t; colle = 'td-texte'; if (await reprendre('td-texte', 'td-info')) versJournee(); }); }
 });
-racine.addEventListener('online', () => { if (L) { I.relire(); programmer(2500); } }); document.addEventListener('visibilitychange', () => { if (!document.hidden && L) { I.relire(); programmer(4000); } });
+racine.addEventListener('online', () => { if (L) { I.relire(); R.relire(); programmer(2500); } }); document.addEventListener('visibilitychange', () => { if (!document.hidden && L) { I.relire(); R.relire(); programmer(4000); } });
 SRC.brancher = o => {
   L = o; RT.brancher({ etat: etatRetours, demander: L.demander, bulle: L.bulle, preparer: () => { if (!releve && permis()) verifier().catch(() => {}); } }); veiller(); (async () => {
     try { envois = await S.lire('divers', 'envois') || {}; sauvegarde = await S.lire('divers', 'sauvegarde') || 0; } catch {}
     const vu = await S.lire('divers', 'accueil').catch(() => 1); for (let k = 0; k < 50 && (!L.K() || L.etat.stock === 'attente' || L.etat.coros === 'attente'); k++) await new Promise(r => setTimeout(r, 100)); await ouvrirPhotos(); setTimeout(() => reapprendre().catch(() => {}), 6000);
-    const a = new URLSearchParams(location.search).get('a'); if (a) history.replaceState(null, '', location.pathname + location.hash); if (!vu) suite(''); else if (a === 'parler') SRC.actions['t-parler'](); programmer(6000); setInterval(() => { if (!document.hidden) I.relire(); }, 300000);
+    const a = new URLSearchParams(location.search).get('a'); if (a) history.replaceState(null, '', location.pathname + location.hash); const r = R.retour(); await R.ouvrir(L.etat, L.demander).catch(() => {}); if (r) retourStrava(r); else if (!vu) suite(''); else if (a === 'parler') SRC.actions['t-parler'](); programmer(6000); setInterval(() => { if (!document.hidden) { I.relire(); R.relire(); } }, 300000);
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(x => { place = x.usage ? octets(x.usage) : ''; }).catch(() => {});
   })();
 };

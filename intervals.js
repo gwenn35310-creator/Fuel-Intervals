@@ -90,7 +90,7 @@ const LECTURES = {
   recentes: [j => '/athlete/0/activities?oldest=' + C.decaler(j, -10) + '&newest=' + C.decaler(j, 1), CHAMPS_A, 4 * MIN], anciennes: [j => '/athlete/0/activities?oldest=' + C.decaler(j, -190) + '&newest=' + C.decaler(j, -11) + 'T23:59:59', CHAMPS_A, 5 * 24 * H],
   calendrier: [j => '/athlete/0/events?oldest=' + C.decaler(j, -7) + '&newest=' + C.decaler(j, 8), 'id,category,type,name,description,start_date_local,moving_time,distance,time_target,distance_target,icu_training_load', 10 * MIN]
 };
-let etat = null, maj = () => {}, brut = {}, importees = null, ignorees = new Set(), enCours = null;
+let etat = null, maj = () => {}, brut = {}, importees = null, ignorees = new Set(), enCours = null, stubs = [];
 
 /* Tout ce qui est connu, remis en ordre : Intervals d'abord, puis ce qui a été repris de la version Claude. */
 function assembler() {
@@ -98,12 +98,13 @@ function assembler() {
   const vues = [...new Map(B.vues.concat(A.vues).map(a => [a.id, a])).values()].map(a => { const x = imp.find(y => commun(y, a)); return x ? { ...a, id: x.id, strava: x.strava || a.strava, texte: a.texte || x.texte || '', nom: a.nom === 'Séance' ? x.nom : a.nom } : a; });
   const reste = imp.filter(x => !vues.some(a => commun(a, x))).map(x => ({ ecoule: x.min, statut: 'faite', heureSure: true, source: 'import', ...x })), tout = vues.concat(reste).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.debut - b.debut), coupe = C.decaler(j, -10);
   etat.seances = tout.filter(a => a.date >= coupe); etat.anciennes = tout.filter(a => a.date < coupe && a.date >= C.decaler(j, -90)); etat.puissances = {};
-  etat.muettes = A.muettes.concat(B.muettes).filter(m => m.date >= coupe && !ignorees.has(m.id) && !tout.some(a => a.date === m.date && a.min > 0 && m.debut >= a.debut - 25 && m.debut <= a.debut + Math.max(25, a.min * 0.6)));
+  stubs = A.muettes.concat(B.muettes); const lues = new Set((etat.strava.recentes || []).map(x => x.id)); // ce que Strava envoie à Intervals sans le laisser lire ; relié à Strava, Fuel lit l'original (strava-tel.js)
+  etat.muettes = stubs.filter(m => m.date >= coupe && !lues.has(m.id) && !ignorees.has(m.id) && !tout.some(a => a.date === m.date && a.min > 0 && m.debut >= a.debut - 25 && m.debut <= a.debut + Math.max(25, a.min * 0.6)));
   const Z = etat.strava, im = (importees && importees.muscu) || [], M = vues.concat(reste).filter(a => a.sport === 'muscu' && a.icu && !im.some(x => x.id === a.strava)); Z.series = { ...((importees && importees.series) || {}) };
   Z.muscu = M.map(a => { if (a.force) { const l = lireForce(a.force); if (l.length) Z.series[a.strava] = l; } return { id: a.strava, type: 'WeightTraining', sport: 'muscu', genre: 'Muscu', nom: a.titre || 'Muscu', texte: a.texte, date: a.date, debut: a.debut, sec: a.sec, min: a.min, ecoule: a.ecoule, km: null, kcal: a.kcal, effort: a.ressenti ?? null }; }).concat(im).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.debut - a.debut); Z.total = Z.muscu.length; Z.version++;
   if (brut.calendrier) { const p = lirePlan(brut.calendrier.v); etat.calendrier = p.cal; etat.plan = p.plan; }
   const b = brut.bien ? lireBien(brut.bien.v) : { poids: [], sante: {} }, a = brut.athlete ? lireAthlete(brut.athlete.v, j) : { profil: {}, forme: {}, qui: null }; etat.poids = b.poids; etat.sante = b.sante; etat.profilCoros = { ...((importees && importees.profil) || {}), ...a.profil }; etat.forme = { ...((importees && importees.forme) || {}), ...a.forme, ...(b.vo2max ? { vo2max: b.vo2max } : {}) }; if (a.qui) qui = a.qui;
-  for (const n in brut) etat.lus[n] = brut[n].t; Z.lus = brut.recentes || im.length ? { muscu: brut.recentes ? brut.recentes.t : importees.t } : {}; Z.etat = etat.coros = cle || imp.length ? 'ouvert' : 'absent'; if (!brut.recentes && imp.length) etat.lus.recentes = importees.t;
+  for (const n in brut) etat.lus[n] = brut[n].t; Z.lus = { ...(brut.recentes || im.length ? { muscu: brut.recentes ? brut.recentes.t : importees.t } : {}), ...(Z.lus.recentes ? { recentes: Z.lus.recentes } : {}) }; Z.etat = etat.coros = cle || imp.length ? 'ouvert' : 'absent'; if (!brut.recentes && imp.length) etat.lus.recentes = importees.t;
 }
 async function lireUn(n) {
   const [chemin, champs] = LECTURES[n], j = etat.auj; try {
@@ -156,7 +157,7 @@ D.coros = (e, m) => {
 D.strava = () => ({ ouvrir() {}, relire: () => relire(true), changerJour() {}, refus: () => null });
 Object.assign(SRC, { montre: 'Intervals', muscu: 'Intervals', appli: 'Fuel Intervals', mobile: true, dicter: 'Parler', arreter: 'J\'ai fini',
   lien: id => /^\d+$/.test(id) ? '<a class="btn fin" href="https://www.strava.com/activities/' + id + '" target="_blank" rel="noopener">Voir dans Strava</a>' : /^i\d+$/.test(id) ? '<a class="btn fin" href="https://intervals.icu/activities/' + id + '" target="_blank" rel="noopener">Voir dans Intervals</a>' : '' });
-racine.Intervals = { essayer, relier, delier, relire, totaux, poids, relireTotaux, relireRessentis, activite, deposer, panne, TEXTES, lireActivites, lirePlan, lireAthlete, lireBien, lireForce, commun, relie: () => !!cle, laCle: () => cle || '', qui: () => qui, frais: () => (brut.recentes && brut.recentes.t) || 0,
+racine.Intervals = { essayer, relier, delier, relire, totaux, poids, relireTotaux, relireRessentis, activite, deposer, panne, TEXTES, lireActivites, lirePlan, lireAthlete, lireBien, lireForce, commun, relie: () => !!cle, stubs: () => stubs, ranger: () => { try { assembler(); } catch { /* rien de lu encore */ } }, laCle: () => cle || '', qui: () => qui, frais: () => (brut.recentes && brut.recentes.t) || 0,
   async reprendre(x) { importees = x; if (x) await S.ecrire('divers', 'importees', x); else await S.effacer('divers', 'importees'); assembler(); maj(); }, importees: () => importees,
   async ignorer(id) { ignorees.add(id); await S.ecrire('divers', 'ignorees', [...ignorees].slice(-200)); assembler(); maj(); } };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -10,7 +10,7 @@ const sansId = d => { const x = { ...d }; delete x.id; return x; }, r1 = x => ty
 function historique(etat) {
   const f = s => ({ id: s.id, date: s.date, debut: s.debut, min: r1(s.min), ...(s.ecoule ? { ecoule: r1(s.ecoule) } : {}), ...(s.km ? { km: r1(s.km) } : {}), ...(s.kcal ? { kcal: Math.round(s.kcal) } : {}), sport: s.sport, nom: s.nom, ...(s.strava ? { strava: s.strava } : {}), ...(s.texte && s.sport === 'natation' ? { texte: s.texte } : {}), ...(s.interieur ? { interieur: true } : {}) });
   const coros = [...etat.anciennes, ...etat.seances].filter(s => s.min >= 8).map(f), Z = etat.strava, pris = (a, l) => l.some(s => s.date === a.date && Math.min(s.debut + s.min, a.debut + a.min) - Math.max(s.debut, a.debut) > 0.4 * Math.min(s.min, a.min));
-  const strava = (Z.recentes || []).filter(a => a.min >= 8 && !pris(a, coros)).map(a => f({ ...a, id: 's' + a.id, strava: a.id, nom: a.genre }));
+  const strava = (racine.Donnees && racine.Donnees.SRC.mobile ? [] /* Strava ne permet pas de garder ses données */ : Z.recentes || []).filter(a => a.min >= 8 && !pris(a, coros)).map(a => f({ ...a, id: 's' + a.id, strava: a.id, nom: a.genre }));
   const muscu = (Z.muscu || []).map(a => ({ id: a.id, type: a.type, sport: a.sport, genre: a.genre, nom: a.nom, texte: a.texte, date: a.date, debut: a.debut, sec: a.sec, min: r1(a.min), ecoule: r1(a.ecoule), km: null, kcal: a.kcal, effort: a.effort ?? null })), series = {};
   for (const a of muscu) if (Z.series[a.id] && Z.series[a.id].length) series[a.id] = Z.series[a.id].map(s => ({ nom: s.nom, kg: r1(s.kg), r: s.r, s: s.s, g: s.g || [] }));
   return { seances: coros.concat(strava), muscu, series };

@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="6dc6d6a9">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="version" content="a233b5ce">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://www.strava.com https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Fuel Intervals</title>
 <meta name="description" content="Tes repas et ta muscu, reliés à Intervals.icu. Parle ou prends en photo : l'appli dit si tu manges assez avant, pendant et après l'entraînement.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -449,6 +449,33 @@
   <div class="d-pied"><button class="btn fin" type="button" id="tc-delier" data-a="t-cle-delier" style="justify-self:start" hidden>Délier</button><button class="btn" type="button" id="tc-ok" data-a="t-cle-ok" style="grid-column:2">Coller</button></div>
 </dialog>
 
+<!-- ───────── Relier Strava ───────── -->
+<dialog id="d-strava" aria-labelledby="ts-titre">
+  <div class="d-tete"><h2 id="ts-titre">Relier Strava</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-corps">
+    <p>À faire une seule fois, avec un abonnement Strava. Tes natations restent sur ton téléphone, 7 jours au plus, et ne vont nulle part.</p>
+    <ol class="etapes-i"><li><b class="num">1</b><span>Ouvre la <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">page des clés de Strava</a> et crée une application. Nom : <b>Fuel perso</b>. Pour le site et le domaine, colle ces deux adresses.</span></li></ol>
+    <div class="rang"><button class="btn creux" type="button" data-a="t-strava-site">Copier le site</button><button class="btn creux" type="button" data-a="t-strava-domaine">Copier le domaine</button><button class="btn fin" type="button" id="ts-safari" data-a="t-strava-page" hidden>Ça plante ? Copier la page pour Safari</button></div>
+    <ol class="etapes-i"><li><b class="num">2</b><span>Strava te donne un <b>ID client</b> et un <b>secret client</b>. Mets-les ici.</span></li></ol>
+    <div class="champ"><label for="ts-id">ID client</label><input id="ts-id" inputmode="numeric" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+    <div class="champ"><label for="ts-secret">Secret client</label><input id="ts-secret" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+    <div class="rang"><button class="btn creux" type="button" data-a="t-strava-coller">Coller le secret</button></div>
+    <ol class="etapes-i"><li><b class="num">3</b><span>Touche <b>Autoriser</b>, et laisse les cases cochées chez Strava.</span></li></ol>
+    <p class="info" id="ts-info" role="status"></p>
+    <details id="ts-retour"><summary>Ça n'est pas revenu dans Fuel ?</summary><p style="margin-top:12px">Passe par Safari : colle-y cette adresse, et accepte. La page te donne un code à mettre ici.</p><div class="rang" style="margin-top:10px"><button class="btn creux" type="button" data-a="t-strava-adresse">Copier l'adresse</button></div><div class="champ" style="margin-top:12px"><label for="ts-code">Le code affiché sur l'autre page</label><input id="ts-code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div><div class="rang" style="margin-top:10px"><button class="btn creux" type="button" data-a="t-strava-code">Utiliser ce code</button></div></details>
+  </div>
+  <div class="d-pied"><span></span><button class="btn" type="button" data-a="t-strava-ok" style="grid-column:2">Autoriser</button></div>
+</dialog>
+<dialog id="d-strava-code" aria-labelledby="tk-titre">
+  <div class="d-tete"><h2 id="tk-titre">Strava est d'accord</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-corps">
+    <p>Il reste à le dire à Fuel, sur ton écran d'accueil. Copie ce code. Dans Fuel : <b>Profil</b>, <b>Relier Strava</b>, « Ça n'est pas revenu dans Fuel ? », et colle-le.</p>
+    <div class="champ"><label for="tk-code">Code</label><input id="tk-code" readonly></div>
+    <p class="info" id="tk-info" role="status"></p>
+  </div>
+  <div class="d-pied"><span></span><button class="btn" type="button" data-a="t-strava-copier" style="grid-column:2">Copier le code</button></div>
+</dialog>
+
 <!-- ───────── Photos lues par une IA ───────── -->
 <dialog id="d-ia" aria-labelledby="ti-titre">
   <div class="d-tete"><h2 id="ti-titre">Lire tes photos</h2><button type="button" data-a="t-ia-fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -523,6 +550,7 @@
 <script src="graphes.js"></script>
 <script src="donnees.js"></script>
 <script src="intervals.js"></script>
+<script src="strava-tel.js"></script>
 <script src="ia.js"></script>
 <script src="scan.js"></script>
 <script src="vues.js"></script>

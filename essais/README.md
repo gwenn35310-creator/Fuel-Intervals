@@ -30,6 +30,7 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `moments.cjs` | manger et boire ensemble, rangés avant, pendant et après ; des minimums, jamais « trop » ; les pas et la faim dans la cible ; peu de mots à l'écran |
 | `series.cjs` | séries de natation tapées vite : « 1 SV2 / 1 récup », « S2 », « 3x75/25 », « 1'22/21 », « sur les 100 » |
 | `pendant.cjs` | « Tu as bu ou mangé pendant ? » : oui, non, plusieurs boissons et gels à la fois, la pesée avec, une boisson notée juste après, deux séances à la suite |
+| `strava-lien.cjs` | relier Strava : la demande d'accord et son retour (dans l'appli, ou à côté), les natations et leurs séries, les pannes, l'oubli après 7 jours, et rien qui parte ailleurs |
 | `nageneuve.cjs` | une natation racontée de zéro : 12 phrases, la carte, l'envoi tout seul à Intervals, une seule fois, et pas de double avec Strava |
 | `produits.cjs` | un fichier « mes aliments » repris et reconnu à la voix |
 | `morceaux.cjs` | échauffement et séance enregistrés à part : la question, la voix, les sensations, ce que reçoit Intervals |
