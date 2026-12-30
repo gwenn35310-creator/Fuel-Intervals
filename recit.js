@@ -113,17 +113,19 @@ function creer(o) {
   /* « Au dîner, » posé par la page et resté seul : rien n'a encore été dit. */
   const amorce = t => /^(?:hier, )?(?:au (?:petit-déjeuner|déjeuner|goûter|dîner)|en collation|pendant (?:le vélo|la course|la natation|la muscu|l'elliptique|la séance)),?$/i.test(t.trim());
   /* Téléphone, et rien d'écrit : le bouton colle ce qui a été copié (une séance que Claude a lue dans Strava, par exemple), puis l'envoie. Jamais une clé : ce qui n'est pas compris finit dans la boîte à retours. */
+  const estCle = t => /^\S{12,}$/.test(t) && /\d/.test(t) && /[a-z]/i.test(t), PAS_CLE = 'Ce que tu as copié est une clé, pas un repas ni une séance. Copie d\'abord le bon texte, puis reviens toucher « Coller ».';
   const aColler = () => !!(D.SRC.mobile && navigator.clipboard && navigator.clipboard.readText) && !stop && !photos.length && !cliches.length && !(dictee && dictee.active()) && !$('dr-texte').value.trim();
   const rEnvoyer = () => { const c = aColler(); $('dr-envoyer').textContent = stop ? 'Arrêter' : c ? 'Coller' : 'Envoyer'; $('dr-envoyer').className = 'btn' + (stop || c ? ' creux' : ''); };
   async function coller() {
     let t; try { t = (await navigator.clipboard.readText()).trim().slice(0, 4000); } catch { info('Appuie longuement dans le champ, puis choisis Coller.'); $('dr-texte').focus(); return false; }
-    if (!t || (t.length >= 12 && !/\s/.test(t))) { info(t ? 'Ça ressemble à une clé : je ne la colle pas ici.' : 'Rien à coller. Copie d\'abord ton texte.'); return false; }
+    if (!t || estCle(t)) { info(t ? PAS_CLE : 'Rien à coller. Copie d\'abord ton texte.'); return false; }
     E().texte = dit = t; $('dr-texte').value = t; return true;
   }
   async function envoyer() {
     if (aColler() && !await coller()) return;
     if (cliches.length && !stop) return avecPhotos();
     if (stop) { stop.abort(); return; } if (!alim.pret) { info('Un instant, je lis.'); await Promise.race([alim.completer().catch(() => {}), new Promise(ok => setTimeout(ok, 2500))]); message = ''; } const e = E(); if (!e) return; const t = amorce(e.texte) ? '' : e.texte.trim(); if (dictee && dictee.active()) dictee.stop();
+    if (estCle(t)) { e.texte = dit = ''; $('dr-texte').value = ''; info(PAS_CLE); return; } // collée à la main dans le champ : elle n'y reste pas
     if (!t && !photos.length) { info('Dis ce que tu as mangé, même en vrac.'); $('dr-texte').focus(); return; }
     if (t && !photos.length) { if (quantifier(t)) return; const p = laPhoto() && propos(t); if (p && preciser(p, t)) return; }
     const r = t ? J.lire(S.petitsNoms(t, etat.mesProduits), { H: minutes(), seances: seances(), poids: K().q.poids }) : { repas: [], ressentis: [], nages: [], eau: null, sur: false }, peut = claude && claude.texte, sur = r.sur && !photos.length, pese = [peser(r.pesees), noterNage(r.natation)].some(Boolean);
