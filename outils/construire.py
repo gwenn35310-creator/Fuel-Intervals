@@ -59,6 +59,15 @@ BAS = f'''<div class="voixphoto-bas"><button type="button" data-a="t-parler" ari
 FENETRES = f'''<input type="file" id="t-camera" accept="image/*" capture="environment" hidden>
 
 <!-- ───────── Relier Intervals ───────── -->
+<dialog id="d-acces" aria-labelledby="tl-titre">
+  <div class="d-tete"><h2 id="tl-titre">Relier Claude</h2><button type="button" data-a="fermer" aria-label="Fermer">{CROIX}</button></div>
+  <div class="d-corps">
+    <p>Claude pourra ranger dans Intervals une séance écrite dans Strava. Dans son formulaire sécurisé, colle ces deux valeurs :</p>
+    <ol class="etapes-i"><li><b class="num">1</b><span>Dans la première case, l'identifiant.<br><button class="btn" type="button" data-a="t-acces-id">Copier l'identifiant</button></span></li><li><b class="num">2</b><span>Dans la deuxième, ta clé.<br><button class="btn" type="button" data-a="t-acces-cle">Copier ma clé</button></span></li></ol>
+    <p class="info" id="tl-info" role="status"></p>
+  </div>
+</dialog>
+
 <dialog id="d-cle" aria-labelledby="tc-titre">
   <div class="d-tete"><h2 id="tc-titre">Relier Intervals</h2><button type="button" data-a="fermer" aria-label="Fermer">{CROIX}</button></div>
   <div class="d-corps">

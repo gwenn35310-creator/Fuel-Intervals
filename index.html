@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="937b1c44">
+<meta name="version" content="bcd45447">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Fuel Intervals</title>
 <meta name="description" content="Tes repas et ta muscu, reliés à Intervals.icu. Parle ou prends en photo : l'appli dit si tu manges assez avant, pendant et après l'entraînement.">
@@ -425,6 +425,15 @@
 <input type="file" id="t-camera" accept="image/*" capture="environment" hidden>
 
 <!-- ───────── Relier Intervals ───────── -->
+<dialog id="d-acces" aria-labelledby="tl-titre">
+  <div class="d-tete"><h2 id="tl-titre">Relier Claude</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-corps">
+    <p>Claude pourra ranger dans Intervals une séance écrite dans Strava. Dans son formulaire sécurisé, colle ces deux valeurs :</p>
+    <ol class="etapes-i"><li><b class="num">1</b><span>Dans la première case, l'identifiant.<br><button class="btn" type="button" data-a="t-acces-id">Copier l'identifiant</button></span></li><li><b class="num">2</b><span>Dans la deuxième, ta clé.<br><button class="btn" type="button" data-a="t-acces-cle">Copier ma clé</button></span></li></ol>
+    <p class="info" id="tl-info" role="status"></p>
+  </div>
+</dialog>
+
 <dialog id="d-cle" aria-labelledby="tc-titre">
   <div class="d-tete"><h2 id="tc-titre">Relier Intervals</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="d-corps">

@@ -39,7 +39,7 @@ Il tape ses natations dans Strava, et Strava interdit à Intervals de les transm
 3. Écris la fiche hors du dépôt, puis `node outils/seance.cjs fiche.json`. Il montre ce qu'il a compris, et refuse si les mètres ne tombent pas juste.
 4. `--envoyer` l'envoie, sans doubler celle qui y est déjà, puis relit ce qu'Intervals a gardé. Dis-le-lui en une phrase. Ne publie rien ailleurs.
 
-La clé est un secret réseau de l'environnement « Fuel Intervals » pour `intervals.icu` : identifiant `API_KEY`, mot de passe la clé. `node outils/seance.cjs --essai` dit si elle marche. Sinon, passe par le formulaire sécurisé (`request_credential`), jamais par la conversation. Au 30 décembre, l'envoi n'a été vérifié que contre un faux Intervals.
+La clé est un secret réseau de l'environnement « Fuel Intervals » pour `intervals.icu` : identifiant `API_KEY`, mot de passe la clé. `node outils/seance.cjs --essai` dit si elle marche. Sinon, passe par le formulaire sécurisé (`request_credential`), jamais par la conversation. Dans Fuel, Profil, « Relier Claude » copie les deux valeurs exactes à y coller. Au 30 décembre, l'envoi n'a été vérifié que contre un faux Intervals.
 
 ## Comment la lancer
 ```bash

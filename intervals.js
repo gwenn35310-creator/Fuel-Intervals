@@ -156,7 +156,7 @@ D.coros = (e, m) => {
 D.strava = () => ({ ouvrir() {}, relire: () => relire(true), changerJour() {}, refus: () => null });
 Object.assign(SRC, { montre: 'Intervals', muscu: 'Intervals', appli: 'Fuel Intervals', mobile: true, dicter: 'Parler', arreter: 'J\'ai fini',
   lien: id => /^\d+$/.test(id) ? '<a class="btn fin" href="https://www.strava.com/activities/' + id + '" target="_blank" rel="noopener">Voir dans Strava</a>' : /^i\d+$/.test(id) ? '<a class="btn fin" href="https://intervals.icu/activities/' + id + '" target="_blank" rel="noopener">Voir dans Intervals</a>' : '' });
-racine.Intervals = { essayer, relier, delier, relire, totaux, poids, relireTotaux, relireRessentis, activite, deposer, panne, TEXTES, lireActivites, lirePlan, lireAthlete, lireBien, lireForce, commun, relie: () => !!cle, qui: () => qui, frais: () => (brut.recentes && brut.recentes.t) || 0,
+racine.Intervals = { essayer, relier, delier, relire, totaux, poids, relireTotaux, relireRessentis, activite, deposer, panne, TEXTES, lireActivites, lirePlan, lireAthlete, lireBien, lireForce, commun, relie: () => !!cle, laCle: () => cle || '', qui: () => qui, frais: () => (brut.recentes && brut.recentes.t) || 0,
   async reprendre(x) { importees = x; if (x) await S.ecrire('divers', 'importees', x); else await S.effacer('divers', 'importees'); assembler(); maj(); }, importees: () => importees,
   async ignorer(id) { ignorees.add(id); await S.ecrire('divers', 'ignorees', [...ignorees].slice(-200)); assembler(); maj(); } };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
