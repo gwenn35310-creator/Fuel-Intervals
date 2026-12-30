@@ -36,7 +36,7 @@ function creer(e) {
   const mois = +e.auj.slice(5, 7); auto.meteo = mois <= 2 || mois === 12 ? 'froid' : mois >= 6 && mois <= 8 ? 'chaud' : 'doux'; // saisons françaises, modifiable dans le profil
   const q = M.profil({ ...auto, ...R, ...(frais ? { poids: auto.poids } : {}) });
   /* Ses pesées autour d'une séance corrigent la sueur prévue des suivantes. */
-  const mesures = () => une('mesures', () => Object.values(e.ajust || {}).concat(e.manuelles || []).filter(x => x.pesee && x.pesee.ratio > 0).map(x => ({ date: x.date, chaleur: !!x.chaleur, ...x.pesee })).sort((a, b) => a.date < b.date ? 1 : -1)); q.sueurDe = s => PE.correction(mesures(), s.chaleur);
+  const mesures = () => une('mesures', () => Object.values(e.ajust || {}).concat(e.manuelles || []).filter(x => x.pesee && x.pesee.ratio > 0).map(x => ({ date: x.date, chaleur: !!x.chaleur, ...x.pesee })).sort((a, b) => a.date < b.date ? 1 : -1)); q.sueurDe = s => PE.correction(mesures(), s.chaleur, s.sport === 'natation');
   const auChaud = s => PE.CHAUD.test([s.titre, s.nom, s.texte].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
   const H = { ...HORAIRES, ...(R.horaires || {}) }, lever = Math.min(H.petitdej - 15, R.lever || 1440);
   const mien = id => { const p = (e.mesProduits || []).find(p => p.id === id); return p && (p.par === 'unite' || p.portion) ? { n: p.nom, G: Math.round(p.par === 'unite' ? p.G : p.G * p.portion / 100), eau: p.eau } : null; };
@@ -71,7 +71,7 @@ function creer(e) {
     const passe = date < e.auj, auj = date === e.auj;
     /* Une séance racontée ici, puis revenue d'Intervals : c'est la même, et ce qui en a été dit la suit. */
     const ecrites = (e.manuelles || []).filter(m => m.date === date), revenue = m => e.seances.some(s => s.icu && s.date === date && s.sport === m.sport && Math.abs(s.debut - m.debut) <= 30), dite = s => s.icu && ecrites.find(m => m.sport === s.sport && Math.abs(s.debut - m.debut) <= 30) || {};
-    const regler = s => { const a = aj(s.id), b = s.prevue ? { ...dite(s), ...aj(s.prevue.id) } : dite(s); return decrire({ ...s, debut: a.debut ?? s.debut, min: a.min ?? s.min, dureeDite: a.min != null, km: a.km ?? s.km, kcal: a.kcal ?? s.kcal, ajeun: !!(a.ajeun ?? s.ajeun), confort: a.confort, ressenti: a.ressenti ?? b.ressenti ?? s.ressenti ?? null, sensation: a.sensation ?? b.sensation ?? s.sensation ?? null, role: roleDe(s) || null, pesee: a.pesee || b.pesee ? { ...b.pesee, ...a.pesee } : null, chaleur: a.chaleur ?? b.chaleur ?? auChaud(s), nage: a.nage ?? b.nage ?? s.nage ?? null, heureSure: s.heureSure || a.debut != null }); }; // ce qui a été dit d'une séance prévue suit la séance faite
+    const regler = s => { const a = aj(s.id), b = s.prevue ? { ...dite(s), ...aj(s.prevue.id) } : dite(s); return decrire({ ...s, debut: a.debut ?? s.debut, min: a.min ?? s.min, dureeDite: a.min != null, km: a.km ?? s.km, kcal: a.kcal ?? s.kcal, ajeun: !!(a.ajeun ?? s.ajeun), confort: a.confort, ressenti: a.ressenti ?? b.ressenti ?? s.ressenti ?? null, sensation: a.sensation ?? b.sensation ?? s.sensation ?? null, role: roleDe(s) || null, pesee: a.pesee || b.pesee ? { ...b.pesee, ...a.pesee } : null, chaleur: a.chaleur ?? b.chaleur ?? auChaud(s), rienPris: !!(a.rienPris ?? b.rienPris ?? s.rienPris), nage: a.nage ?? b.nage ?? s.nage ?? null, heureSure: s.heureSure || a.debut != null }); }; // ce qui a été dit d'une séance prévue suit la séance faite
     const toi = ecrites.filter(m => !revenue(m)).map(m => regler({ ...m, source: 'toi', heureSure: true, blocs: m.segments ? m.segments.filter(x => x.p).map(x => ({ min: x.min, p: x.p * (x.sport === 'natation' ? M.K.VO2_NAGE : 1) })) : null, statut: passe || (auj && m.debut + m.min <= e.now) ? 'faite' : 'prevue' }));
     const coros = e.seances.filter(s => s.date === date && s.min >= 8 && aj(s.id).statut !== 'pasfaite' && !(s.source === 'import' && (e.manuelles || []).some(m => m.date === date && m.sport === s.sport && Math.abs(m.debut - s.debut) <= 90))).map(s => ({ ...s, ...((e.puissances || {})[s.label]) }));
     /* Strava ajoute ce que Coros n'a pas, la natation surtout. Même moment : c'est la même séance. */
@@ -95,7 +95,7 @@ function creer(e) {
     }
     const base = [...faites, ...toi];
     const eau = C.placer(nages, base, hab.heures, {}, 0).map(s => s.statut === 'faite' ? s : { ...s, statut: auj && s.debut + s.min < e.now ? 'aconfirmer' : 'prevue' });
-    const terre = C.placer(reste, [...base, ...eau], hab.heures, {}, auj ? e.now + 45 : 0).filter(s => s.heureSure || s.debut + s.min <= 1365 || (ecartees.push({ ...s, statut: 'absente' }), false));
+    const terre = C.placer(reste, [...base, ...eau], hab.heures, {}, auj ? e.now + 45 : 0).filter(s => s.heureSure || s.debut + s.min <= 1365 || (ecartees.push({ ...s, statut: 'absente' }), false)).map(s => auj && s.heureSure && aj(s.id).debut == null && aj(s.id).statut !== 'prevue' && s.debut + s.min + 60 < e.now ? { ...s, statut: 'aconfirmer' } : s); // son heure est passée d'une heure, et la montre n'a rien envoyé : on demande
     const liste = [...base, ...eau, ...terre].sort((x, y) => x.debut - y.debut).map(s => ({ ...s, fin: s.debut + s.min }));
     const auPlan = {}; for (const p of prevues) if (p.date === date) auPlan[p.sport] = (auPlan[p.sport] || 0) + 1;
     return { liste, ecartees, doubles: racine.Roles.groupes(liste, auPlan) };
@@ -104,7 +104,7 @@ function creer(e) {
   /* ───── Repas notés ───── */
   const repasDe = date => une('r' + date, () => (e.repas || []).filter(r => r.date === date).map(r => ({ ...r, t: enMin(r.hm) ?? 720, tot: M.total(r.items || []) })).sort((a, b) => a.t - b.t));
   const complet = date => !!(e.jours && e.jours[date] && e.jours[date].complet);
-  const pendantDe = (date, s) => { const l = repasDe(date).filter(r => r.type === 'pendant' && (r.seance === s.id || (!seancesDe(date).liste.some(x => x.id === r.seance) && r.t >= s.debut - 20 && r.t <= s.fin + 10))); return l.length ? { repas: l, tot: M.total(l.flatMap(r => r.items || [])) } : null; };
+  const pendantDe = (date, s) => { const l = repasDe(date).filter(r => r.type === 'pendant' && (r.seance === s.id || (!seancesDe(date).liste.some(x => x.id === r.seance) && r.t >= s.debut - 20 && r.t <= s.fin + 10))); return l.length ? { repas: l, tot: M.total(l.flatMap(r => r.items || [])) } : s.rienPris ? { repas: [], tot: M.total([]), rien: true } : null; }; // « rien pris » est une réponse, pas un oubli
 
   /* ───── Analyse des séances ───── */
   const planDe = s => s.course ? une('q' + s.id, () => M.planCourse(q, s.segments && s.segments.length ? s.segments : [{ sport: s.sport, min: s.min, p: 0.8 }], s)) : null;
@@ -186,7 +186,7 @@ function creer(e) {
 
       const lu = s.luPendant, cp = s.pendant, vP = M.verdict(lu ? lu.tot.G : 0, cp.g, { tol: 8 });
       const pendant = { cible: cp.g, gh: cp.gh, ideal: cp.idealGh, limite: cp.limite, eau: cp.eau, mlh: cp.mlh, sodiumH: cp.sodiumH, selUtile: cp.selUtile, melange: melange(cp.gh, s.sport), regle: cp.regle, enchaine: !!cp.enchaine, mange: lu ? Math.round(lu.tot.G) : 0, bu: buDe(lu ? lu.repas : []), repas: lu ? lu.repas : [], l: lu ? lu.repas : [], fort: !!lu && lu.tot.G > 1.5 * (q.tolerance || 60) * Math.max(1, s.min / 60), manque: Math.max(0, Math.round(cp.g - (lu ? lu.tot.G : 0))),
-        plan: s.course ? planTexte(planDe(s)) : M.planPendant(cp.g, s.min, cp.eau, { ...choix, sport: s.sport }), etat: cp.g < 10 && !lu ? 'rien' : lu ? vP.etat : s.ajeun ? 'jeun' : t < s.fin ? 'avenir' : fini ? 'manque' : 'vide' };
+        plan: s.course ? planTexte(planDe(s)) : M.planPendant(cp.g, s.min, cp.eau, { ...choix, sport: s.sport }), etat: lu && lu.rien ? 'aucun' : cp.g < 10 && !lu ? 'rien' : lu ? vP.etat : s.ajeun ? 'jeun' : t < s.fin ? 'avenir' : fini ? 'manque' : 'vide' };
 
       const cR = M.apresBloc(s === queue ? bloc : [s], q, { intra: somme(bloc, x => x.intra), minutesAvantSuivante: court, gluSuivante: blocs[nb + 1] ? somme(blocs[nb + 1], x => x.a.glu) : 0 });
       const apresL = manges.filter(r => r.t >= s.fin - 5 && r.t <= cR.a + 10 && (!suiv || r.t < suiv.debut)), gR = somme(apresL, r => r.tot.G), pR = somme(apresL, r => r.tot.P);
@@ -198,7 +198,7 @@ function creer(e) {
     /* Un seul avant, pendant, après par suite de séances : ce qui a été mangé et bu, et s'il en manque. */
     const moments = blocs.map(b => {
       const l = b.map(s => seances.find(x => x.id === s.id)), fin = l[l.length - 1].fin, P = l.map(s => s.pendant), cible = somme(P, p => p.cible), mange = somme(P, p => p.mange), pris = P.flatMap(p => p.l), v = M.verdict(mange, cible, { tol: 8 }).etat;
-      const etat = pris.length ? (v !== 'ok' && t < fin ? 'encours' : v) : cible < 10 ? 'rien' : l.every(s => s.ajeun) ? 'jeun' : t < fin ? 'avenir' : fini ? 'manque' : 'vide';
+      const etat = pris.length ? (v !== 'ok' && t < fin ? 'encours' : v) : l.every(s => s.luPendant && s.luPendant.rien) ? 'aucun' : cible < 10 ? 'rien' : l.every(s => s.ajeun) ? 'jeun' : t < fin ? 'avenir' : fini ? 'manque' : 'vide';
       return { ids: l.map(s => s.id), l, avant: l[0].avant, apres: l[l.length - 1].apres, pendant: { cible, mange, bu: somme(P, p => p.bu), l: pris, etat, manque: Math.max(0, cible - mange), eau: somme(P, p => p.eau), fort: P.some(p => p.fort), enchaine: P.some(p => p.enchaine) } };
     });
 

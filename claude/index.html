@@ -359,6 +359,11 @@
 </dialog>
 
 <!-- ───────── Natation ───────── -->
+<dialog id="d-pendant" aria-labelledby="pd-titre">
+  <div class="d-tete"><h2 id="pd-titre">Pendant</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <form class="d-corps" id="fpd" autocomplete="off"><div id="pd-corps"></div></form>
+  <div class="d-pied"><div><span class="nb" id="pd-total"></span><p id="pd-reste"></p></div><button class="btn" type="submit" form="fpd">Enregistrer</button></div>
+</dialog>
 <dialog id="d-poids" aria-labelledby="dp-titre">
   <div class="d-tete"><h2 id="dp-titre">Ton poids</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <form class="d-corps" id="fpo" autocomplete="off"><div id="dp-corps"></div></form>
@@ -432,6 +437,7 @@
 <script src="noter.js"></script>
 <script src="nage-app.js"></script>
 <script src="pesees-app.js"></script>
+<script src="pendant.js"></script>
 <script src="transfert.js"></script>
 <script src="recit.js"></script>
 <script src="app.js"></script>

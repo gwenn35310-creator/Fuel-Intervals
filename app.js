@@ -38,7 +38,7 @@ function rendre() {
   if (VUES[ui.vue]) ui.part = VUES[ui.vue]; for (const a of document.querySelectorAll('[data-p]')) a.hidden = a.dataset.p !== ui.part; for (const a of document.querySelectorAll('[data-part]')) a.setAttribute('aria-current', a.dataset.part === ui.part);
   for (const a of document.querySelectorAll('.nav-haut a, .nav-bas a')) a.getAttribute('href') === '#' + ui.vue ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   etatCoros(); ({ jour: rJour, semaine: rSemaine, course: rCourse, profil: rProfil, methode: rMethode, ...MA.vues })[ui.vue]();
-  if (ui.feuille) N.rTotal(); if ($('d-recit').open) RE.rendre();
+  if (ui.feuille) N.rTotal(); if ($('d-recit').open) RE.rendre(); if ($('d-pendant').open) PD.rendre();
   if (reprise) reprendreSeance();
   if (ou && !document.contains(tenu)) { const e = document.querySelector(ou); if (e) e.focus({ preventScroll: true }); }
 }
@@ -151,7 +151,8 @@ const N = Noter.creer({ $, etat, ui: () => ui, alim, habitudes: HA, oeil: OE, le
 const RE = Recit.creer({ $, etat, ui: () => ui, alim, fiche: g => N.fiche.ouvrir(g), habitudes: HA, oeil: OE, lecteur, K: () => K, ecrire, completer: (...a) => completer(...a), noterJour: (...a) => noterJour(...a), pesees: () => PA, regler: (k, v) => regler(k, v), bulle, idNeuf, nu: d => nu(d), stock, fermer: () => fermer(), local: (k, v) => v === undefined ? lireLocal(k) : ecrireLocal(k, v) });
 const NA = NageApp.creer({ $, etat, ui: () => ui, lecteur, K: () => K, ecrire, bulle, copier, nu: d => nu(d), stock, fermer: () => fermer(), regler: (k, v) => regler(k, v), demander, rendre: () => rendre() });
 const PA = PeseesApp.creer({ $, etat, ui: () => ui, K: () => K, noterJour: (...a) => noterJour(...a), completer: (...a) => completer(...a), bulle, fermer: () => fermer(), boissons: d => miennes(d) });
-function fermer() { ui.feuille = false; N.arreter(); NA.arreter(); RE.arreter(); MA.arreter(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); }
+const PD = Pendant.creer({ $, etat, ui: () => ui, K: () => K, alim, ecrire, completer: (...a) => completer(...a), bulle, fermer: () => fermer(), idNeuf, nu: d => nu(d), boissons: d => miennes(d), pesees: () => PA, noter: p => ouvrir(p) });
+function fermer() { ui.feuille = false; PD.arreter(); N.arreter(); NA.arreter(); RE.arreter(); MA.arreter(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); }
 
 /* ───────── Séances ───────── */
 let enSeance = null;
@@ -273,25 +274,25 @@ const A = {
   'course-repas': () => { ui.course.rang++; rendre(); }, 'copier-course': () => copier($('c-plan').innerText.replace(/\n?(Autre idée|Ajouter à ma semaine|Copier le plan)\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim(), 'Plan copié'),
   'inscrire-course': async () => { const c = ui.course, id = 'm-course-' + c.date, a = etat.reglagesSeances.find(x => x.id === id), tot = c.segments.reduce((s, x) => s + x.min, 0), sports = [...new Set(c.segments.map(s => s.sport))];
     const d = { genre: 'manuelle', course: true, modele: c.modele, date: c.date, nom: c.modele === 'libre' ? 'Course' : V.FORMATS[c.modele][0], sport: sports.length > 1 ? (sports.includes('velo') ? 'velo' : 'course') : sports[0], debut: enMin(c.depart) ?? 600, min: tot, segments: c.segments.map(s => ({ ...s })), meteo: c.meteo, effort: 'dur' }; if (await ecrire('seances', id, d)) bulle('Course ajoutée le ' + V.jourCourt(c.date).replace(/\.$/, '') + ' : tes cibles de la veille montent', () => ecrire('seances', id, a ? nu(a) : null)); },
-...N.actions, ...NA.actions, ...RE.actions, ...MA.actions, ...(T.actions || {}), 'un-repas': () => { fermer(); ouvrir(); }
+...N.actions, ...PD.actions, ...NA.actions, ...RE.actions, ...MA.actions, ...(T.actions || {}), 'un-repas': () => { fermer(); ouvrir(); }
 };
 
 /* ───────── Écouteurs ───────── */
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b && !b.disabled && b.type !== 'checkbox' && A[b.dataset.a]) A[b.dataset.a](b); });
 document.addEventListener('change', ev => {
-  const e = ev.target; if (e.dataset.a === 'complet') return A.complet(e); if (e.dataset.c) return MA.saisir(e.dataset.c, e.value); if (N.changer(e) || NA.changer(e) || RE.changer(e)) return;
+  const e = ev.target; if (e.dataset.a === 'complet') return A.complet(e); if (e.dataset.c) return MA.saisir(e.dataset.c, e.value); if (N.changer(e) || PD.changer(e) || NA.changer(e) || RE.changer(e)) return;
   if (e.dataset.r) { let v = e.value; const b = BORNES[e.dataset.r]; if (b) { v = nombre(v); if (v !== '') v = M.borne(v, b[0], b[1]); if (e.dataset.r === 'tolerance' && v === 60) v = 60; } regler(e.dataset.r, v); }
   if (e.dataset.h) { const m = enMin(e.value); if (m != null) e.dataset.h === 'lever' ? regler('lever', m) : regler('horaires', { ...(etat.reglages.horaires || {}), [e.dataset.h]: m }); }
   if (e.id === 'c-modele') { ui.course.modele = e.value; if (e.value !== 'libre') ui.course.segments = V.parties(e.value, K.q); e.blur(); rendre(); } if (e.id === 'c-depart') { ui.course.depart = e.value || '10:00'; rendre(); } if (e.id === 'c-meteo') { ui.course.meteo = e.value; rendre(); } if (e.id === 'c-date') { ui.course.date = e.value; rendre(); }
   if (e.dataset.seg) { const s = ui.course.segments[+e.dataset.seg], k = e.dataset.k; if (k === 'min') s.min = M.borne(Math.round(nombre(e.value) || s.min), 1, 1440); else s[k] = k === 'p' ? +e.value : e.value; if (k !== 'p') ui.course.modele = ui.course.modele === 'libre' || k === 'sport' ? 'libre' : ui.course.modele; rendre(); }
 });
 document.addEventListener('input', ev => {
-  const e = ev.target; if (N.taper(e) || NA.taper(e) || RE.taper(e) || MA.taper(e)) return; if (e.id === 'me-cherche') MA.filtrer(e.value); if (e.id === 'p-tolerance') $('o-tolerance').textContent = e.value + ' g/h';
+  const e = ev.target; if (N.taper(e) || PD.taper(e) || NA.taper(e) || RE.taper(e) || MA.taper(e)) return; if (e.id === 'me-cherche') MA.filtrer(e.value); if (e.id === 'p-tolerance') $('o-tolerance').textContent = e.value + ' g/h';
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'eau-total') { ev.preventDefault(); A['eau-ok'](); } });
-$('fs').addEventListener('submit', validerSeance); $('fpo').addEventListener('submit', ev => { ev.preventDefault(); PA.enregistrer(); }); for (const t of ['input', 'change']) $('fpo').addEventListener(t, () => PA.calculer()); for (const t of ['pointerdown', 'pointermove']) $('s-poids').addEventListener(t, PeseesApp.montrer);
+$('fs').addEventListener('submit', validerSeance); $('fpd').addEventListener('submit', ev => { ev.preventDefault(); PD.enregistrer(); }); $('fpo').addEventListener('submit', ev => { ev.preventDefault(); PA.enregistrer(); }); for (const t of ['input', 'change']) $('fpo').addEventListener(t, () => PA.calculer()); for (const t of ['pointerdown', 'pointermove']) $('s-poids').addEventListener(t, PeseesApp.montrer);
 $('fp').addEventListener('submit', N.fiche.valider);
-for (const d of document.querySelectorAll('dialog')) { d.addEventListener('close', () => { if (d.id === 'feuille') ui.feuille = false; if (d.id === 'd-muscu') { MA.arreter(); ui.m.corr = null; } if (d.id === 'd-nage') NA.arreter(); if (d.id === 'd-recit') RE.arreter(); }); d.addEventListener('click', ev => { if (ev.target === d) d.id === 'd-produit' ? N.actions['produit-fermer']() : ['d-retours', 'd-ia', 'd-cle', 'd-photo'].includes(d.id) ? d.close() : fermer(); }); }
+for (const d of document.querySelectorAll('dialog')) { d.addEventListener('close', () => { if (d.id === 'feuille') ui.feuille = false; if (d.id === 'd-muscu') { MA.arreter(); ui.m.corr = null; } if (d.id === 'd-nage') NA.arreter(); if (d.id === 'd-pendant') PD.arreter(); if (d.id === 'd-recit') RE.arreter(); }); d.addEventListener('click', ev => { if (ev.target === d) d.id === 'd-produit' ? N.actions['produit-fermer']() : ['d-retours', 'd-ia', 'd-cle', 'd-photo'].includes(d.id) ? d.close() : fermer(); }); }
 document.addEventListener('toggle', ev => { const k = ev.target.dataset && ev.target.dataset.pli; if (k && document.contains(ev.target)) plis[ev.target.open ? 'add' : 'delete'](ui.date + k); }, true); // une explication ouverte le reste quand la page se met à jour
 $('m-produits').addEventListener('toggle', ev => { if (ev.target.open && etat.produits.length) $('m-produits-table').innerHTML = V.tableProduits(etat.produits); });
 $('cuve').querySelector('details').addEventListener('toggle', ev => { if (ev.target.open) $('cuve-table').innerHTML = Graphes.tableCuve(K.reservoir(ui.date), K.jour(ui.date)); });
