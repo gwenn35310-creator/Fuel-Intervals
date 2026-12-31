@@ -5,6 +5,7 @@
 const { esc, picto } = racine.Graphes, X = racine.Exos, E = X.EXOS, M = racine.Muscu, V = racine.Vues, C = racine.Coros, { nb, duree, jourCourt, maj, icone } = V;
 const jourDe = j => { const [a, m, d] = j.split('-').map(Number); return new Date(a, m - 1, d); };
 const jourMois = j => jourDe(j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }), court = j => jourDe(j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const croix = '<svg class="picto" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const s_ = (n, mot, p) => n + ' ' + (n > 1 ? p || mot + 's' : mot), min = t => t.charAt(0).toLowerCase() + t.slice(1), r1 = x => Math.round(x * 10) / 10;
 const kilos = (v, duo) => duo ? '2 × ' + nb(v / 2, 1) + ' kg' : nb(v, 1) + ' kg';
 const FOCUS = { bas: 'Bas du corps', haut: 'Haut du corps', mixte: 'Mixte' }, PARTIES = { explo: 'Explosif', force: 'Force', acc: 'Accessoires', prev: 'Prévention', prep: 'Préparation' }, CAT = [['bas', 'Jambes'], ['haut', 'Haut du corps'], ['explo', 'Explosif'], ['tronc', 'Tronc']];
@@ -34,8 +35,8 @@ const reperes = K => '<ul class="reperes">' + K.piliers().map(P => { const n = M
 
 function conseil(x) { // une ligne : quoi faire, avec la charge et d'où elle sort
   if (!x) return ''; const a = x.avant, vu = a ? 'le ' + court(a.date) + ' : ' + (a.s && !a.kg ? duree2(a.s) : a.nHaut + ' × ' + a.r + (a.kg ? ' à ' + kilos(a.kg, a.duo || x.duo) : '')) : '';
-  const p = { monte: 'Tu as tenu ' + vu.replace(' : ', ' ') + ' : monte.', reps: 'Même charge que ' + vu + '. Gagne une répétition.', pareil: 'Même charge que ' + vu + '.', estime: 'Calculé sur ton maximum estimé.', reprise: 'Reprise en douceur, dernière fois ' + vu + '.', chercher: '', nouveau: 'Nouveau pour toi : commence bas et peu.', duree: 'Un peu plus que la dernière fois.', pdc: '' }[x.pourquoi] || '';
-  return { titre: x.nom, dose: x.series + ' × ' + (x.s ? x.s + ' s' : x.reps[0] + ' à ' + x.reps[1]) + (x.uni ? ' par côté' : ''), charge: x.kg ? kilos(x.kg, x.duo) : '', raison: p };
+  const p = { monte: 'Tu as tenu ' + vu.replace(' : ', ' ') + ' : monte.', reps: maj(vu) + '. Gagne une répétition.', vite: maj(vu) + '. Même charge, plus vite.', pareil: 'Même charge que ' + vu + '.', estime: 'Calculé sur ton maximum estimé.', reprise: 'Reprise en douceur, dernière fois ' + vu + '.', chercher: '', nouveau: 'Nouveau pour toi : commence bas et peu.', duree: 'Un peu plus que la dernière fois.', pdc: '' }[x.pourquoi] || '';
+  return { titre: x.nom, dose: x.series + ' × ' + (x.s ? x.s + ' s' : [...new Set(x.reps)].join(' à ')) + (x.uni ? ' par côté' : ''), charge: x.kg ? kilos(x.kg, x.duo) : '', raison: p };
 }
 function pistes(K) {
   const l = K.priorites(); if (!l.length) return '<p class="doux">Rien ne manque sur 4 semaines. Garde ce rythme.</p>';
@@ -74,16 +75,16 @@ function mini(l) { // petite courbe des charges, sans axe : la valeur est écrit
 }
 
 /* ───────── Prochaine séance ───────── */
-/* o.pret : les exercices écrits dans le plan. Sinon, une proposition tirée du bilan. */
+/* o.pret : les exercices écrits dans le plan. Sinon o.P, une proposition tirée du bilan, où chaque exercice se retire d'une touche. */
 function prochaine(K, o) {
-  const pl = o.plan, pret = o.pret, f = o.focus || (pl && K.focusDe(pl.nom)) || K.focusConseille(), P = pret ? null : K.prochaine(f), c = o.consignes; let part = '';
+  const pl = o.plan, pret = o.pret, P = o.P, f = P.focus, c = o.consignes; let part = '';
   const jour = pl ? (pl.date === K.auj ? 'Aujourd\'hui' : pl.date === C.decaler(K.auj, 1) ? 'Demain' : maj(jourCourt(pl.date))) + (pl.debut > 0 ? ' à ' + racine.Calcul.heure(pl.debut) : '') + ', ' + duree(pl.min) + '.' : '', titre = p => { const x = part !== p ? '<li class="part">' + p + '</li>' : ''; part = p; return x; };
   return '<h2>' + (pl ? esc(pl.nom) : 'Une idée pour ta prochaine séance') + '</h2>' + (pl ? '<p>' + jour + (pret ? '' : ' Ton plan ne dit pas quels exercices : en voici, d\'après ton bilan.') + '</p>' : '') +
     (c.phrases.length ? '<div class="alerte"><p><b>Ton plan passe d\'abord.</b> ' + c.phrases.map(t => '« ' + esc(t) + ' »').join(' ') + '</p></div>' : '') +
     (o.zones.length && !pret ? '<p>' + (o.zoneAuto ? 'D\'après ton plan, à ménager : ' : 'À ménager : ') + o.zones.map(z => M.ZONES[z]).join(' et ') + '. Les exercices qui chargent ' + (o.zones.length > 1 ? 'ces zones' : 'cette zone') + ' sont écartés. <a href="#profil">Changer</a></p>' : '') +
     (pret ? '<ol class="propose">' + pret.map(x => titre(PARTIES[x.partie] || 'Force') + '<li><div><b>' + esc(E[x.cle].nom) + '</b></div><span class="dose">' + (x.sets.some(y => y.r || y.s) ? series(x.sets, x.duo) : '') + '</span></li>').join('') + '</ol>'
-      : '<div class="puces" role="group" aria-label="Type de séance">' + Object.entries(FOCUS).map(([k, t]) => '<button class="puce" type="button" data-a="m-focus" data-v="' + k + '" aria-pressed="' + (k === f) + '">' + t + '</button>').join('') + '</div><ol class="propose">' + P.l.map(x => { const q = conseil(x); return titre(x.partie) + '<li><div><b>' + q.titre + '</b><p class="doux">' + q.raison + '</p></div><span class="dose">' + q.dose + (q.charge ? '<b>' + q.charge + '</b>' : '') + '</span></li>'; }).join('') + '</ol><p class="doux" style="max-width:68ch">Garde 2 à 3 répétitions en réserve sur la force. Une douleur pendant un exercice : arrête-le, et parles-en à ton kiné ou à ton médecin.</p>') +
-    '<div class="rang"><button class="btn" type="button" data-a="m-noter" data-v="' + (pret ? 'plan' : 'fuel') + '">Noter à partir d\'elle</button><button class="btn creux" type="button" data-a="m-copier" data-v="' + (pret ? 'plan' : f) + '">Copier</button></div>';
+      : '<div class="puces" role="group" aria-label="Type de séance">' + Object.entries(FOCUS).map(([k, t]) => '<button class="puce" type="button" data-a="m-focus" data-v="' + k + '" aria-pressed="' + (k === f) + '">' + t + '</button>').join('') + '</div><p class="doux">' + s_(P.l.length, 'exercice') + ', ' + s_(P.l.reduce((a, x) => a + x.series, 0), 'série') + '. La croix en retire un.</p><ol class="propose">' + P.l.map(x => { const q = conseil(x); return titre(x.partie) + '<li class="otable"><div><b>' + q.titre + '</b>' + (q.raison ? '<p class="doux">' + q.raison + '</p>' : '') + '</div><span class="dose">' + q.dose + (q.charge ? '<b>' + q.charge + '</b>' : '') + '</span><button type="button" class="ote" data-a="m-p-oter" data-v="' + x.cle + '" aria-label="Retirer ' + esc(q.titre) + '">' + croix + '</button></li>'; }).join('') + '</ol><p class="doux" style="max-width:68ch">Garde 2 à 3 répétitions en réserve sur la force. Une douleur pendant un exercice : arrête-le, et parles-en à ton kiné ou à ton médecin.</p>') +
+    '<div class="rang"><button class="btn" type="button" data-a="m-noter" data-v="' + (pret ? 'plan' : 'fuel') + '">Noter à partir d\'elle</button><button class="btn creux" type="button" data-a="m-copier" data-v="' + (pret ? 'plan' : f) + '">Copier</button>' + (!pret && P.otes.length ? '<button class="btn creux" type="button" data-a="m-p-remettre">' + (P.otes.length > 1 ? 'Remettre les ' + P.otes.length + ' retirés' : 'Remettre ' + min(E[P.otes[0]].nom)) + '</button>' : '') + '</div>';
 }
 
 /* ───────── Séances ───────── */
@@ -159,5 +160,5 @@ function historique(x) { return '<table class="histo"><thead><tr><th>Date</th><t
 const lourdes = x => { const W = M.travail(x), h = Math.max(0, ...W.map(y => y.kg || 0)); return W.filter(y => (y.kg || 0) === h); };
 function ligneJour(K, s) { const R = K.resume(s); if (!R.n) return ''; const top = R.exos.filter(x => x.partie === 'force' && x.sets.some(y => y.kg)).slice(0, 3); return FOCUS[R.focus] + ', ' + s_(R.n, 'série') + (top.length ? ' : ' + top.map(x => min(E[x.cle].nom) + ' ' + series(lourdes(x), x.duo)).join(', ') : '') + '.'; }
 
-racine.MuscuVues = { court, phrase, reperes, pistes, delaisses, colonnes, detailSemaine, carte, mouvements, prochaine, listeSeances, choixExo, entete, tracer, courbe, records, historique, series, kilos, ligneJour, FOCUS, PARTIES, VUES };
+racine.MuscuVues = { croix, court, phrase, reperes, pistes, delaisses, colonnes, detailSemaine, carte, mouvements, prochaine, listeSeances, choixExo, entete, tracer, courbe, records, historique, series, kilos, ligneJour, FOCUS, PARTIES, VUES };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

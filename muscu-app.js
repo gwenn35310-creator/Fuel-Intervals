@@ -5,7 +5,7 @@
 const S = racine.Strava, M = racine.Muscu, W = racine.MuscuVues, X = racine.Exos, E = X.EXOS, V = racine.Vues, C = racine.Coros, T = racine.Donnees.SRC, { esc } = racine.Graphes;
 const neuf = () => ({ focus: null, exo: null, vue: 'charge', mois: 6, filtre: '', ouvertes: [], n: 15, semaine: null, corr: null, detail: false });
 const BANAL = /^(?:muscu(?:lation)?|renfo(?:rcement)?(?: musculaire)?|weight ?training|strength(?: training)?|seance de muscu(?:lation)?|gym(?:nastique)?|force|training|entrainement|autre|cardio en salle)?$/;
-const croix = '<svg class="picto" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const croix = W.croix;
 
 function creer(o) {
   const { $, etat, ui, acces, demander, ecrire, bulle, copier, nutrition } = o, Z = etat.strava, m = () => ui().m;
@@ -28,6 +28,8 @@ function creer(o) {
   /* Ce que le plan prévoit, exercice par exercice, quand il le dit. */
   const prete = pl => { const l = pl && pl.description ? S.deTexte(pl.description, true) : []; return l.filter(x => M.valable(x)).length >= 2 ? l : null; };
   const bouton = (t, a, c) => '<button class="btn ' + (c || 'jaune') + '" type="button" data-a="' + a + '">' + t + '</button>';
+  /* La proposition du moment, à la taille de la séance prévue, sans les exercices que l'athlète en a retirés : gardé jusqu'à la suivante. */
+  const idee = () => { const pl = plan().prochain, K = moteur(), f = m().focus || (pl && K.focusDe(pl.nom)) || K.focusConseille(), pour = (pl ? pl.date : etat.auj) + ' ' + f, r = etat.reglages.otes, otes = r && r.pour === pour && Array.isArray(r.l) ? r.l : []; return { pour, otes, P: K.prochaine(f, pl ? pl.min : 0, otes) }; };
   /* Rien à montrer sans cela. */
   function mur() {
     if (etat.corrections.some(x => /^j-/.test(x.id))) return null; // une première séance notée, avant toute montre
@@ -50,7 +52,7 @@ function creer(o) {
       $('m-titre').textContent = P.titre; $('m-texte').textContent = P.texte; $('m-actions').innerHTML = noteBtn + bouton('Voir la prochaine', 'm-aller', 'creux'); $('m-plus').open = !!m().detail;
       $('m-reperes').innerHTML = '<h2 class="petit">Sur 4 semaines</h2>' + W.reperes(K); $('m-avis').innerHTML = avisTout(); $('m-pistes').innerHTML = W.pistes(K); $('m-laisse').innerHTML = W.delaisses(K); $('m-mvts').innerHTML = W.mouvements(K); $('m-mvts').parentElement.hidden = !K.principaux().length;
       $('m-semaines').innerHTML = W.colonnes(K, 12); $('m-semaine-d').innerHTML = m().semaine ? W.detailSemaine(K, m().semaine) : ''; for (const b of $('m-semaines').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === m().semaine);
-      $('m-carte').innerHTML = W.carte(K, large ? 12 : 6); $('m-prochaine').innerHTML = W.prochaine(K, { plan: pl.prochain, consignes: pl.consignes, focus: m().focus, zones: K.menager, zoneAuto: !etat.reglages.zone, pret: prete(pl.prochain) });
+      $('m-carte').innerHTML = W.carte(K, large ? 12 : 6); $('m-prochaine').innerHTML = W.prochaine(K, { plan: pl.prochain, consignes: pl.consignes, P: idee().P, zones: K.menager, zoneAuto: !etat.reglages.zone, pret: prete(pl.prochain) });
     },
     'muscu-seances'() {
       const w = mur(); if (w) { $('ms-titre').textContent = w.titre; $('ms-texte').textContent = w.texte; $('ms-liste').innerHTML = w.actions; return; }
@@ -78,7 +80,7 @@ function creer(o) {
   const avant = x => { const h = moteur().exo(x.cle), l = h ? h.l.filter(p => p.id !== m().corr.id) : []; return l.filter(p => !x.partie || p.partie === x.partie).pop() || l.pop() || null; }; // le lourd et l'explosif ne se mélangent pas
   const exoNeuf = cle => { const e = E[cle], p = avant({ cle }); return { cle, partie: p ? p.partie || M.partieDe(e) : M.partieDe(e), rir: null, explosif: !!(p && p.explo && e.genre === 'force'), leger: false, lignes: p ? lignes(p.sets) : [{ n: long({ cle }) ? 1 : 3, r: long({ cle }) || e.genre === 'iso' ? null : e.genre === 'force' ? (e.pdc ? 10 : 8) : 5, kg: null, s: long({ cle }) ? 300 : e.genre === 'iso' ? 30 : null }] }; };
   const versListe = l => l.filter(x => E[x.cle]).map(x => ({ cle: x.cle, partie: x.partie || 'force', rir: x.rir ?? null, explosif: !!x.explosif, leger: !!x.leger, lignes: lignes(x.sets) }));
-  const propose = () => { const pl = plan().prochain, K = moteur(), P = K.prochaine(m().focus || (pl && K.focusDe(pl.nom)) || K.focusConseille()), part = { Explosif: 'explo', Force: 'force', Accessoires: 'acc', 'Prévention': 'prev' }; return P.l.map(x => ({ cle: x.cle, partie: part[x.partie] || 'force', rir: null, explosif: false, leger: false, lignes: [{ n: x.series, r: x.reps ? x.reps[0] : null, kg: x.kg || null, s: x.s || null }] })); };
+  const propose = () => { const P = idee().P, part = { Explosif: 'explo', Force: 'force', Accessoires: 'acc', 'Prévention': 'prev' }; return P.l.map(x => ({ cle: x.cle, partie: part[x.partie] || 'force', rir: null, explosif: false, leger: false, lignes: [{ n: x.series, r: x.reps ? x.reps[0] : null, kg: x.kg || null, s: x.s || null }] })); };
   const nomDe = c => c.nomDit != null ? c.nomDit : M.nommer(moteur().seances.filter(s => s.id !== c.id).reverse().map(s => s.nom), M.foyer(c.exos.map(x => ({ cle: x.cle, partie: x.partie, sets: x.lignes.flatMap(l => Array.from({ length: l.n || 1 }, () => ({ r: l.r, kg: l.kg, s: l.s }))) }))));
   function rCorrection() {
     const c = m().corr; if (!c) return; const K = moteur(), cherche = $('d-muscu').classList, vide = !c.exos.length, dits = new Set(c.exos.map(x => x.cle)); cherche.toggle('cherche', !!c.q || c.rempl != null);
@@ -138,7 +140,8 @@ function creer(o) {
     'm-aller': () => $('m-prochaine').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
     'm-exo': b => { m().exo = b.dataset.v; m().filtre = ''; if (ui().vue !== 'exercices') { location.hash = 'exercices'; o.aller('exercices'); } else rendre(); }, 'm-vue': b => { m().vue = b.dataset.v; rendre(); }, 'm-mois': b => { m().mois = +b.dataset.v; rendre(); },
     'm-focus': b => { m().focus = b.dataset.v; rendre(); }, 'm-semaine': b => { m().semaine = m().semaine === b.dataset.v ? null : b.dataset.v; rendre(); }, 'm-plus': () => { m().n += 20; rendre(); },
-    'm-copier': b => { const pr = b.dataset.v === 'plan' && prete(plan().prochain); copier(pr ? M.ecrire(pr) : moteur().texte(moteur().prochaine(b.dataset.v)), 'Séance copiée'); }, 'm-corriger': b => corriger(b.dataset.id),
+    'm-copier': b => { const pr = b.dataset.v === 'plan' && prete(plan().prochain); copier(pr ? M.ecrire(pr) : moteur().texte(idee().P), 'Séance copiée'); },
+    'm-p-oter': b => { const i = idee(), k = b.dataset.v, garder = l => o.regler('otes', { pour: i.pour, l }); garder(i.otes.concat(k)); bulle(E[k].nom + ' : retiré', () => garder(i.otes)); }, 'm-p-remettre': () => o.regler('otes', { pour: idee().pour, l: [] }), 'm-corriger': b => corriger(b.dataset.id),
     'm-noter': b => noter(b.dataset.v), 'm-copier-faite': b => { const s = moteur().seances.find(x => x.id === b.dataset.id); if (s) copier(M.ecrire(s.exos), 'Copiée : colle-la dans la description Strava'); }, 'm-c-partir': b => partirDe(b.dataset.v), 'm-c-choisir': b => choisir(b.dataset.v), 'm-c-changer': b => { const c = m().corr; c.rempl = +b.dataset.v; c.q = ''; rCorrection(); $('dm-cherche').focus(); },
     'm-c-creer': () => { const c = m().corr, nom = c.q.trim().replace(/^./, x => x.toUpperCase()).slice(0, 60), k = 'x-' + Date.now().toString(36); o.regler('exos', (etat.reglages.exos || []).concat({ cle: k, nom, p: [] })); moteur(); choisir(k); }, 'm-c-muscle': b => { const x = m().corr.exos[+b.dataset.v]; o.regler('exos', (etat.reglages.exos || []).map(y => y.cle === x.cle ? { ...y, p: [b.dataset.m] } : y)); moteur(); rCorrection(); }, 'm-c-fini': () => { const c = m().corr; c.q = ''; c.rempl = null; $('dm-cherche').value = ''; rCorrection(); },
     'm-c-oter': b => { m().corr.exos.splice(+b.dataset.v, 1); rCorrection(); },

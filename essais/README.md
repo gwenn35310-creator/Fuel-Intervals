@@ -31,6 +31,7 @@ Chaque essai écrit ce qu'il voit : relis-le. `tout.sh` signale les arrêts, les
 | `series.cjs` | séries de natation tapées vite : « 1 SV2 / 1 récup », « S2 », « 3x75/25 », « 1'22/21 », « sur les 100 » |
 | `pendant.cjs` | « Tu as bu ou mangé pendant ? » : oui, non, plusieurs boissons et gels à la fois, la pesée avec, une boisson notée juste après, deux séances à la suite |
 | `exos.cjs` | la grande liste d'exercices : noms uniques, recherche en tapant, une séance écrite puis relue au kilo près |
+| `proposer.cjs` | la séance de muscu proposée : sa taille selon la durée, ce qu'elle prend d'abord, ce qu'elle écarte pour chaque zone à ménager |
 | `noter-muscu.cjs` | noter sa muscu : la liste, la séance prévue, la montre qui arrive après, l'envoi dans Intervals et dans Strava, l'accord d'écrire |
 | `mot.cjs` | un mot déposé par Claude dans le calendrier : annoncé, compris, enregistré, annulé, ignoré, puis effacé lui seul ; « pas de muscu aujourd'hui » |
 | `strava-lien.cjs` | relier Strava : la demande d'accord et son retour (dans l'appli, ou à côté), les natations et leurs séries, les pannes, l'oubli après 7 jours, et rien qui parte ailleurs |

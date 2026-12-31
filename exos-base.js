@@ -400,7 +400,7 @@ pallof_haut|Pallof press bras levés|tronc|force|abdo|epaule|u|overhead pallof p
 hanche_tronc|Dead bug avec élastique|tronc|force|abdo|dorsal|u c|banded dead bug;dead bug resiste
 # Sauts
 tuck_jump|Sauts groupés|saut|saut|quad fessier mollet||c genou cheville|tuck jump;tuck jumps;sauts genoux poitrine
-foulees|Foulées bondissantes|saut|saut|fessier ischio mollet|quad|u c genou cheville|bounding;alternate leg diagonal bound;bondissements;foulees bondissantes
+foulees|Foulées bondissantes|saut|saut|fessier ischio mollet|quad|u c genou cheville ischio|bounding;alternate leg diagonal bound;bondissements;foulees bondissantes
 cloche_pied|Sauts à cloche-pied|saut|saut|mollet quad|fessier|u c genou cheville|single leg hop;cloche pied;sauts une jambe
 haies|Sauts de haies|saut|saut|quad mollet fessier||c genou cheville|hurdle hops;hurdle jumps;haies
 saut_lat|Sauts latéraux|saut|saut|mollet quad|abducteur|c genou cheville|lateral hops;side to side hops;sauts lateraux par dessus
@@ -408,7 +408,7 @@ box_jump_lat|Box jump latéral|saut|saut|quad fessier mollet|abducteur|c genou c
 box_jump_1j|Box jump une jambe|saut|saut|quad fessier mollet||u c genou cheville|single leg box jump;box jump unilateral
 broad_1j|Saut en longueur une jambe|saut|saut|fessier quad|ischio mollet|u c genou cheville|single leg broad jump
 squat_jump_b|Squat jump barre|saut|puissance|quad fessier|mollet|genou dos cheville|barbell jump squat;squat saute barre
-pogo_1j|Pogos une jambe|saut|saut|mollet||u c cheville|single leg pogo;pogo unilateral
+pogo_1j|Pogos une jambe|saut|saut|mollet||u c genou cheville|single leg pogo;pogo unilateral
 saut_assist|Sauts assistés élastique|saut|saut|quad fessier mollet||c genou cheville|band assisted jump;sauts assistes
 reception|Réceptions amorties|saut|saut|quad fessier|mollet|c genou cheville|drop landing;snap down;altitude landing;receptions
 marches|Bonds dans les marches|saut|saut|quad fessier mollet||c genou cheville|stair jumps;sauts dans les escaliers;bonds escaliers
@@ -425,10 +425,10 @@ clean_pull|Tirage d'épaulé|puissance|puissance|fessier ischio hautdos|quad lom
 high_pull|High pull|puissance|puissance|hautdos fessier|epaule ischio|dos epaule|high pull kettlebell;tirage haut explosif
 thruster|Thruster|puissance|puissance|quad fessier epaule|triceps|genou epaule|thrusters;kettlebell thruster;thruster halteres;squat developpe
 wall_ball|Wall ball|puissance|puissance|quad fessier epaule|triceps|genou epaule|wall balls;lancer au mur squat
-swing_1b|Kettlebell swing un bras|puissance|puissance|fessier ischio|lombaire abdo|u dos|one arm kettlebell swings;swing un bras;single arm swing
-swing_haut|Swing américain|puissance|puissance|fessier ischio|epaule lombaire|dos epaule|american swing;american kettlebell swing
+swing_1b|Kettlebell swing un bras|puissance|puissance|fessier ischio|lombaire abdo|u dos ischio|one arm kettlebell swings;swing un bras;single arm swing
+swing_haut|Swing américain|puissance|puissance|fessier ischio|epaule lombaire|dos epaule ischio|american swing;american kettlebell swing
 mb_rot|Lancer rotatif de médecine-ball|puissance|puissance|abdo|fessier epaule||rotational medicine ball throw;medicine ball rotational throw;lancer lateral medecine ball
-mb_arriere|Lancer arrière de médecine-ball|puissance|puissance|fessier ischio|epaule lombaire||backward medicine ball throw;overhead back toss
+mb_arriere|Lancer arrière de médecine-ball|puissance|puissance|fessier ischio|epaule lombaire|epaule|backward medicine ball throw;overhead back toss
 mb_tete|Lancer de médecine-ball par-dessus la tête|puissance|puissance|dorsal abdo|triceps epaule|epaule|overhead medicine ball throw;touche medecine ball;catch and overhead throw
 devil_press|Devil press|puissance|puissance|fessier ischio epaule|pec triceps|h dos epaule|devils press
 man_maker|Man maker|puissance|puissance|pec hautdos epaule|quad fessier triceps|h epaule|man makers

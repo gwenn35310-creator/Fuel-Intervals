@@ -69,6 +69,35 @@ function consignes(textes) {
   return { phrases: l, zone: Object.keys(z).sort((a, b) => z[b] - z[a])[0] || '' };
 }
 
+/* ───────── La séance proposée ───────── */
+/* Par partie, des places dans l'ordre d'utilité, puis une réserve (« + »). Une place prend, dans sa liste, l'exercice que l'athlète fait le plus.
+   Vide, parce qu'il ménage une zone, elle laisse servir la suivante, puis la réserve : la séance garde sa taille. Après « | », les répétitions, si elles changent. */
+const PLACES = [['Explosif', [3, 5], 3], ['Force', [5, 8], 3], ['Accessoires', [8, 12], 3], ['Prévention', [8, 12], 2]];
+const PLANS = {
+  bas: [
+    ['box_jump squat_jump drop_jump trapbar_jump', 'broad_jump fente_saut bond_lat', 'swing clean kb_clean', 'mb mb_arriere mb_rot mb_slam|4 6', '+swing mb mb_rot mb_arriere mb_slam kb_clean high_pull pompe_explo|4 6'],
+    ['squat trapbar squat_av demi_squat squat_guide presse hack|3 6', 'rdl rdl_h sdt trapbar', 'hip_thrust hip_thrust_b pont|3 6', 'leg_curl leg_curl_assis leg_curl_couche nordic|6 8', '+rdl_1j hip_thrust_1j good_morning pont_1j hyperext|6 8'],
+    ['bulgare fente_arr step_up split_squat fente fente_march hip_thrust_1j rdl_1j|6 8', 'mollet mollet_1j mollet_presse|6 10', 'leg_curl_assis leg_curl leg_curl_couche leg_ext', '+adducteur abducteur mollet_assis pont_1j hyperext kickback_p donkey_kick pont'],
+    ['copenhague adducteur abducteur copenhague_court squeeze', 'pallof planche_lat bird_dog', 'tibial soleaire mollet_iso tibial_bar|12 15', 'planche abwheel deadbug hollow', '+abducteur planche_lat hollow bird_dog hip_hike monster_walk']
+  ],
+  haut: [
+    ['pompe_explo mb push_press|4 6', 'mb_slam mb mb_rot|4 6', 'push_press push_press_h clean swing kb_clean', 'mb_rot mb_arriere|4 6', '+swing mb_rot mb_arriere kb_clean box_jump squat_jump high_pull|4 6'],
+    ['traction tirage_v traction_neutre tirage_neutre tirage_v_m', 'dc di_h dc_h di chest_press', 'rowing low_row rowing_m rowing_app', 'dm_h dm landmine dm_machine|6 8', '+rowing_1 low_row1 rowing_app rowing_m rowing_inv|6 8'],
+    ['elev_lat elev_lat_p elev_front', 'low_row1 rowing_1 pullover rowing_app', 'dm_h landmine arnold', '+reverse_fly pullover scaption oiseau_p curl_marteau curl triceps_p shrug|10 15'],
+    ['rot_ext rot_ext_h rot_ext_haut rot_int|10 15', 'face_pull reverse_fly band_pull elev_y ytw|10 15', 'pallof planche_lat bird_dog', 'planche abwheel deadbug hollow', '+planche_lat scap serratus hollow bird_dog']
+  ],
+  mixte: [
+    ['box_jump squat_jump broad_jump trapbar_jump', 'pompe_explo mb mb_slam|4 6', 'clean swing push_press kb_clean', 'broad_jump fente_saut bond_lat', '+swing mb mb_rot mb_arriere mb_slam kb_clean high_pull|4 6'],
+    ['hip_thrust squat trapbar squat_av presse|3 6', 'traction tirage_v rowing low_row', 'dc di_h dc_h dm_h landmine chest_press', 'rdl rdl_h trapbar leg_curl', '+low_row rowing rowing_1 tirage_v rowing_app rdl_1j hip_thrust_1j|6 8'],
+    ['mollet mollet_1j mollet_presse|6 10', 'bulgare fente_arr step_up split_squat rdl_1j hip_thrust_1j|6 8', 'elev_lat dm_h low_row1 rowing_1', '+reverse_fly low_row1 rowing_1 adducteur abducteur pont_1j hyperext oiseau_p'],
+    ['copenhague adducteur abducteur copenhague_court', 'rot_ext face_pull reverse_fly|10 15', 'pallof planche planche_lat abwheel', 'tibial soleaire mollet_iso|12 15', '+planche_lat planche face_pull hollow bird_dog scap hip_hike']
+  ]
+};
+/* Combien par partie, selon la durée prévue : 10 exercices en une heure, 13 en 1 h 15, 14 en 1 h 30. */
+const taille = min => !(min > 0) ? [3, 3, 3, 4] : min <= 60 ? [2, 2, 3, 3] : min < 85 ? [3, 3, 3, 4] : min < 105 ? [3, 4, 3, 4] : [4, 4, 3, 4];
+/* Deux exercices trop proches pour la même séance : squat et presse, deux leg curls, tractions et tirage, machine à adducteurs et Copenhagen. */
+const PROCHES = /^(squat|unilateral|charniere|ischio|tire_|pousse_|tronc|bras)/, famille = c => { const e = E[c]; return e.mvt === 'hanche' ? 'hanche ' + e.p.join(' ') : PROCHES.test(e.mvt) && e.genre !== 'puissance' && c !== 'pullover' ? [e.mvt, e.genre, e.p.join(' '), e.u].join() : c; }; // le pull-over reste à part : bras tendus, le geste de la nage
+
 function creer(L, o) {
   const auj = o.auj, zones0 = [].concat(o.zone || []).filter(Boolean), memo = {}, une = (k, f) => k in memo ? memo[k] : (memo[k] = f());
   const vues = L.filter(s => s.date <= auj), avec = vues.filter(s => s.exos.some(valable));
@@ -142,38 +171,44 @@ function creer(L, o) {
   /* ───── Proposer une charge ───── */
   const pasDe = cle => { const e = E[cle]; return e.h ? (e.m ? 2 : 4) : estBas(e) && !e.m && !e.u ? 5 : 2.5; }, arrondi = (kg, p, m) => Math.max(p, (m ? Math.round(kg / p) : Math.floor(kg / p + 1e-6)) * p);
   const recents = x => x.pleins.filter(p => p.kg && p.r && ecartJours(p.date, auj) <= 182); // seules les charges des six derniers mois servent de repère
-  function choisir(liste, evite = []) { // un exercice que l'athlète fait déjà, en laissant tourner ceux de la dernière fois
+  function choisir(liste, evite = [], leger) { // un exercice que l'athlète fait déjà, en laissant tourner ceux de la dernière fois ; leger : sa charge n'a pas à être connue
     const l = liste.filter(c => !interdit(c) && !evite.includes(c)); if (!l.length) return null;
-    const note = c => { const x = exo(c), e = E[c]; if (!x || !x.n6) return -l.indexOf(c) - 10; const n = e.pdc || e.genre !== 'force' ? x.n6 : recents(x).length; return Math.min(6, n) * 1.2 + (x.jours <= 6 ? -3 : 0) - l.indexOf(c) * 0.8; }; return l.slice().sort((a, b) => note(b) - note(a))[0];
+    const note = c => { const x = exo(c), e = E[c]; if (!x || !x.n6) return -l.indexOf(c) - 10; const n = leger || e.pdc || e.genre !== 'force' ? x.n6 : recents(x).length; return Math.min(6, n) * 1.2 + (x.jours <= 6 ? -3 : 0) - l.indexOf(c) * 0.8; }; return l.slice().sort((a, b) => note(b) - note(a))[0];
   }
   function proposer(cle, [r0, r1, series]) {
     if (!cle) return null; const e = E[cle], x = exo(cle), base = { cle, nom: e.nom, series, reps: [r0, r1], kg: null, duo: e.h, uni: e.u, pourquoi: '' };
-    if (e.genre === 'iso') return { ...base, reps: null, s: x && x.der.s ? Math.min(60, Math.round((x.der.s + 5) / 5) * 5) : 30, pourquoi: x && x.der.s ? 'duree' : '', avant: x && x.der.s ? x.der : null };
+    if (e.genre === 'iso') { const d = x && x.der.s, s = d ? Math.min(60, Math.round((d + 5) / 5) * 5) : 30; return { ...base, reps: null, s, pourquoi: d && s > d ? 'duree' : '', avant: d ? x.der : null }; }
     if (e.genre === 'saut') return { ...base, pourquoi: x ? '' : 'nouveau' };
     const l = x ? recents(x) : []; if (!l.length) return { ...base, pourquoi: e.pdc ? (x && x.der.r ? 'pdc' : '') : 'chercher', avant: x && x.der.r ? x.der : null };
     const d = l[l.length - 1], j = ecartJours(d.date, auj), pas = pasDe(cle), rir = d.rir ?? null, proche = d.r >= r0 - 1 && d.r <= r1 + 2;
     if (j > 42) return { ...base, kg: arrondi(d.kg * 0.85, pas), avant: d, pourquoi: 'reprise' };
+    if (e.genre === 'puissance') return { ...base, reps: d.r > r1 && d.r <= 12 ? [d.r, d.r] : [r0, r1], kg: d.kg, avant: d, pourquoi: 'vite' }; // en explosif, la charge reste et la vitesse monte
     if (proche) { const monte = d.r >= r1 || (rir != null && rir >= 3 && d.r >= r0) || (rir == null && d.r >= (r0 + r1) / 2); return { ...base, kg: monte ? Math.max(d.kg + pas <= d.kg * 1.1 ? arrondi(d.kg + pas, pas / 2) : d.kg, d.kg) : d.kg, avant: d, pourquoi: monte && d.kg + pas <= d.kg * 1.1 ? 'monte' : 'reps' }; }
-    const ref = x.rm ? x.rm[0] : null; if (ref) return { ...base, kg: Math.max(arrondi(ref * pct(r1 + 1, x.T) / 100, pas, e.m), Math.round(Math.min(...l.slice(-3).map(p => p.kg)) * (r1 > d.r + 4 ? 1.2 : 1.6)) / 2), avant: d, pourquoi: 'estime' };
+    const ref = x.rm && e.mvt !== 'tronc' ? x.rm[0] : null; if (ref) return { ...base, kg: Math.max(arrondi(ref * pct(r1 + 1, x.T) / 100, pas, e.m), Math.round(Math.min(...l.slice(-3).map(p => p.kg)) * (r1 > d.r + 4 ? 1.2 : 1.6)) / 2), avant: d, pourquoi: 'estime' };
     return { ...base, kg: d.kg, avant: d, pourquoi: 'pareil' };
   }
 
   /* ───── La prochaine séance ───── */
-  const PLANS = {
-    bas: [['Explosif', ['box_jump', 'broad_jump', 'squat_jump', 'swing', 'mb'], [3, 5, 3]], ['Force', ['hip_thrust', 'squat', 'trapbar', 'squat_av', 'demi_squat', 'squat_guide', 'presse'], [3, 6, 3]], ['Force', ['rdl', 'leg_curl', 'rdl_1j'], [6, 8, 3]], ['Accessoires', ['bulgare', 'fente_arr', 'step_up', 'fente', 'hip_thrust_1j'], [6, 8, 2]], ['Accessoires', ['mollet', 'mollet_1j', 'mollet_assis'], [6, 10, 3]], ['Prévention', ['copenhague', 'adducteur', 'abducteur'], [8, 12, 2]], ['Prévention', ['pallof', 'planche_lat', 'abwheel', 'planche'], [8, 12, 2]]],
-    haut: [['Explosif', ['mb', 'pompe_explo', 'mb_slam'], [4, 6, 3]], ['Force', ['traction', 'tirage_v'], [5, 8, 3]], ['Force', ['dc', 'di_h', 'dm_h'], [5, 8, 3]], ['Force', ['rowing', 'low_row', 'rowing_app'], [5, 8, 3]], ['Accessoires', ['dm_h', 'landmine', 'push_press', 'elev_lat'], [8, 10, 2]], ['Prévention', ['rot_ext', 'face_pull', 'reverse_fly'], [12, 15, 2]], ['Prévention', ['abwheel', 'pallof', 'planche_lat', 'planche'], [8, 12, 2]]],
-    mixte: [['Explosif', ['box_jump', 'clean', 'swing', 'mb'], [3, 5, 3]], ['Force', ['hip_thrust', 'squat', 'trapbar', 'rdl', 'presse'], [3, 6, 3]], ['Force', ['traction', 'tirage_v', 'rowing', 'low_row'], [5, 8, 3]], ['Force', ['dc', 'di_h', 'dm_h', 'landmine'], [5, 8, 2]], ['Accessoires', ['mollet', 'mollet_1j', 'mollet_assis'], [6, 10, 3]], ['Accessoires', ['bulgare', 'fente_arr', 'leg_curl', 'rdl_1j'], [6, 8, 2]], ['Prévention', ['rot_ext', 'face_pull', 'copenhague', 'pallof'], [12, 15, 2]]]
-  };
   const focusDe = t => { const p = X.plat(t || ''); return /\b(bas|jambes?|lower)\b/.test(p) ? 'bas' : /\b(haut|upper)\b/.test(p) ? 'haut' : /mixte|full|global|total/.test(p) ? 'mixte' : null; };
   const focusConseille = () => { const l = avec.slice(-3).map(s => resume(s).focus), pb = priorites().map(P => P.id), bas = pb.filter(i => ['jambes', 'mollets', 'unejambe', 'ischios', 'hanche'].includes(i)).length, haut = pb.filter(i => ['tirage', 'coiffe', 'poussee'].includes(i)).length, d = l[l.length - 1]; return bas > haut && d !== 'bas' ? 'bas' : haut > bas && d !== 'haut' ? 'haut' : d === 'bas' ? 'haut' : d === 'haut' ? 'bas' : 'mixte'; };
-  const prochaine = focus => une('n' + focus, () => {
-    const f = focus || focusConseille(), pris = [], l = [];
-    for (const [partie, choix, cible] of PLANS[f]) { const c = choisir(choix, pris); if (!c) continue; pris.push(c); l.push({ partie, ...proposer(c, cible) }); }
-    return { focus: f, l };
-  });
+  /* otes : ce que l'athlète a retiré de cette proposition. */
+  const prochaine = (focus, min, otes = []) => {
+    const f = focus || focusConseille(), N = taille(min), P = une('n' + f + N, () => {
+      const pris = [], fam = new Set(), l = [], sage = c => !(zones0.includes('genou') && E[c].mvt === 'ischio') && !fam.has(famille(c)); // plier le genou contre une charge : seulement s'il n'y a rien d'autre
+      PLACES.forEach(([partie, reps, series], i) => {
+        const places = PLANS[f][i].map(s => { const [c, r] = s.replace('+', '').split('|'); return { reserve: s[0] === '+', c: c.split(' '), r: r ? r.split(' ').map(Number) : reps }; }), pleines = () => places.filter(p => p.cle).length;
+        const prendre = (p, ok) => { const c = choisir(p.c.filter(ok), pris, i > 1); if (!c) return null; pris.push(c); fam.add(famille(c)); return c; };
+        for (const p of places) if (!p.reserve && pleines() < N[i]) p.cle = prendre(p, sage);
+        const R = places.find(p => p.reserve); for (const ok of [sage, () => true]) while (pleines() < Math.min(3, N[i])) { const cle = prendre(R, ok); if (!cle) break; places.push({ ...R, reserve: false, cle }); }
+        for (const p of places) if (p.cle) l.push({ partie, ...proposer(p.cle, [...p.r, series]) });
+      });
+      return l;
+    });
+    return { focus: f, l: P.filter(x => !otes.includes(x.cle)), otes: P.filter(x => otes.includes(x.cle)).map(x => x.cle) };
+  };
   /* Texte dans le format de ses notes Strava, que strava.js sait relire. */
   const kgTexte = x => { const n = v => String(Math.round(v * 10) / 10).replace('.', ','); return x.kg ? (x.duo ? '2x' + n(x.kg / 2) : n(x.kg)) + ' kg' : ''; };
-  const texte = P => { let part = '', i = 0; return P.l.map(x => { const t = part !== x.partie ? (part ? '\n' : '') + x.partie + '\n' : ''; part = x.partie; i++; return t + i + '. ' + x.nom + ' : ' + x.series + ' x ' + (x.s ? x.s + ' s' : x.reps[0] + '-' + x.reps[1]) + (x.uni ? '/côté' : '') + (x.kg ? ' @ ' + kgTexte(x) : ''); }).join('\n'); };
+  const texte = P => { let part = '', i = 0; return P.l.map(x => { const t = part !== x.partie ? (part ? '\n' : '') + x.partie + '\n' : ''; part = x.partie; i++; return t + i + '. ' + x.nom + ' : ' + x.series + ' x ' + (x.s ? x.s + ' s' : [...new Set(x.reps)].join('-')) + (x.uni ? '/côté' : '') + (x.kg ? ' @ ' + kgTexte(x) : ''); }).join('\n'); };
 
   /* ───── Records récents et phrase du haut de page ───── */
   const records = (n = 28) => une('r' + n, () => principaux().concat(exos().filter(x => x.e.genre === 'force' && x.mesure === 'charge' && !principaux().includes(x))).map(x => { const l = Object.entries(x.rec).filter(([, v]) => ecartJours(v.date, auj) < n && x.l.some(p => p.date < v.date && p.kg)); if (!l.length) return null; const [r, v] = l.reduce((a, b) => b[1].kg > a[1].kg || (b[1].kg === a[1].kg && +b[0] > +a[0]) ? b : a); const av = Math.max(0, ...x.l.filter(p => p.date < v.date).flatMap(p => p.tous).filter(y => y.kg && y.r >= +r).map(y => y.kg)); return av && v.kg > av ? { cle: x.cle, nom: x.nom, kg: v.kg, r: v.r, date: v.date, avant: av, duo: x.der.duo || x.e.h } : null; }).filter(Boolean).slice(0, 4));
@@ -198,5 +233,5 @@ function nommer(noms, focus) {
 /* Où ranger un exercice qu'on ajoute : la partie de la dernière fois, sinon selon ce qu'il est. */
 const partieDe = e => ['mob', 'cardio'].includes(e.genre) ? 'prep' : ['saut', 'puissance'].includes(e.genre) ? 'explo' : e.mvt === 'tronc' || e.mvt === 'hanche' || e.p.includes('coiffe') ? 'prev' : e.m || e.genre === 'iso' ? 'acc' : 'force';
 
-racine.Muscu = { foyer, ecrire, ligneDe, grouper, nommer, partieDe, TITRES, creer, consignes, ZONES, pct, repsPour, table, TABLES, PILIERS, categorie, travail, explosif, valable, lundi, ecartJours };
+racine.Muscu = { PLANS, taille, foyer, ecrire, ligneDe, grouper, nommer, partieDe, TITRES, creer, consignes, ZONES, pct, repsPour, table, TABLES, PILIERS, categorie, travail, explosif, valable, lundi, ecartJours };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
