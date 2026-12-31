@@ -5,8 +5,8 @@
 'use strict';
 
 const MUSCLES = { quad: 'Quadriceps', ischio: 'Ischio-jambiers', fessier: 'Fessiers', mollet: 'Mollets', tibial: 'Tibial avant', adducteur: 'Adducteurs', abducteur: 'Abducteurs', lombaire: 'Lombaires', abdo: 'Abdos et tronc',
-  pec: 'Pectoraux', dorsal: 'Dorsaux', hautdos: 'Haut du dos', epaule: 'Épaules', coiffe: 'Coiffe des rotateurs', biceps: 'Biceps', triceps: 'Triceps', avantbras: 'Avant-bras', psoas: 'Fléchisseurs de hanche' };
-const BAS = ['quad', 'ischio', 'fessier', 'mollet', 'tibial', 'adducteur', 'abducteur'], HAUT = ['pec', 'dorsal', 'hautdos', 'epaule', 'coiffe', 'biceps', 'triceps', 'avantbras'], TRONC = ['abdo', 'lombaire', 'psoas'];
+  pec: 'Pectoraux', dorsal: 'Dorsaux', hautdos: 'Haut du dos', epaule: 'Épaules', coiffe: 'Coiffe des rotateurs', biceps: 'Biceps', triceps: 'Triceps', avantbras: 'Avant-bras', psoas: 'Fléchisseurs de hanche', cou: 'Cou' };
+const BAS = ['quad', 'ischio', 'fessier', 'mollet', 'tibial', 'adducteur', 'abducteur'], HAUT = ['pec', 'dorsal', 'hautdos', 'epaule', 'coiffe', 'biceps', 'triceps', 'avantbras', 'cou'], TRONC = ['abdo', 'lombaire', 'psoas'];
 const MOUVEMENTS = { squat: 'Squat et presse', charniere: 'Hanche et chaîne arrière', unilateral: 'Une jambe', ischio: 'Flexion du genou', mollets: 'Mollets et chevilles', hanche: 'Adducteurs et abducteurs', pousse_h: 'Développés', pousse_v: 'Poussées au-dessus de la tête',
   tire_h: 'Tirages horizontaux', tire_v: 'Tirages verticaux', epaule: 'Épaules, arrière et coiffe', bras: 'Bras', tronc: 'Tronc', saut: 'Sauts', puissance: 'Puissance' };
 
@@ -54,16 +54,16 @@ REGLES.push(
   ['hip_thrust_1j', /(hip ?th?rusts?|hip raise|bridge).*(one leg|single|uni|une jambe)|(single|one) leg.*(hip|glute)/], ['hip_thrust', /hip ?th?rust/], ['pont', /bridge|\bponts?\b|hip raise/], ['leg_ext', /leg ext|extensions? (des )?(jambes|quad)/], ['leg_curl', /leg curl|ischios? machine/], ['nordic', /nordic/], ['presse_1j', /(one|single) leg press|presse une jambe/], ['presse', /leg press|\bpresse\b/], ['hyperext', /hyper ?extension|back extension|extensions? lombaires?|good ?morning/],
   ['hack', /hack/], ['spanish', /spanish/], ['goblet', /goblet|kett?l\w* ?(bel[lt]+)? squat|squat kett?l/], ['squat_av', /front squat|squat avant/], ['bulgare', /bulgar/], ['split_squat', /split squat/], ['fente_arr', /reverse lunge|fentes? arriere/], ['fente_march', /walking lunge|fentes? march/], ['fente', /\blunges?\b|\bfentes?\b/], ['step_up', /step ?ups?|montees? (sur|de) (box|banc|caisse)|descentes? de box/], ['squat_guide', /smith.*squat|squat.*smith|^smith( machine)?$|squats?.*(guide|machine)|machine.*squat/], ['demi_squat', /(half|demi|1 2) squat/], ['squat_pdc', /air squat|body ?weight squat|squats? (au |du )?poids du corps/], ['squat', /\bsquats?\b/],
   ['rdl_1j', /(single leg|one leg).*(rdl|romanian)|(rdl|roumain\w*|romanian).*(unilat|une jambe|single|one leg)/], ['rdl_h', /(rdl|roumain|romanian).*(halteres?|dumbbell)|dumbbell.*(rdl|romanian)/], ['rdl', /\brdls?\b|romanian|roumain|jambes? tendues?|straight leg deadlift/], ['trapbar', /trap ?bar/], ['sdt', /dead ?lift|souleve de terre/],
-  ['curl', /\bcurls?\b/], ['triceps', /triceps|skull/], ['farmer', /farmer/]
+  ['curl', /\bcurls?\b/], ['triceps', /triceps?\b|skull/], ['farmer', /farmer/]
 );
 const plat = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/[^a-z0-9%+]+/g, ' ').trim();
 /* ───────── La grande liste ───────── */
 /* Un nom écrit exactement comme dans la liste gagne. Sinon les règles ci-dessus, puis le nom de la liste le plus long dont tous les mots sont là : « curl marteau assis ». */
 const NOMS = new Map(), PAR_MOT = new Map(), NEUFS = new Set(), CHERCHE = new Map(), DOUBLES = [];
-const sing = w => w.length > 3 ? w.replace(/[sx]$/, '') : w, simple = t => plat(t).split(' ').map(sing).join(' ');
+const PETITS = /^(?:de|du|des|d|a|au|aux|l|la|le|les|avec|en|sur)$/, sing = w => w.length > 3 ? w.replace(/[sx]$/, '') : w, simple = t => plat(t).split(' ').map(sing).join(' ');
 function nommer(cle, nom, principal) {
   const k = simple(nom); if (!k) return; if (NOMS.has(k)) { if (NOMS.get(k) !== cle) DOUBLES.push(nom + ' : ' + NOMS.get(k) + ' et ' + cle); } else { NOMS.set(k, cle); const m = k.split(' '); if (!PAR_MOT.has(m[0])) PAR_MOT.set(m[0], []); PAR_MOT.get(m[0]).push({ cle, m, l: k.length }); }
-  if (!CHERCHE.has(cle)) CHERCHE.set(cle, []); CHERCHE.get(cle).push({ m: plat(nom).split(' '), principal });
+  if (!CHERCHE.has(cle)) CHERCHE.set(cle, []); CHERCHE.get(cle).push({ m: plat(nom).split(' ').filter(w => !PETITS.test(w)), principal });
 }
 /* Le coude travaille dès que le triceps pousse, que le biceps tire son poids, ou que le poids part au-dessus de la tête. */
 const COUDE = new Set(['clean', 'burpee', 'abwheel', 'arrache', 'arrache_h', 'kb_snatch', 'corde_lisse', 'planche_ballon']), poserCoude = e => { if (!e.z.includes('coude') && !['mob', 'cardio'].includes(e.genre) && (e.p.concat(e.s).includes('triceps') || e.mvt === 'bras' || /^traction|^muscle_up/.test(e.cle) || COUDE.has(e.cle))) e.z.push('coude'); };
@@ -76,7 +76,7 @@ function ajouter(texte) {
 }
 for (const k in EXOS) { nommer(k, EXOS[k].nom, true); poserCoude(EXOS[k]); }
 /* Les exercices que l'athlète a créés : { cle, nom, p, mvt, genre }. */
-const PERSO = new Set(), MVT_DE = { quad: 'squat', ischio: 'ischio', fessier: 'charniere', mollet: 'mollets', tibial: 'mollets', adducteur: 'hanche', abducteur: 'hanche', lombaire: 'charniere', abdo: 'tronc', psoas: 'hanche', pec: 'pousse_h', dorsal: 'tire_v', hautdos: 'tire_h', epaule: 'epaule', coiffe: 'epaule', biceps: 'bras', triceps: 'bras', avantbras: 'bras' };
+const PERSO = new Set(), MVT_DE = { quad: 'squat', ischio: 'ischio', fessier: 'charniere', mollet: 'mollets', tibial: 'mollets', adducteur: 'hanche', abducteur: 'hanche', lombaire: 'charniere', abdo: 'tronc', psoas: 'hanche', pec: 'pousse_h', dorsal: 'tire_v', hautdos: 'tire_h', epaule: 'epaule', coiffe: 'epaule', biceps: 'bras', triceps: 'bras', avantbras: 'bras', cou: 'epaule' };
 function perso(l) {
   const vus = new Set(); for (const x of Array.isArray(l) ? l : []) { if (!x || !/^x-/.test(x.cle || '') || !x.nom) continue; vus.add(x.cle); const p = (x.p || []).filter(m => MUSCLES[m]), e = { cle: x.cle, nom: String(x.nom).slice(0, 60), mvt: MVT_DE[p[0]] || 'tronc', genre: 'force', p, s: [], u: false, h: false, pdc: false, m: false, z: [], perso: true }; EXOS[x.cle] = e; poserCoude(e); if (!PERSO.has(x.cle)) { PERSO.add(x.cle); NEUFS.add(x.cle); nommer(x.cle, e.nom, true); } }
   for (const c of [...PERSO]) if (!vus.has(c)) { PERSO.delete(c); NEUFS.delete(c); delete EXOS[c]; CHERCHE.delete(c); for (const [k, v] of NOMS) if (v === c) NOMS.delete(k); for (const l2 of PAR_MOT.values()) for (let i = l2.length - 1; i >= 0; i--) if (l2[i].cle === c) l2.splice(i, 1); }
@@ -95,9 +95,11 @@ function proche(a, b) {
   for (const n of [a.length, a.length - 1, a.length + 1]) { const c = b.slice(0, n); if (c.length !== n) continue; let i = 0; while (i < a.length && a[i] === c[i]) i++; const x = a.slice(i), y = c.slice(i); if (x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || x.length > 1 && y.length > 1 && x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2)) return true; }
   return false;
 }
+/* Des mots de traducteur automatique, vus dans d'autres applis : « boucle de marteau » pour curl marteau. */
+const AUTRE = { boucle: 'curl', boucles: 'curl', rangee: 'rowing', rangees: 'rowing', mouche: 'ecarte', mouches: 'ecarte', cable: 'poulie', cables: 'poulie', levier: 'machine', accroupi: 'squat', accroupis: 'squat' };
 /* usage : { clé: nombre de fois }. Chaque mot tapé doit commencer un mot du nom, d'un autre nom, ou du muscle. Rend les exercices, le meilleur d'abord. */
 function chercher(q, { usage = {}, n = 8 } = {}) {
-  const T = plat(q).split(' ').filter(Boolean); if (!T.length) return []; const L = [];
+  const T = plat(q).split(' ').map(t => AUTRE[t] || t).filter(t => t && !PETITS.test(t)); if (!T.length) return []; const L = [];
   for (const [cle, noms] of CHERCHE) {
     const e = EXOS[cle]; let best = 1e9; const musc = e.p.flatMap(m => plat(MUSCLES[m]).split(' '));
     for (const N of noms) {

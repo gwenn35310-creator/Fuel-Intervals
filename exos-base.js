@@ -19,7 +19,7 @@ const LISTE = `
 +spanish|squat espagnol;spanish squat isometrique
 +leg_ext|leg extension machine;extension des jambes;extension de jambes;machine quadriceps;leg extensions
 +fente|lunge;lunges;fentes halteres;fentes barre
-+fente_arr|reverse lunge;fentes en arriere;fente arriere;fentes arriere alternees
++fente_arr|reverse lunge;fentes en arriere;fente arriere;fentes arriere alternees;rear lunge
 +fente_march|walking lunge;walking lunges;fentes en marchant;fente marchee
 +bulgare|bulgarian split squat;split squat bulgare;squat bulgare;fente bulgare;fentes bulgares halteres
 +split_squat|fentes statiques;fente fixe;split squat halteres;fentes sur place
@@ -40,8 +40,8 @@ const LISTE = `
 +mollet_1j|single leg calf raise;mollet unilateral;mollets unilateral;mollets sur une jambe
 +soleaire|soleus isometrique;soleaire tenu;soleus hold;isometrie soleaire
 +tibial|tibialis raises;tibialis raise;tibialis;releves de pointes;toe raise;tibial contre le mur
-+adducteur|hip adduction machine;machine a adducteurs;adduction machine;adducteurs machine;adducteurs
-+abducteur|hip abduction machine;machine a abducteurs;abduction machine;abducteurs machine;abducteurs
++adducteur|hip adduction machine;machine a adducteurs;adduction machine;adducteurs machine;adducteurs;lever seated hip adduction
++abducteur|hip abduction machine;machine a abducteurs;abduction machine;abducteurs machine;abducteurs;lever seated hip abduction
 +copenhague|copenhagen;copenhague;planche copenhague;gainage copenhague
 +dc|bench press;developpe couche barre;barbell bench press;bench;developpe couche lourd
 +dc_h|dumbbell bench press;developpe couche avec halteres;developpe halteres;developpe plat halteres
@@ -53,25 +53,25 @@ const LISTE = `
 +dips|dips barres paralleles;chest dips;dips lestes;dips triceps
 +ecarte|chest fly;ecarte;ecarte pectoraux
 +dm|military press;developpe militaire barre;overhead press;developpe epaules barre;strict press;ohp
-+dm_h|dumbbell shoulder press;developpe epaules halteres;developpe assis halteres;developpe halteres assis;seated dumbbell press
++dm_h|dumbbell shoulder press;developpe epaules halteres;developpe assis halteres;developpe halteres assis;seated dumbbell press;alternate shoulder press;alternate side press;developpe epaules alterne
 +push_press|push press barre;developpe avec elan
 +push_press_h|dumbbell push press;push press avec halteres
 +landmine|landmine press un bras;developpe landmine;presse landmine
 +elev_lat|lateral raise;lateral raises;elevation laterale;elevations laterales halteres;elevation laterale halteres
-+elev_front|front raise;elevations frontales;elevation frontale;elevations frontales halteres
++elev_front|front raise;elevations frontales;elevation frontale;elevations frontales halteres;front raise alterne;standing alternate raise
 +face_pull|face pull poulie;face pull corde;tirage visage
-+reverse_fly|reverse fly;oiseau halteres;rear delt fly;ecarte arriere;elevations buste penche;deltoide posterieur halteres
++reverse_fly|reverse fly;oiseau halteres;rear delt fly;ecarte arriere;elevations buste penche;deltoide posterieur halteres;rear fly;one arm rear delt fly
 +rot_ext|external rotation;rotation externe;rotation externe elastique;rotation externe poulie;coiffe des rotateurs elastique
 +scap|scapular push up;scapular push ups;scap push up;pompe scapulaire
 +traction|pull up;pull ups;traction pronation;tractions pronation;tractions lestees;tractions barre fixe;traction lestee;tractions larges
-+tirage_v|lat pulldown;tirage poitrine;tirage poulie haute;tirage vertical large;tirage vertical pronation;lat pull down
++tirage_v|lat pulldown;tirage poitrine;tirage poulie haute;tirage vertical large;tirage vertical pronation;lat pull down;pulldown;bar lateral pulldown;lateral pulldown;tirage nuque;rear pulldown
 +tirage_v1|single arm lat pulldown;tirage vertical unilateral
-+pullover|straight arm pulldown;pull over poulie;tirage bras tendus;pull over a la poulie haute;pullover poulie
++pullover|straight arm pulldown;pull over poulie;tirage bras tendus;pull over a la poulie haute;pullover poulie;lat pushdown;cable standing lat pushdown
 +rowing|barbell row;bent over row;rowing barre buste penche;tirage buste penche;rowing penche
 +low_row|seated cable row;tirage horizontal poulie;tirage assis;rowing assis poulie;tirage poulie basse;rowing poulie basse;low row
 +low_row1|single arm cable row;tirage horizontal unilateral;rowing poulie un bras
 +rowing_1|one arm dumbbell row;rowing haltere;rowing haltere un bras;rowing unilateral;dumbbell row;rowing kettlebell;bucheron haltere
-+rowing_app|chest supported row;rowing banc incline;rowing sur banc incline;rowing poitrine en appui
++rowing_app|chest supported row;rowing banc incline;rowing sur banc incline;rowing poitrine en appui;incline row;dumbbell incline row;rowing halteres banc incline
 +rowing_lm|landmine row;rowing a la landmine
 +tirage_el|rowing elastique;resistance band row;tirage horizontal elastique;tirage avec elastique
 +curl|biceps curl;curls;curl;flexion des bras
@@ -80,7 +80,7 @@ const LISTE = `
 +planche_lat|side plank;gainage lateral;gainage oblique;planche sur le cote
 +deadbug|dead bugs;deadbug;scarabee
 +pallof|pallof;anti rotation poulie;pallof elastique;pallof press isometrique
-+abwheel|ab wheel;ab roller;roulette abdos;ab rollout;roue abdos
++abwheel|ab wheel;ab roller;roulette abdos;ab rollout;roue abdos;wheel rollout;roulette abdominale
 +situp|abdominaux;abdos au sol
 +farmer|farmer walk;farmer carry;farmers walk;farmer s walk;marche avec halteres;farmer
 +box_jump|saut sur box;sauts sur caisse;saut sur caisse
@@ -97,14 +97,14 @@ const LISTE = `
 +mb_slam|medicine ball slam;ball slam;slam ball;slams
 +mb|lancer medecine ball;chest pass medecine ball;lancer poitrine medecine ball;medicine ball throw;passe poitrine medecine ball
 +burpee|burpee;burpees controles
-+cardio|echauffement cardio;finisher cardio
++cardio|echauffement cardio;finisher cardio;course
 +mob|mobilite generale;mobilite articulaire;mobilite globale;echauffement articulaire;mobility
 # Squat et presse
 box_squat|Box squat|squat|force|quad fessier|ischio lombaire|genou dos|squat sur box;squat sur caisse;squat sur banc
 squat_pause|Squat avec pause|squat|force|quad fessier|lombaire|genou dos|pause squat;squat pause;squat temps d'arret
 squat_zercher|Squat Zercher|squat|force|quad fessier|abdo hautdos|genou dos|zercher squat;zercher
 squat_ohs|Squat bras tendus|squat|force|quad fessier|epaule abdo|genou epaule|overhead squat;squat d'arrache;squat barre au dessus de la tete
-squat_sumo|Squat sumo|squat|force|fessier adducteur quad|ischio|genou hanche|sumo squat;plie squat;squat jambes ecartees
+squat_sumo|Squat sumo|squat|force|fessier adducteur quad|ischio|genou hanche|sumo squat;plie squat;squat jambes ecartees;dumbbell sumo squat;kettlebell sumo squat
 squat_ssb|Squat barre safety|squat|force|quad fessier|lombaire hautdos|genou dos|safety bar squat;ssb squat;squat ssb
 squat_h|Squat haltères|squat|force|quad fessier|adducteur|h genou|dumbbell squat;squat avec halteres;squat halteres aux cotes
 squat_landmine|Squat landmine|squat|force|quad fessier|abdo|genou|landmine squat
@@ -140,13 +140,15 @@ pont_marche|Pont fessier avec marche|charniere|force|fessier|ischio abdo|c u|mar
 frog_pump|Frog pump|charniere|force|fessier|adducteur|c hanche|pont grenouille;frog pumps
 reverse_hyper|Extension de hanches inversée|charniere|force|fessier ischio|lombaire|dos|reverse hyper;reverse hyperextension;hyperextension inversee
 kickback_p|Kickback à la poulie|charniere|force|fessier|ischio|u m hanche|cable kickback;glute kickback;extension de hanche poulie;kickback fessier
-donkey_kick|Donkey kick|charniere|force|fessier|abdo|u c m|donkey kicks;kickback au sol;extension de hanche quatre pattes
+donkey_kick|Donkey kick|charniere|force|fessier|abdo|u c m|donkey kicks;kickback au sol;extension de hanche quatre pattes;kicks leg bent
 hyperext_iso|Extension lombaire tenue|charniere|iso|lombaire|fessier ischio|c dos|back extension hold;sorensen;biering sorensen;hyperextension tenue
 superman|Superman|charniere|force|lombaire|fessier|c dos|supermans;extension du dos au sol
 arch|Superman tenu|charniere|iso|lombaire|fessier|c dos|arch hold;arch body hold;gainage dorsal
 jefferson|Jefferson curl|charniere|force|lombaire ischio||dos ischio|enroulement vertebral;jefferson
 traineau_tire|Tirage de traîneau|charniere|force|fessier ischio|mollet hautdos||sled drag;sled pull;tirer le traineau
 charniere_mob|Charnière de hanche au bâton|charniere|mob||||hip hinge;flexion de hanche au baton
+kickback_m|Extension de hanche machine|charniere|force|fessier|ischio|u m hanche|machine a fessiers;fessiers machine;lever standing hip extension;glute machine
+superman_tire|Superman avec tirage|charniere|force|lombaire hautdos|fessier|c dos|superman row;superman tirage serviette
 # Une jambe
 fente_av|Fentes avant|unilateral|force|quad fessier|ischio adducteur|u genou|forward lunge;fente avant;fentes en avant
 fente_lat|Fentes latérales|unilateral|force|quad fessier adducteur|abducteur|u genou hanche|side lunge;lateral lunge;fente laterale
@@ -175,6 +177,7 @@ leg_curl_1j|Leg curl une jambe|ischio|force|ischio||u m ischio|single leg curl;l
 leg_curl_ballon|Leg curl sur ballon|ischio|force|ischio fessier|abdo|c ischio|swiss ball leg curl;stability ball hamstring curl;leg curl swiss ball
 leg_curl_glisse|Leg curl glissé|ischio|force|ischio fessier|abdo|c ischio|slider leg curl;leg curl serviette;sliding leg curl
 leg_curl_el|Leg curl élastique|ischio|force|ischio||c m ischio|band leg curl;leg curl avec elastique
+leg_curl_h|Leg curl avec haltère|ischio|force|ischio||m ischio|dumbbell leg curl;dumbbell lying hamstring curl;lying femoral;leg curl haltere entre les pieds
 ghr|Glute-ham raise|ischio|force|ischio fessier|mollet lombaire|c ischio|glute ham raise;ghr;releve ischio fessiers
 razor|Razor curl|ischio|force|ischio|fessier|c ischio|razor
 nordic_assiste|Nordic assisté|ischio|force|ischio||c ischio|assisted nordic;nordic assiste elastique
@@ -212,23 +215,24 @@ psoas_iso|Psoas isométrique|hanche|iso|psoas|abdo|u c hanche|hip flexor hold;mo
 dc_serre|Développé couché prise serrée|pousse_h|force|triceps pec|epaule|epaule|close grip bench press;developpe serre;developpe couche serre
 dc_pause|Développé couché avec pause|pousse_h|force|pec|triceps epaule|epaule|paused bench press;developpe couche pause
 dc_guide|Développé couché guidé|pousse_h|force|pec|triceps epaule|epaule|smith machine bench press;developpe couche smith;developpe couche cadre guide
-dc_neutre|Développé couché haltères prise neutre|pousse_h|force|pec triceps|epaule|h epaule|neutral grip dumbbell press;hammer press halteres
+dc_neutre|Développé couché haltères prise neutre|pousse_h|force|pec triceps|epaule|h epaule|neutral grip dumbbell press;hammer press halteres;lying hammer press
 dc_1b|Développé couché un bras|pousse_h|force|pec|triceps epaule abdo|u epaule|single arm dumbbell bench press;developpe couche unilateral
 dc_el|Développé élastique|pousse_h|force|pec|triceps epaule|c epaule|band chest press;developpe debout elastique
 dc_poulie|Développé à la poulie|pousse_h|force|pec|triceps epaule abdo|epaule|cable chest press;developpe debout poulie
 di_guide|Développé incliné guidé|pousse_h|force|pec epaule|triceps|epaule|smith machine incline press;developpe incline smith
 di_machine|Développé incliné machine|pousse_h|force|pec epaule|triceps|epaule|incline chest press machine;presse inclinee pectoraux
-dd|Développé décliné|pousse_h|force|pec|triceps|epaule|decline bench press;developpe decline barre
+dc_sup|Développé couché prise inversée|pousse_h|force|pec triceps|epaule|epaule|reverse grip bench press;one arm reverse grip press;developpe couche supination
+dd|Développé décliné|pousse_h|force|pec|triceps|epaule|decline bench press;developpe decline barre;decline wide grip press
 dd_h|Développé décliné haltères|pousse_h|force|pec|triceps|h epaule|decline dumbbell press
 floor|Développé au sol|pousse_h|force|pec triceps|epaule|epaule|floor press;floor press barre
 floor_h|Développé au sol haltères|pousse_h|force|pec triceps|epaule|h epaule|dumbbell floor press;floor press halteres
-squeeze_press|Squeeze press|pousse_h|force|pec|triceps|h epaule|hex press;developpe halteres serres
+squeeze_press|Squeeze press|pousse_h|force|pec|triceps|h epaule|hex press;developpe halteres serres;close grip dumbbell press;dumbbell close grip press
 svend|Svend press|pousse_h|force|pec|epaule|m|svend
 ecarte_h|Écartés haltères|pousse_h|force|pec|epaule|h m epaule|dumbbell fly;ecarte couche halteres;ecartes couches
-ecarte_inc|Écartés inclinés|pousse_h|force|pec|epaule|h m epaule|incline dumbbell fly;ecartes inclines halteres;ecarte incline
-ecarte_p|Écartés à la poulie|pousse_h|force|pec|epaule|m epaule|cable crossover;cable fly;ecarte poulie;ecarte poulie vis a vis;poulie vis a vis;crossover
-ecarte_pb|Écartés poulie basse|pousse_h|force|pec|epaule|m epaule|low cable fly;low to high cable fly
-pec_deck|Pec deck|pousse_h|force|pec||m epaule|butterfly;pec deck machine;ecarte machine;machine butterfly
+ecarte_inc|Écartés inclinés|pousse_h|force|pec|epaule|h m epaule|incline dumbbell fly;ecartes inclines halteres;ecarte incline;incline fly
+ecarte_p|Écartés à la poulie|pousse_h|force|pec|epaule|m epaule|cable crossover;cable fly;ecarte poulie;ecarte poulie vis a vis;poulie vis a vis;crossover;standing fly;middle fly;cable standing fly;ecartes debout poulie
+ecarte_pb|Écartés poulie basse|pousse_h|force|pec|epaule|m epaule|low cable fly;low to high cable fly;low fly
+pec_deck|Pec deck|pousse_h|force|pec||m epaule|butterfly;pec deck machine;ecarte machine;machine butterfly;lever seated fly;seated fly machine
 pompe_inc|Pompes mains surélevées|pousse_h|force|pec|triceps epaule|c epaule|incline push up;pompes inclinees;pompes sur banc
 pompe_dec|Pompes pieds surélevés|pousse_h|force|pec epaule|triceps abdo|c epaule|decline push up;pompes declinees
 pompe_serree|Pompes serrées|pousse_h|force|triceps pec|epaule|c epaule|diamond push up;pompes diamant;close grip push up;pompes prise serree
@@ -237,8 +241,8 @@ pompe_anneaux|Pompes aux anneaux|pousse_h|force|pec|triceps abdo epaule|c epaule
 pompe_archer|Pompes archer|pousse_h|force|pec|triceps epaule|u c epaule|archer push up
 pompe_hindou|Pompes hindoues|pousse_h|force|epaule pec|triceps|c epaule|hindu push up;dive bomber
 pompe_iso|Pompe tenue|pousse_h|iso|pec triceps|epaule abdo|c epaule|push up hold;pompe isometrique
-dips_machine|Dips machine|pousse_h|force|pec triceps|epaule|epaule|machine dips;assisted dips;dips assistes;dips a la machine
-dips_banc|Dips sur banc|pousse_h|force|triceps|pec epaule|c epaule|bench dips;dips banc;dips entre deux bancs
+dips_machine|Dips machine|pousse_h|force|pec triceps|epaule|epaule|machine dips;assisted dips;dips assistes;dips a la machine;lever dip;lever seated dip
+dips_banc|Dips sur banc|pousse_h|force|triceps|pec epaule|c epaule|bench dips;dips banc;dips entre deux bancs;dip on floor with chair;triceps dips floor;dips sur chaise
 dips_anneaux|Dips aux anneaux|pousse_h|force|pec triceps|epaule|c epaule|ring dips
 # Poussées au-dessus de la tête
 dm_assis|Développé militaire assis|pousse_v|force|epaule|triceps|epaule|seated barbell press;developpe assis barre;seated military press
@@ -259,9 +263,9 @@ pendlay|Rowing Pendlay|tire_h|force|hautdos dorsal|biceps lombaire|dos|pendlay r
 rowing_sup|Rowing barre supination|tire_h|force|hautdos dorsal|biceps lombaire|dos|reverse grip bent over row;yates row;rowing yates;rowing supination
 rowing_h2|Rowing deux haltères|tire_h|force|hautdos dorsal|biceps lombaire|h dos|bent over dumbbell row;bent over two dumbbell row;rowing halteres buste penche
 rowing_tbar|Rowing barre T|tire_h|force|hautdos dorsal|biceps lombaire|dos|t bar row;t bar;rowing t bar
-rowing_m|Rowing machine|tire_h|force|hautdos dorsal|biceps||machine row;hammer strength row;iso row;rowing convergent;rowing assis machine
+rowing_m|Rowing machine|tire_h|force|hautdos dorsal|biceps||machine row;hammer strength row;iso row;rowing convergent;rowing assis machine;lever row;lever reverse grip vertical row;rowing levier
 rowing_haut|Rowing coudes hauts|tire_h|force|hautdos|epaule biceps||high row;tirage horizontal coudes hauts
-rowing_inv|Rowing inversé|tire_h|force|hautdos dorsal|biceps abdo|c|inverted row;australian pull up;tractions australiennes;tractions horizontales;rowing trx;trx row;rowing anneaux
+rowing_inv|Rowing inversé|tire_h|force|hautdos dorsal|biceps abdo|c|inverted row;australian pull up;tractions australiennes;tractions horizontales;rowing trx;trx row;rowing anneaux;suspended row
 rowing_seal|Rowing planche|tire_h|force|hautdos dorsal|biceps||seal row;rowing allonge
 meadows|Rowing Meadows|tire_h|force|dorsal hautdos|biceps|u|meadows row
 renegade|Renegade row|tire_h|force|hautdos abdo|biceps triceps|h|rowing en planche;rowing renegat
@@ -277,9 +281,11 @@ traction_iso|Traction tenue|tire_v|iso|dorsal biceps|hautdos|c epaule|flexed arm
 traction_archer|Tractions archer|tire_v|force|dorsal|biceps hautdos|u c epaule|archer pull up
 muscle_up|Muscle-up|tire_v|puissance|dorsal pec triceps|biceps abdo|c epaule|muscle up;muscle ups
 tirage_serre|Tirage vertical prise serrée|tire_v|force|dorsal|biceps hautdos|epaule|close grip lat pulldown;close grip front lat pulldown;tirage vertical serre
-tirage_sup|Tirage vertical supination|tire_v|force|dorsal biceps|hautdos|epaule|reverse grip lat pulldown;underhand cable pulldowns
-tirage_neutre|Tirage vertical prise neutre|tire_v|force|dorsal|biceps hautdos|epaule|neutral grip lat pulldown;v bar pulldown
-tirage_v_el|Tirage vertical élastique|tire_v|force|dorsal|biceps|c epaule|band lat pulldown
+tirage_sup|Tirage vertical supination|tire_v|force|dorsal biceps|hautdos|epaule|reverse grip lat pulldown;underhand cable pulldowns;cable reverse grip pulldown;reverse grip pulldown
+tirage_neutre|Tirage vertical prise neutre|tire_v|force|dorsal|biceps hautdos|epaule|neutral grip lat pulldown;v bar pulldown;cable wide neutral grip pulldown;neutral grip pulldown
+tirage_v_m|Tirage vertical machine|tire_v|force|dorsal|biceps hautdos|epaule|machine pulldown;lever pulldown;lever front pulldown;lever lateral pulldown;tirage convergent;tirage vertical convergent
+tirage_sol|Tirage au sol, serviette|tire_v|force|dorsal|abdo|c|sliding floor pulldown;towel pulldown;tirage serviette au sol
+tirage_v_el|Tirage vertical élastique|tire_v|force|dorsal|biceps|c epaule|band lat pulldown;band kneeling one arm pulldown
 pullover_h|Pull-over haltère|tire_v|force|dorsal pec|triceps|m epaule|dumbbell pullover;pull over haltere;pull over barre;pullover haltere
 corde_lisse|Grimper de corde|tire_v|force|dorsal biceps|hautdos abdo|c epaule|rope climb;corde lisse
 nage_el|Élastiques de natation|tire_v|force|dorsal triceps|epaule|c m epaule|swim cord;stretch cordz;tirage nageur elastique;elastique natation;elastiques nage
@@ -294,6 +300,7 @@ oiseau_p|Oiseau à la poulie|epaule|force|hautdos epaule||m|cable reverse fly;ca
 oiseau_m|Oiseau machine|epaule|force|hautdos epaule||m|reverse machine flyes;reverse pec deck;pec deck inverse;rear delt machine
 band_pull|Écartés élastique arrière|epaule|force|hautdos|coiffe epaule|c m|band pull apart;pull apart;band pull aparts;ouverture elastique
 face_pull_el|Face pull élastique|epaule|force|hautdos|coiffe epaule|c m|band face pull;face pull a l'elastique
+face_pull_trx|Face pull au TRX|epaule|force|hautdos|coiffe epaule|c|suspension face pull;trx face pull;face pull sangles
 rot_int|Rotation interne d'épaule|epaule|force|coiffe||u m|internal rotation;rotation interne;rotation interne elastique
 rot_ext_h|Rotation externe haltère couché|epaule|force|coiffe||u m|side lying external rotation;rotation externe couche;external rotation dumbbell
 rot_ext_haut|Rotation externe bras levé|epaule|force|coiffe|epaule|u m|external rotation at ninety degrees;rotation externe coude haut
@@ -304,6 +311,9 @@ cuban|Cuban press|epaule|force|coiffe epaule|hautdos|m epaule|cuban rotation
 halo|Halo kettlebell|epaule|force|epaule coiffe|abdo|m|kettlebell halo;halo
 rowing_menton|Rowing menton|epaule|force|epaule hautdos|biceps|epaule|upright row;upright barbell row;tirage menton
 depression_scap|Abaissement des omoplates|epaule|force|hautdos|dorsal|c m|scapular depression;scap dips;dips scapulaires
+cou_flex|Flexion du cou|epaule|force|cou||m|neck flexion;lying neck flexion;flexion cervicale
+cou_ext|Extension du cou|epaule|force|cou|hautdos|m|neck extension;lying neck extension;extension cervicale
+cou_iso|Cou isométrique|epaule|iso|cou||c m|isometric neck;gainage du cou;gainage cervical;neck isometric
 wall_slide|Glissés au mur|epaule|mob|||epaule|wall slide;wall slides;wall angels;anges au mur
 # Bras
 curl_barre|Curl barre|bras|force|biceps|avantbras|m|barbell curl;ez bar curl;curl barre ez;curl ez
@@ -315,7 +325,7 @@ curl_p|Curl à la poulie|bras|force|biceps|avantbras|m|cable curl;curl poulie ba
 curl_conc|Curl concentré|bras|force|biceps||u m|concentration curl;concentration curls;curl concentration
 curl_spider|Curl araignée|bras|force|biceps||m|spider curl
 curl_m|Curl machine|bras|force|biceps||m|machine bicep curl
-curl_inv|Curl inversé|bras|force|avantbras|biceps|m|reverse curl;reverse barbell curl;curl pronation
+curl_inv|Curl inversé|bras|force|avantbras|biceps|m|reverse curl;reverse barbell curl;curl pronation;reverse grip biceps curl
 curl_zottman|Curl Zottman|bras|force|biceps avantbras||h m|zottman curl
 curl_bay|Curl poulie bras en arrière|bras|force|biceps||u m|bayesian curl;curl bayesien
 curl_el|Curl élastique|bras|force|biceps||c m|band curl;curl avec elastique
@@ -324,16 +334,17 @@ poignet_flex|Flexion des poignets|bras|force|avantbras||m|wrist curl;palms up ba
 poignet_ext|Extension des poignets|bras|force|avantbras||m|reverse wrist curl;palms down wrist curl over a bench
 poignet_exc|Extension excentrique du poignet|bras|force|avantbras||u m|eccentric wrist extension;tyler twist;excentrique epicondylite
 pronation|Pronation et supination|bras|force|avantbras||u m|dumbbell lying pronation;dumbbell lying supination;pronation supination marteau
+doigts|Flexion des doigts|bras|force|avantbras||m|finger curl;finger curls;behind back finger curl;curl doigts
 enroule|Enrouleur de poignets|bras|force|avantbras||m|wrist roller
 gripper|Pince de musculation|bras|force|avantbras||u m|hand gripper;gripper;grip;captains of crush
 pince|Pincé de disques|bras|iso|avantbras||m|plate pinch;pinch grip
 dead_hang|Suspension à la barre|bras|iso|avantbras|dorsal hautdos|c epaule|dead hang;suspension;suspension barre fixe
-triceps_p|Extension triceps à la poulie|bras|force|triceps||m|triceps pushdown;triceps pushdown rope attachment;triceps corde;extension triceps corde;triceps poulie haute;triceps poulie;pushdown
-triceps_tete|Extension triceps au-dessus de la tête|bras|force|triceps|epaule|m|overhead triceps extension;triceps overhead extension with rope;triceps nuque;extension nuque;standing dumbbell triceps extension;extension verticale triceps
+triceps_p|Extension triceps à la poulie|bras|force|triceps||m|triceps pushdown;triceps pushdown rope attachment;triceps corde;extension triceps corde;triceps poulie haute;triceps poulie;pushdown;cable pushdown;pushdown poulie;one arm pushdown
+triceps_tete|Extension triceps au-dessus de la tête|bras|force|triceps|epaule|m|overhead triceps extension;triceps overhead extension with rope;triceps nuque;extension nuque;standing dumbbell triceps extension;extension verticale triceps;seated bench extension;standing one arm extension
 barre_front|Barre au front|bras|force|triceps||m|skull crusher;skull crushers;lying triceps press;lying triceps extension;ez bar skullcrusher;skullcrusher
-triceps_h|Extension triceps haltères couché|bras|force|triceps||h m|lying dumbbell tricep extension;extension triceps halteres
+triceps_h|Extension triceps haltères couché|bras|force|triceps||h m|lying dumbbell tricep extension;extension triceps halteres;lying single extension
 triceps_1b|Extension triceps un bras|bras|force|triceps||u m|single arm triceps extension;triceps unilateral poulie;extension triceps unilaterale
-kickback_t|Kickback triceps|bras|force|triceps||u m|tricep dumbbell kickback;triceps kickback;kickback halteres
+kickback_t|Kickback triceps|bras|force|triceps||u m|tricep dumbbell kickback;triceps kickback;kickback halteres;kickback;standing kickback;dumbbell kickback
 triceps_el|Extension triceps élastique|bras|force|triceps||c m|band triceps extension;triceps elastique
 triceps_iso|Extension triceps isométrique|bras|iso|triceps||m|isometric triceps extension;triceps isometrique;triceps tenu
 triceps_exc|Extension triceps excentrique|bras|force|triceps||m|eccentric triceps extension;triceps excentrique
@@ -353,7 +364,9 @@ hollow_rock|Hollow rock|tronc|force|abdo|psoas|c|hollow rocks;bascules hollow
 crunch|Crunch|tronc|force|abdo||c m|crunches;crunchs;crunch au sol;releves de buste
 crunch_p|Crunch à la poulie|tronc|force|abdo||m|cable crunch;crunch poulie haute;kneeling cable crunch
 crunch_inv|Crunch inversé|tronc|force|abdo|psoas|c|reverse crunch;enroulement du bassin
-crunch_velo|Crunch vélo|tronc|force|abdo|psoas|c|bicycle crunch;air bike;crunch croise;crunch oblique;bicycle crunches
+talons|Touches de talons|tronc|force|abdo||c|heel touchers;alternate heel touchers;heel touches;crunch talons
+kick_sit|Kick sit|tronc|force|abdo|epaule|c|kick out sit;breakdancer
+crunch_velo|Crunch vélo|tronc|force|abdo|psoas|c|bicycle crunch;air bike;crunch croise;crunch oblique;bicycle crunches;elbow to knee;coude genou;twisting crunch;oblique crunches
 crunch_m|Crunch machine|tronc|force|abdo||m|ab crunch machine;machine abdos;machine a abdos
 crunch_ballon|Crunch sur ballon|tronc|force|abdo||c m|exercise ball crunch;swiss ball crunch
 sit_up|Sit-up|tronc|force|abdo psoas||c|sit up;sit ups;redressements assis
@@ -364,9 +377,9 @@ releve_jambes|Relevés de jambes suspendu|tronc|force|abdo psoas|avantbras|c|han
 releve_genoux|Relevés de genoux suspendu|tronc|force|abdo psoas|avantbras|c|hanging knee raise;knee raise;chaise romaine;releves de genoux
 releve_sol|Relevés de jambes au sol|tronc|force|abdo psoas||c|lying leg raise;flat bench lying leg raise;leg raise au sol;releves de jambes
 toes_bar|Pieds à la barre|tronc|force|abdo psoas|dorsal avantbras|c|toes to bar;pointes de pieds barre;ttb
-battements|Battements de jambes|tronc|force|abdo psoas||c|flutter kicks;flutter kick;ciseaux;battements abdos
+battements|Battements de jambes|tronc|force|abdo psoas||c|flutter kicks;flutter kick;ciseaux;battements abdos;scissor kicks;scissors;lying scissor kick
 russian_twist|Russian twist|tronc|force|abdo|psoas||russian twists;rotation russe;twist russe
-woodchop|Rotation à la poulie|tronc|force|abdo|epaule|u|woodchop;woodchopper;standing cable wood chop;bucheron poulie;rotation tronc poulie
+woodchop|Rotation à la poulie|tronc|force|abdo|epaule|u|woodchop;woodchopper;standing cable wood chop;bucheron poulie;rotation tronc poulie;cable twist;twist poulie
 rot_el|Rotation élastique|tronc|force|abdo|epaule|u c|band rotation;rotation tronc elastique
 rot_landmine|Rotations landmine|tronc|force|abdo|epaule||landmine rotation;landmine twist;landmine rotations
 rot_machine|Rotation du buste machine|tronc|force|abdo||m|torso rotation;rotary torso
@@ -425,10 +438,13 @@ sac_epaule|Sac à l'épaule|puissance|puissance|fessier hautdos|ischio lombaire|
 rameur|Rameur|tronc|cardio||||rowing ergometer;row erg;rameur concept;rower
 skierg|SkiErg|tronc|cardio||||ski erg;ski ergometre;skierg
 airbike|Vélo à bras|tronc|cardio||||assault bike;air bike cardio;echo bike;airbike
-velo_salle|Vélo de salle|tronc|cardio||||bicycling stationary;velo statique;spinning;bike erg
-tapis|Tapis de course|tronc|cardio||||treadmill;running treadmill;tapis roulant
-elliptique|Vélo elliptique|tronc|cardio||||elliptical trainer;elliptique
-stair|Simulateur d'escalier|tronc|cardio||||stairmaster;step mill;stair climber
+velo_salle|Vélo de salle|tronc|cardio||||bicycling stationary;velo statique;spinning;bike erg;velo couche;recumbent bike
+tapis|Tapis de course|tronc|cardio||||treadmill;running treadmill;tapis roulant;run on treadmill;walking on treadmill;course sur tapis;marche sur tapis
+elliptique|Vélo elliptique|tronc|cardio||||elliptical trainer;elliptique;elliptical machine walk
+stair|Simulateur d'escalier|tronc|cardio||||stairmaster;step mill;stair climber;machine escalier
+marche_incl|Marche inclinée|tronc|cardio||||walking on incline treadmill;marche inclinee sur tapis;incline walk
+escaliers|Montées d'escaliers|tronc|cardio|||c|stair up;stair climbing;escaliers
+jumping_jack|Jumping jacks|tronc|cardio|||c|jumping jack;pantins
 corde_saut|Corde à sauter|tronc|cardio|||c|jump rope;rope jumping;corde a sauter;cordes a sauter;double unders
 battle_rope|Cordes ondulatoires|tronc|cardio||||battle rope;battling ropes;battle ropes
 # Mobilité
@@ -441,13 +457,15 @@ etir_ischio|Étirement des ischios|tronc|mob|||c|hamstring stretch;etirement isc
 etir_quad|Étirement des quadriceps|tronc|mob|||c|quad stretch;couch stretch;etirement quadriceps
 etir_mollet|Étirement des mollets|tronc|mob|||c|calf stretch;etirement mollet
 etir_fessier|Étirement du fessier|tronc|mob|||c|pigeon stretch;pigeon;etirement fessiers;piriforme
-etir_pec|Étirement des pectoraux|tronc|mob|||c|chest stretch;pec stretch;ouverture poitrine
+etir_pec|Étirement des pectoraux|tronc|mob|||c|chest stretch;pec stretch;ouverture poitrine;standing one arm chest stretch
 etir_dorsal|Étirement des dorsaux|tronc|mob|||c|lat stretch;etirement grand dorsal
+etir_dos|Étirement du dos|tronc|mob|||c|back stretch;etirement lombaires;etirement du bas du dos
+etir_cou|Étirement du cou|tronc|mob|||c|neck stretch;side neck stretch;etirement cervical
 etir_adduct|Étirement des adducteurs|tronc|mob|||c|adductor stretch;grenouille;frog stretch
 cheville_mur|Cheville au mur|tronc|mob|||c|knee to wall;ankle mobility;mobilite cheville;mobilite de cheville
 epaule_baton|Passages d'épaules au bâton|tronc|mob|||c|shoulder dislocates;dislocations epaules;pass through
 sleeper|Sleeper stretch|tronc|mob|||c|etirement capsule posterieure
-cobra|Cobra|tronc|mob|||c|cobra stretch;extension thoracique
+cobra|Cobra|tronc|mob|||c|cobra stretch;extension thoracique;cobra yoga pose
 enfant|Posture de l'enfant|tronc|mob|||c|child s pose;posture enfant
 rouleau_m|Rouleau de massage|tronc|mob|||c|foam rolling;foam roller;automassage;rouleau mousse
 chenille|Chenille|tronc|mob|||c|inchworm;inchworms;marche des mains
@@ -459,7 +477,8 @@ gammes|Gammes de course|tronc|mob|||c|running drills;a skip;b skip;montees de ge
 racine.Exos.ajouter(LISTE);
 /* Des noms que les règles de exos.js rangeraient mal, surtout ceux de la bibliothèque anglaise de Strava. */
 racine.Exos.regles([
-  ['poignet_ext', /(palms? ?down|reverse|extension).*(wrist|poignet)/], ['poignet_flex', /wrist curl|(flexion|curl).*poignet/], ['shrug', /shrug|haussement/], ['turkish', /turkish|get ?up style/], ['pompe_explo', /plyo\w*.*push ?ups?/],
-  ['rowing_menton', /upright.*row|rowing menton/], ['leg_curl_el', /(band|elastique).*(hamstring|leg) curl/], ['dm_guide', /smith.*(shoulder|overhead) (press|raise)/], ['di_guide', /smith.*inclin.*press/], ['dc_guide', /smith.*(bench|decline|chest) ?press|smith.*press/], ['floor', /floor press/], ['rowing_haut', /high (pulley )?row/]
+  ['crunch_p', /(cable|poulie).*crunch|crunch.*(cable|poulie)/], ['crunch_m', /(lever|machine).*crunch|crunch.*machine/], ['poignet_ext', /(palms? ?down|revers\w*|extension).*(wrist|poignet)/], ['poignet_flex', /wrist curl|(flexion|curl).*poignet/], ['shrug', /shrug|haussement/], ['turkish', /turkish|get ?up style/], ['pompe_explo', /plyo\w*.*push ?ups?/],
+  ['rowing_menton', /upright.*row|rowing menton/], ['leg_curl_el', /(band|elastique).*(hamstring|leg) curl/], ['dm_guide', /smith.*(shoulder|overhead) (press|raise)/], ['di_guide', /smith.*inclin.*press/], ['dc_guide', /smith.*(bench|decline|chest) ?press|smith.*press/], ['floor', /floor press/], ['rowing_haut', /high (pulley )?row/],
+  ['curl_inc', /inclin.*\bcurls?\b|\bcurls?\b.*inclin/], ['doigts', /finger curl/], ['leg_curl_h', /(dumbbell|halteres?).*(hamstring|leg) curl/], ['rowing_app', /inclin\w* (dumbbell )?row|dumbbell inclin\w* row/], ['releve_jambes', /(hanging|captain\w*|suspendu).*(leg|knee|hip|jambes?|genoux?).*(raise|releve)|(hanging|captain\w*).*raise/], ['dm_machine', /lever.*(shoulder|military) press/], ['crunch_velo', /(twist|cross|oblique|bic?ycle)\w*.*crunch/], ['crunch', /\bcrunch/]
 ]);
 })(typeof globalThis !== 'undefined' ? globalThis : window);
