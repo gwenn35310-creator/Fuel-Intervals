@@ -75,7 +75,7 @@ cd essais && ./tout.sh
 - Photo d'un plat, mesurée le 29 décembre avec la vraie IA gratuite (Groq) sur 10 plats pesés de Nutrition5k : elle reconnaît bien les aliments, mais se trompe de 34 % sur le poids de l'assiette. Elle les voit toutes de la même taille : les petites gonflées de 24 %, les grosses réduites de 22 %. Changer la consigne n'y fait rien : volume d'abord, 32 % ; place et épaisseur de chaque aliment, 43 % ; et ce modèle ne réfléchit pas quand il y a une image. Un seul vrai poids donné par l'athlète ramène l'erreur de 40 à 19 % (7 plats, lus trois fois). D'où `oeil.js`, qui le demande et s'en souvient. Confirmé par l'athlète le même jour, sur son téléphone et avec la vraie IA : la photo tombe plus juste. Il l'a dit en gros, sans chiffres.
 - La question « pendant » et sa fiche : vérifiées en essai (`essais/pendant.cjs`), puis utilisées par l'athlète le 30 décembre sur son téléphone. Il l'a dit en gros. Dans Intervals, le poids du réveil corrigé est bien arrivé, et l'eau de la séance n'y est comptée qu'une fois. La pesée avant et après reste sur le téléphone : elle se voit dans « Semaine », « Ta sueur, mesurée ».
 - Relier Strava : vérifié en essai avec un faux Strava (`essais/strava-lien.cjs`), et jusqu'au refus d'une fausse clé par le vrai. Fait par l'athlète sur son iPhone, avec son compte, le 31 décembre : il l'a dit en gros. On ne sait pas encore si une natation lui est arrivée par là.
-- Le mot de Claude pour Fuel : vérifié en essai (`essais/mot.cjs`), et le vrai Intervals accepte qu'une page efface une note. Pas encore ouvert sur le téléphone.
+- Le mot de Claude pour Fuel : vérifié en essai (`essais/mot.cjs`). Le 31 décembre, un premier mot déposé dans le vrai Intervals, puis lu et compris par l'appli dans un navigateur, sans rien écrire. Pas encore enregistré depuis le téléphone, donc l'effacement n'a été vu qu'en essai.
 - Codes-barres : 124 fiches sur 125 produits français donnent un aliment complet ; aucun faux code sur 90 images sans code.
 - Manger et boire d'un seul geste, rangés avant, pendant et après (`essais/moments.cjs`). À la voix aussi : « avant la muscu 500 ml d'eau et une banane, pendant 750 ml, après un shaker ». « À 16 h j'ai bu 500 ml » garde son heure.
 - Écran Jour, sur une vraie journée de quatre séances : 226 mots au lieu de 697, et une page 2,5 fois plus courte. Pas encore vu par l'athlète.
@@ -93,7 +93,7 @@ cd essais && ./tout.sh
 4. « Mes aliments » : le code-barres fait le plus gros. Pour une liste d'étiquettes, recopier les valeurs dans une liste, puis `node outils/mes-aliments.cjs liste.json mes-aliments.txt`. Le fichier s'ouvre dans le Profil, « Reprendre des données ». Il ne va pas dans le dépôt.
 
 ## Règles
-- Dépôt public : jamais de donnée personnelle, de clé ni de vraie séance.
+- Dépôt public : jamais de donnée personnelle, de clé ni de vraie séance. Les exemples et les essais aussi : poids, horaires et phrases s'inventent, même sans nom.
 - Tout en français, tutoiement, phrases courtes, pas d'emoji. Le moins de mots possible à l'écran : une explication va derrière « Détails ».
 - Toute valeur venue d'ailleurs passe par `esc()` ou `textContent`.
 - Aucun appel réseau hors `intervals.icu`, `www.strava.com`, `world.openfoodfacts.org`, `api.groq.com`, `openrouter.ai` et `api.anthropic.com` : la politique de sécurité de la page le bloque (`CSP`, dans `outils/construire.py`).
