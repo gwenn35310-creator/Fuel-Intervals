@@ -34,7 +34,7 @@ function lignes(texte) {
 const taille = l => l.reduce((n, x) => n + x.sets.length, 0) + 3 * l.length;
 /* Rend les exercices d'une séance dite ou collée : la lecture qui en comprend le plus gagne. */
 function lire(texte) {
-  const essai = t => S.seances([{ id: 'x', date: '2026-01-01', debut: 0, min: 60, nom: '', texte: t }], {}, {})[0].exos.reduce((l, x) => { const d = l[l.length - 1]; if (d && d.cle === x.cle && d.partie === x.partie && !!d.duo === !!x.duo) { d.sets.push(...x.sets); d.rir ??= x.rir; } else l.push(x); return l; }, []), a = lignes(texte).join('\n'), dit = essai(a), note = /\n/.test(String(texte).trim()) || /\d\s?[x×]\s?\d/.test(texte) ? essai(texte) : []; return taille(note) >= taille(dit) && note.length ? note : dit;
+  const essai = t => S.deTexte(t).reduce((l, x) => { const d = l[l.length - 1]; if (d && d.cle === x.cle && d.partie === x.partie && !!d.duo === !!x.duo) { d.sets.push(...x.sets); d.rir ??= x.rir; } else l.push(x); return l; }, []), a = lignes(texte).join('\n'), dit = essai(a), note = /\n/.test(String(texte).trim()) || /\d\s?[x×]\s?\d/.test(texte) ? essai(texte) : []; return taille(note) >= taille(dit) && note.length ? note : dit;
 }
 racine.MuscuDite = { signes, lignes, lire };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

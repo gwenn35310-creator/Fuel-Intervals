@@ -10,7 +10,7 @@ avec ce qui change au téléphone : textes, polices locales, sécurité, boutons
 import hashlib, json, pathlib, re, shutil, sys
 
 R = pathlib.Path(__file__).resolve().parent.parent
-COMMUNS = 'moteur boissons pesees nage coros assiettes calcul preuves graphes donnees vues jour exos strava muscu-dite muscu muscu-vues muscu-app entendre saisie roles habitudes oeil fusion journee noter nage-app pesees-app pendant transfert recit app'.split()
+COMMUNS = 'moteur boissons pesees nage coros assiettes calcul preuves graphes donnees vues jour exos exos-base strava muscu-dite muscu muscu-vues muscu-app entendre saisie roles habitudes oeil fusion journee noter nage-app pesees-app pendant transfert recit app'.split()
 TELEPHONE = 'socle retours intervals strava-tel ia scan tel'.split()
 DONNEES = ['courants.json', 'produits.json', 'aliments.json']
 
@@ -82,14 +82,15 @@ FENETRES = f'''<input type="file" id="t-camera" accept="image/*" capture="enviro
 <dialog id="d-strava" aria-labelledby="ts-titre">
   <div class="d-tete"><h2 id="ts-titre">Relier Strava</h2><button type="button" data-a="fermer" aria-label="Fermer">{CROIX}</button></div>
   <div class="d-corps">
-    <p>À faire une seule fois, avec un abonnement Strava. Tes natations restent sur ton téléphone, 7 jours au plus, et ne vont nulle part.</p>
+    <p class="si-ecrire">Fuel n'écrira que le nom et le détail de tes séances de muscu. Touche <b>Autoriser</b>, et laisse toutes les cases cochées chez Strava.</p>
+    <div class="sauf-ecrire"><p>À faire une seule fois, avec un abonnement Strava. Tes natations restent sur ton téléphone, 7 jours au plus, et ne vont nulle part.</p>
     <ol class="etapes-i"><li><b class="num">1</b><span>Ouvre la <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">page des clés de Strava</a> et crée une application. Nom : <b>Fuel perso</b>. Pour le site et le domaine, colle ces deux adresses.</span></li></ol>
     <div class="rang"><button class="btn creux" type="button" data-a="t-strava-site">Copier le site</button><button class="btn creux" type="button" data-a="t-strava-domaine">Copier le domaine</button><button class="btn fin" type="button" id="ts-safari" data-a="t-strava-page" hidden>Ça plante ? Copier la page pour Safari</button></div>
     <ol class="etapes-i"><li><b class="num">2</b><span>Strava te donne un <b>ID client</b> et un <b>secret client</b>. Mets-les ici.</span></li></ol>
     <div class="champ"><label for="ts-id">ID client</label><input id="ts-id" inputmode="numeric" {CHAMP}></div>
     <div class="champ"><label for="ts-secret">Secret client</label><input id="ts-secret" {CHAMP}></div>
     <div class="rang"><button class="btn creux" type="button" data-a="t-strava-coller">Coller le secret</button></div>
-    <ol class="etapes-i"><li><b class="num">3</b><span>Touche <b>Autoriser</b>, et laisse les cases cochées chez Strava.</span></li></ol>
+    <ol class="etapes-i"><li><b class="num">3</b><span>Touche <b>Autoriser</b>, et laisse les cases cochées chez Strava.</span></li></ol></div>
     <p class="info" id="ts-info" role="status"></p>
     <details id="ts-retour"><summary>Ça n'est pas revenu dans Fuel ?</summary><p style="margin-top:12px">Passe par Safari : colle-y cette adresse, et accepte. La page te donne un code à mettre ici.</p><div class="rang" style="margin-top:10px"><button class="btn creux" type="button" data-a="t-strava-adresse">Copier l'adresse</button></div><div class="champ" style="margin-top:12px"><label for="ts-code">Le code affiché sur l'autre page</label><input id="ts-code" {CHAMP}></div><div class="rang" style="margin-top:10px"><button class="btn creux" type="button" data-a="t-strava-code">Utiliser ce code</button></div></details>
   </div>
@@ -187,7 +188,6 @@ INDEX = [
     ('id="dn-fichier" data-a="dn-fichier" hidden>Fichier pour Intervals</button>', 'id="dn-fichier" data-a="dn-fichier" hidden>Envoyer à Intervals</button>'),
     (re.compile(r'<p class="info" id="dn-aide" hidden>.*?</p>'), '<p class="info" id="dn-aide" hidden>Chaque longueur et chaque repos partent dans Intervals. Si la séance y est déjà venue de Strava, la nouvelle devrait prendre sa place : vérifie-le la première fois.</p>'),
     ('<button class="btn creux" type="button" id="dm-micro" data-a="m-micro" hidden>Dicter</button>', f'<button class="btn jaune" type="button" id="dm-micro" data-a="m-micro" hidden>{MICRO}<span>Parler</span></button>'),
-    ('>Reprendre la lecture de Strava</button>', '>Reprendre la lecture automatique</button>'),
     # méthode
     ("La natation vient de Strava quand Coros ne l'a pas. Strava n'en donne pas les calories : elles sont estimées d'après tes séries, ou d'après la distance si tu ne les décris pas.", "Strava interdit à Intervals de transmettre ses séances. L'appli n'en voit que l'heure, et te demande ce que c'était.</li>\n      <li>Une natation sans calories est estimée d'après tes séries, ou d'après la distance si tu ne les décris pas."),
     ("Si un mot lui échappe, Claude lit le message entier.", "Si un mot lui échappe, elle te le dit. Avec une clé Claude, il lit alors le message entier."),

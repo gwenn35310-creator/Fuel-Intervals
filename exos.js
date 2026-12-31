@@ -1,12 +1,12 @@
-/* exos.js : dictionnaire des exercices de musculation.
+/* exos.js : dictionnaire des exercices de musculation. exos-base.js y ajoute la grande liste.
    Chaque exercice a un libellé, un mouvement, un genre, ses muscles directs (1 série) et aidés (une demi-série).
    trouver() reconnaît un nom écrit en français dans les notes, ou en anglais dans la bibliothèque de Strava. */
 (function (racine) {
 'use strict';
 
 const MUSCLES = { quad: 'Quadriceps', ischio: 'Ischio-jambiers', fessier: 'Fessiers', mollet: 'Mollets', tibial: 'Tibial avant', adducteur: 'Adducteurs', abducteur: 'Abducteurs', lombaire: 'Lombaires', abdo: 'Abdos et tronc',
-  pec: 'Pectoraux', dorsal: 'Dorsaux', hautdos: 'Haut du dos', epaule: 'Épaules', coiffe: 'Coiffe des rotateurs', biceps: 'Biceps', triceps: 'Triceps' };
-const BAS = ['quad', 'ischio', 'fessier', 'mollet', 'tibial', 'adducteur', 'abducteur'], HAUT = ['pec', 'dorsal', 'hautdos', 'epaule', 'coiffe', 'biceps', 'triceps'], TRONC = ['abdo', 'lombaire'];
+  pec: 'Pectoraux', dorsal: 'Dorsaux', hautdos: 'Haut du dos', epaule: 'Épaules', coiffe: 'Coiffe des rotateurs', biceps: 'Biceps', triceps: 'Triceps', avantbras: 'Avant-bras', psoas: 'Fléchisseurs de hanche' };
+const BAS = ['quad', 'ischio', 'fessier', 'mollet', 'tibial', 'adducteur', 'abducteur'], HAUT = ['pec', 'dorsal', 'hautdos', 'epaule', 'coiffe', 'biceps', 'triceps', 'avantbras'], TRONC = ['abdo', 'lombaire', 'psoas'];
 const MOUVEMENTS = { squat: 'Squat et presse', charniere: 'Hanche et chaîne arrière', unilateral: 'Une jambe', ischio: 'Flexion du genou', mollets: 'Mollets et chevilles', hanche: 'Adducteurs et abducteurs', pousse_h: 'Développés', pousse_v: 'Poussées au-dessus de la tête',
   tire_h: 'Tirages horizontaux', tire_v: 'Tirages verticaux', epaule: 'Épaules, arrière et coiffe', bras: 'Bras', tronc: 'Tronc', saut: 'Sauts', puissance: 'Puissance' };
 
@@ -38,7 +38,8 @@ const L = {
 const EXOS = {}; for (const k in L) { const x = L[k], o = x[5]; EXOS[k] = { cle: k, nom: x[0], mvt: x[1], genre: x[2], p: x[3] ? x[3].split(' ') : [], s: x[4] ? x[4].split(' ') : [], u: !!o.u, h: !!o.h, pdc: !!o.pdc, m: !!o.m, z: o.z ? o.z.split(' ') : [] }; }
 
 /* Du plus précis au plus général : le premier qui correspond gagne. Les noms arrivent sans accents, en minuscules, sans ponctuation. */
-const REGLES = [
+const REGLES = [], regles = l => REGLES.unshift(...l);
+REGLES.push(
   ['total', /^total body/], ['mob', /^(warm ?up|echauffement|mobilite|mob|yoga|foam)\b|^(90 90|ankle circles?|hip swing|thoracic|shoulder stability|hip rolls?|rotations? (thoracique|hanche|de hanche))|\bhip rolls?\b/], ['soleaire', /^sole(us|aire)/],
   ['mollet_1j', /(single|one) leg.*(calf|calves)|(mollets?|calf).*(uni|une jambe|one leg)/], ['mollet', /(calf|calves|mollets?).*(debout|standing)|(debout|standing).*(calf|mollets?)/], ['mollet_assis', /(calf|calves|mollets?).*(seated|assis|sole)|(seated|assis).*(calf|mollet)/], ['mollet', /calf|calves|mollets?|pointes? de pieds?/], ['tibial', /tibial|toe raise/],
   ['copenhague', /copenhag/], ['adducteur', /^(machine |standing |seated |hip )*(hip )?adduct/], ['abducteur', /^(machine |standing |seated |hip )*(hip )?abduct|hip stability|clam ?shell/], ['pallof', /pallof/], ['abwheel', /ab wheel|roue abdo|roulette|rouleau/], ['deadbug', /dead ?bug/], ['planche_lat', /side plank|gainage lateral|planche laterale/], ['planche', /plank|planche|gainage/], ['situp', /sit ?ups?|crunch|^abdos?\b|releves? (de|du) (jambes?|buste)|leg raise|russian twist|hollow|v ?ups?\b/],
@@ -51,17 +52,67 @@ const REGLES = [
   ['tirage_el', /(tirage|rowing).*(elastique|elast)|elastique.*tirage|resistance band|band pull ?aparts?/], ['traction', /pull ?ups?|chin ?ups?|\btractions?\b/], ['pullover', /pull ?over|straight arm pull ?down/], ['tirage_v1', /single arm lat pull ?down|tirage vertical.*(unilat|un bras)/], ['tirage_v', /lat pull ?down|tirage vertical|tirage (haut|poitrine|nuque)/], ['rowing_app', /chest supported|poitrine appuyee/], ['low_row1', /tirage horizontal.*(unilat|un bras)|single arm (cable|seated) row/], ['rowing_1', /(dumbbell|kettlebell|kettle|single arm|one arm|halteres?).*(row|tirage)|(tirage|rowing).*(kettle\w*|halteres?|altere|un bras|one arm|dumbbell)/],
   ['low_row', /low row|cable row|seated row|tirage horizontal|tirage bas|rowing.*poulie/], ['rowing', /\brow(ing)?\b.*(barre|barbell)|(bent over|barbell).*row|^rowing\b|tirage.*\bbarre\b/],
   ['hip_thrust_1j', /(hip ?th?rusts?|hip raise|bridge).*(one leg|single|uni|une jambe)|(single|one) leg.*(hip|glute)/], ['hip_thrust', /hip ?th?rust/], ['pont', /bridge|\bponts?\b|hip raise/], ['leg_ext', /leg ext|extensions? (des )?(jambes|quad)/], ['leg_curl', /leg curl|ischios? machine/], ['nordic', /nordic/], ['presse_1j', /(one|single) leg press|presse une jambe/], ['presse', /leg press|\bpresse\b/], ['hyperext', /hyper ?extension|back extension|extensions? lombaires?|good ?morning/],
-  ['hack', /hack/], ['spanish', /spanish/], ['goblet', /goblet|kett?l\w* ?(bel[lt]+)? squat|squat kett?l/], ['squat_av', /front squat|squat avant/], ['bulgare', /bulgar/], ['split_squat', /split squat/], ['fente_arr', /reverse lunge|fentes? arriere/], ['fente_march', /walking lunge|fentes? march/], ['fente', /\blunges?\b|\bfentes?\b/], ['step_up', /step ?ups?|montees? (sur|de) (box|banc|caisse)|descentes? de box/], ['squat_guide', /smith|squats?.*(guide|machine)|machine.*squat/], ['demi_squat', /(half|demi|1 2) squat/], ['squat_pdc', /air squat|body ?weight squat|squats? (au |du )?poids du corps/], ['squat', /\bsquats?\b/],
+  ['hack', /hack/], ['spanish', /spanish/], ['goblet', /goblet|kett?l\w* ?(bel[lt]+)? squat|squat kett?l/], ['squat_av', /front squat|squat avant/], ['bulgare', /bulgar/], ['split_squat', /split squat/], ['fente_arr', /reverse lunge|fentes? arriere/], ['fente_march', /walking lunge|fentes? march/], ['fente', /\blunges?\b|\bfentes?\b/], ['step_up', /step ?ups?|montees? (sur|de) (box|banc|caisse)|descentes? de box/], ['squat_guide', /smith.*squat|squat.*smith|^smith( machine)?$|squats?.*(guide|machine)|machine.*squat/], ['demi_squat', /(half|demi|1 2) squat/], ['squat_pdc', /air squat|body ?weight squat|squats? (au |du )?poids du corps/], ['squat', /\bsquats?\b/],
   ['rdl_1j', /(single leg|one leg).*(rdl|romanian)|(rdl|roumain\w*|romanian).*(unilat|une jambe|single|one leg)/], ['rdl_h', /(rdl|roumain|romanian).*(halteres?|dumbbell)|dumbbell.*(rdl|romanian)/], ['rdl', /\brdls?\b|romanian|roumain|jambes? tendues?|straight leg deadlift/], ['trapbar', /trap ?bar/], ['sdt', /dead ?lift|souleve de terre/],
   ['curl', /\bcurls?\b/], ['triceps', /triceps|skull/], ['farmer', /farmer/]
-];
+);
 const plat = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/[^a-z0-9%+]+/g, ' ').trim();
-function trouver(nom) { const n = plat(nom); if (!n) return null; for (const [k, r] of REGLES) if (r.test(n)) return k; return null; }
+/* ───────── La grande liste ───────── */
+/* Un nom écrit exactement comme dans la liste gagne. Sinon les règles ci-dessus, puis le nom de la liste le plus long dont tous les mots sont là : « curl marteau assis ». */
+const NOMS = new Map(), PAR_MOT = new Map(), NEUFS = new Set(), CHERCHE = new Map(), DOUBLES = [];
+const sing = w => w.length > 3 ? w.replace(/[sx]$/, '') : w, simple = t => plat(t).split(' ').map(sing).join(' ');
+function nommer(cle, nom, principal) {
+  const k = simple(nom); if (!k) return; if (NOMS.has(k)) { if (NOMS.get(k) !== cle) DOUBLES.push(nom + ' : ' + NOMS.get(k) + ' et ' + cle); } else { NOMS.set(k, cle); const m = k.split(' '); if (!PAR_MOT.has(m[0])) PAR_MOT.set(m[0], []); PAR_MOT.get(m[0]).push({ cle, m, l: k.length }); }
+  if (!CHERCHE.has(cle)) CHERCHE.set(cle, []); CHERCHE.get(cle).push({ m: plat(nom).split(' '), principal });
+}
+/* Le coude travaille dès que le triceps pousse, que le biceps tire son poids, ou que le poids part au-dessus de la tête. */
+const COUDE = new Set(['clean', 'burpee', 'abwheel', 'arrache', 'arrache_h', 'kb_snatch', 'corde_lisse', 'planche_ballon']), poserCoude = e => { if (!e.z.includes('coude') && !['mob', 'cardio'].includes(e.genre) && (e.p.concat(e.s).includes('triceps') || e.mvt === 'bras' || /^traction|^muscle_up/.test(e.cle) || COUDE.has(e.cle))) e.z.push('coude'); };
+const mots = t => (t || '').split(' ').filter(Boolean);
+function ajouter(texte) {
+  for (const l of texte.split('\n')) {
+    if (!l.trim() || l[0] === '#') continue; const [cle, nom, mvt, genre, p, s, o, autres] = l.split('|'); if (cle[0] === '+') { for (const a of nom.split(';')) nommer(cle.slice(1), a); continue; }
+    const O = mots(o); EXOS[cle] = { cle, nom, mvt, genre, p: mots(p), s: mots(s), u: O.includes('u'), h: O.includes('h'), pdc: O.includes('c'), m: O.includes('m'), z: O.filter(x => x.length > 1) }; NEUFS.add(cle); poserCoude(EXOS[cle]); nommer(cle, nom, true); for (const a of (autres || '').split(';').filter(Boolean)) nommer(cle, a);
+  }
+}
+for (const k in EXOS) { nommer(k, EXOS[k].nom, true); poserCoude(EXOS[k]); }
+/* Les exercices que l'athlète a créés : { cle, nom, p, mvt, genre }. */
+const PERSO = new Set(), MVT_DE = { quad: 'squat', ischio: 'ischio', fessier: 'charniere', mollet: 'mollets', tibial: 'mollets', adducteur: 'hanche', abducteur: 'hanche', lombaire: 'charniere', abdo: 'tronc', psoas: 'hanche', pec: 'pousse_h', dorsal: 'tire_v', hautdos: 'tire_h', epaule: 'epaule', coiffe: 'epaule', biceps: 'bras', triceps: 'bras', avantbras: 'bras' };
+function perso(l) {
+  const vus = new Set(); for (const x of Array.isArray(l) ? l : []) { if (!x || !/^x-/.test(x.cle || '') || !x.nom) continue; vus.add(x.cle); const p = (x.p || []).filter(m => MUSCLES[m]), e = { cle: x.cle, nom: String(x.nom).slice(0, 60), mvt: MVT_DE[p[0]] || 'tronc', genre: 'force', p, s: [], u: false, h: false, pdc: false, m: false, z: [], perso: true }; EXOS[x.cle] = e; poserCoude(e); if (!PERSO.has(x.cle)) { PERSO.add(x.cle); NEUFS.add(x.cle); nommer(x.cle, e.nom, true); } }
+  for (const c of [...PERSO]) if (!vus.has(c)) { PERSO.delete(c); NEUFS.delete(c); delete EXOS[c]; CHERCHE.delete(c); for (const [k, v] of NOMS) if (v === c) NOMS.delete(k); for (const l2 of PAR_MOT.values()) for (let i = l2.length - 1; i >= 0; i--) if (l2[i].cle === c) l2.splice(i, 1); }
+}
+function precis(M) { let r = null; const E1 = new Set(M); for (const w of E1) for (const a of PAR_MOT.get(w) || []) if ((!r || a.m.length > r.m.length || a.m.length === r.m.length && (NEUFS.has(r.cle) === NEUFS.has(a.cle) ? a.l > r.l : NEUFS.has(r.cle))) && a.m.every(x => E1.has(x))) r = a; return r; } // à égalité, l'exercice d'origine
+const exact = M => { const i = M.findIndex(w => /^\d/.test(w)); return NOMS.get(M.join(' ')) || (i > 0 && NOMS.get(M.slice(0, i).join(' '))) || null; }, regle = n => { for (const [c, r] of REGLES) if (r.test(n)) return c; return null; }; // « curl marteau 3 x 10 »
+function trouver(nom) {
+  const n = plat(nom); if (!n) return null; const M = n.split(' ').map(sing), e = exact(M); if (e) return e;
+  const k = regle(n), d = precis(M); if (!d) return k;
+  if (!k) return d.m.length * 2 >= M.length && (d.m.length > 1 || d.l > 5 && M[0] === d.m[0]) ? d.cle : null; return NEUFS.has(d.cle) && d.m.length > 1 && EXOS[d.cle].mvt === EXOS[k].mvt && !['mob', 'cardio'].includes(EXOS[k].genre) && !/\bou\b/.test(n) ? d.cle : k;
+}
+
+/* ───────── Chercher en tapant ───────── */
+/* Une lettre de travers ne compte pas : « develope » pour développé. */
+function proche(a, b) {
+  for (const n of [a.length, a.length - 1, a.length + 1]) { const c = b.slice(0, n); if (c.length !== n) continue; let i = 0; while (i < a.length && a[i] === c[i]) i++; const x = a.slice(i), y = c.slice(i); if (x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || x.length > 1 && y.length > 1 && x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2)) return true; }
+  return false;
+}
+/* usage : { clé: nombre de fois }. Chaque mot tapé doit commencer un mot du nom, d'un autre nom, ou du muscle. Rend les exercices, le meilleur d'abord. */
+function chercher(q, { usage = {}, n = 8 } = {}) {
+  const T = plat(q).split(' ').filter(Boolean); if (!T.length) return []; const L = [];
+  for (const [cle, noms] of CHERCHE) {
+    const e = EXOS[cle]; let best = 1e9; const musc = e.p.flatMap(m => plat(MUSCLES[m]).split(' '));
+    for (const N of noms) {
+      let s = N.principal ? 0 : 6, vus = 0; for (const [i, t] of T.entries()) { let c = 99; N.m.forEach((w, j) => { const x = w === t ? 0 : w.startsWith(t) ? 1 : t.length > 3 && proche(t, w) ? 7 : 99, y = x + (i === 0 && j === 0 ? 0 : 2); if (x < 99 && y < c) c = y; }); if (c === 99 && t.length > 4 && N.m.join('').includes(t)) c = 3; if (c < 99) vus++; else if (musc.some(w => w.startsWith(t))) c = 14; s += c; if (s >= best) break; }
+      if (!vus && T.length > 1) continue; s += Math.max(0, N.m.length - T.length) * 1.2; if (s < best) best = s;
+    }
+    if (best < 60) L.push([best - Math.min(5, 2 * Math.log2(1 + (usage[cle] || 0))) - (NEUFS.has(cle) ? 0 : 2) + (['mob', 'cardio'].includes(e.genre) ? 3 : 0), e]);
+  }
+  return L.sort((a, b) => a[0] - b[0] || a[1].nom.length - b[1].nom.length).slice(0, n).map(x => x[1]);
+}
 /* Un nom peut proposer plusieurs exercices : « Reverse lunge ou Step-up », « Rowing barre / Low row ». */
 function possibles(nom) {
-  const l = String(nom || '').split(/\s+ou\s+|\s*\/\s*|\s*\+\s*|\s{2,}/i).map(trouver).filter(Boolean), t = trouver(nom), u = [...new Set(l)];
+  const sur = t => { const n = plat(t); return n ? exact(n.split(' ').map(sing)) || regle(n) : null; }, l = String(nom || '').split(/\s+ou\s+|\s*\/\s*|\s*\+\s*|\s{2,}/i).map(sur).filter(Boolean), t = trouver(nom), u = [...new Set(l)];
   return u.length > 1 || (u.length && / ou /i.test(nom)) ? u : t ? [t] : u;
 }
 
-racine.Exos = { EXOS, MUSCLES, MOUVEMENTS, BAS, HAUT, TRONC, trouver, possibles, plat };
+racine.Exos = { ajouter, regles, perso, chercher, simple, DOUBLES, NEUFS, EXOS, MUSCLES, MOUVEMENTS, BAS, HAUT, TRONC, trouver, possibles, plat };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

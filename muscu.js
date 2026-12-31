@@ -23,41 +23,45 @@ const MAXI = 12; // au-delà de 12 répétitions possibles, l'estimation ne vaut
 const estBas = e => e.p.some(m => X.BAS.includes(m)), estHaut = e => !estBas(e) && e.p.some(m => X.HAUT.includes(m));
 const explosif = x => { const e = E[x.cle]; return x.partie !== 'prep' && (e.genre === 'saut' || e.genre === 'puissance' || x.explosif || x.partie === 'explo'); };
 const categorie = x => { const e = E[x.cle]; return explosif(x) ? 'explo' : estBas(e) ? 'bas' : estHaut(e) ? 'haut' : 'tronc'; };
+/* Haut, bas ou les deux, d'après les séries de travail. */
+function foyer(l) { const BH = {}; for (const x of l) { if (!E[x.cle] || !valable(x)) continue; const e = E[x.cle], k = estBas(e) ? 'bas' : estHaut(e) ? 'haut' : 'tronc'; BH[k] = (BH[k] || 0) + travail(x).length; } if (!BH.bas && !BH.haut && !BH.tronc) return null; const t = (BH.bas || 0) + (BH.haut || 0) || 1; return (BH.bas || 0) / t >= 0.7 ? 'bas' : (BH.haut || 0) / t >= 0.7 ? 'haut' : 'mixte'; }
 /* Séries de travail : sans les montées en charge (moins de 65 % de la charge du jour, avant elle). */
 function travail(x) { const h = Math.max(0, ...x.sets.map(s => s.kg || 0)); if (!h) return x.sets; const i = x.sets.findIndex(s => s.kg === h); return x.sets.filter((s, j) => j >= i || (s.kg || 0) >= 0.65 * h); }
 /* Du bas du corps sans charge ni saut ni maintien : de l'entretien, pas une série difficile. */
-const facile = x => { const e = E[x.cle]; return estBas(e) && e.genre === 'force' && !x.sets.some(s => s.kg) && !['nordic', 'mollet_1j', 'copenhague'].includes(x.cle); };
+const facile = x => { const e = E[x.cle]; return estBas(e) && e.genre === 'force' && !x.sets.some(s => s.kg) && !DUR.test(x.cle); };
 const valable = x => x.cle && E[x.cle] && !['mob', 'cardio'].includes(E[x.cle].genre) && x.sets.length;
 
+/* Durs sans charge : ils comptent comme des séries de travail. */
+const TIRE_SEUL = /^traction|^rowing_inv$|^muscle_up$|^corde_lisse$/, ISCHIO_SEUL = /^nordic(_assiste)?$|^ghr$|^razor$|^leg_curl_(ballon|glisse)$/, DUR = /^(nordic|nordic_quad|nordic_assiste|ghr|razor|mollet_1j|mollet_exc|copenhague\w*|pistol|squat_1j|skater|sissy)$/;
 /* Repères sur 4 semaines. but : nombre de séances sur 28 jours. preuve : 'etudes' ou 'pratique'. */
 const PILIERS = [
   { id: 'jambes', titre: 'Reviens au lourd pour les jambes', nom: 'Jambes, lourd', but: 4, poids: 10, preuve: 'etudes', src: ['llanos', 'spiering'], fort: x => !x.explo && x.lourd > 0 && ['squat', 'charniere', 'unilateral'].includes(x.mvt), leger: x => !x.explo && x.kg > 0 && ['squat', 'charniere', 'unilateral'].includes(x.mvt),
     pourquoi: 'C\'est le travail qui rend la foulée plus économe, surtout à haute vitesse et avec une VO2max élevée. Une séance par semaine suffit à garder la force, tant que la charge reste haute.', niveau: 'Méta-analyse, 652 coureurs, preuve modérée', choix: ['hip_thrust', 'squat', 'trapbar', 'rdl', 'squat_av', 'demi_squat', 'squat_guide', 'presse'], cible: [3, 6, 3], manque: 'pas de série lourde', mieux: 'trop léger pour compter comme lourd' },
-  { id: 'mollets', titre: 'Charge tes mollets', nom: 'Mollets, avec charge', but: 4, poids: 9, preuve: 'etudes', src: ['bohm', 'llanos'], fort: x => x.mvt === 'mollets' && x.cle !== 'tibial' && x.kg > 0, leger: x => x.mvt === 'mollets' && x.cle !== 'tibial',
+  { id: 'mollets', titre: 'Charge tes mollets', nom: 'Mollets, avec charge', but: 4, poids: 9, preuve: 'etudes', src: ['bohm', 'llanos'], fort: x => x.p.includes('mollet') && x.mvt === 'mollets' && x.kg > 0, leger: x => x.p.includes('mollet') && x.mvt === 'mollets',
     pourquoi: 'Le mollet et le tendon d\'Achille portent la foulée. Chez 13 coureurs loisir, 14 semaines de poussées très lourdes tenues 3 secondes les ont rendus plus forts et plus raides, et la course a coûté 4 % d\'énergie en moins.', niveau: 'Petite étude contrôlée ; l\'effet de ce travail seul n\'est pas net dans la méta-analyse', choix: ['mollet', 'mollet_1j', 'mollet_assis'], cible: [6, 10, 3], manque: 'aucune série chargée', mieux: 'fait sans charge seulement' },
   { id: 'explosif', titre: 'Remets des sauts', nom: 'Sauts et explosif', but: 4, poids: 7, preuve: 'etudes', src: ['llanos'], fort: x => x.genre === 'saut' || (x.explo && x.bas), leger: x => x.explo,
     pourquoi: 'Les sauts améliorent aussi l\'économie de course, aux allures faciles : jusqu\'à 12 km/h dans les études.', niveau: 'Méta-analyse, petit effet, preuve modérée', choix: ['box_jump', 'broad_jump', 'drop_jump', 'squat_jump', 'pogo', 'swing', 'clean'], cible: [3, 5, 3], manque: 'aucun saut', mieux: 'explosif du haut du corps seulement' },
-  { id: 'tirage', titre: 'Tire plus souvent', nom: 'Tirage', but: 4, poids: 7, preuve: 'pratique', src: [], fort: x => ['tire_h', 'tire_v'].includes(x.mvt) && x.partie !== 'prep' && (x.kg > 0 || x.cle === 'traction'), leger: x => ['tire_h', 'tire_v'].includes(x.mvt),
+  { id: 'tirage', titre: 'Tire plus souvent', nom: 'Tirage', but: 4, poids: 7, preuve: 'pratique', src: [], fort: x => ['tire_h', 'tire_v'].includes(x.mvt) && x.partie !== 'prep' && (x.kg > 0 || TIRE_SEUL.test(x.cle)), leger: x => ['tire_h', 'tire_v'].includes(x.mvt),
     pourquoi: 'C\'est le geste de la nage, et ce qui équilibre les développés.', choix: ['traction', 'tirage_v', 'rowing', 'low_row', 'rowing_app'], cible: [5, 8, 3], manque: 'aucun tirage chargé', mieux: 'à l\'élastique seulement' },
-  { id: 'coiffe', titre: 'Soigne l\'arrière de tes épaules', nom: 'Arrière d\'épaule et coiffe', but: 8, poids: 6, preuve: 'etudes', src: ['tavares', 'yoma'], tout: true, fort: x => ['face_pull', 'reverse_fly', 'rot_ext', 'scap'].includes(x.cle), leger: () => false,
+  { id: 'coiffe', titre: 'Soigne l\'arrière de tes épaules', nom: 'Arrière d\'épaule et coiffe', but: 8, poids: 6, preuve: 'etudes', src: ['tavares', 'yoma'], tout: true, fort: x => x.mvt === 'epaule' && x.cle !== 'shrug' && (x.p.includes('coiffe') || x.p.includes('hautdos')), leger: () => false,
     pourquoi: 'Chez des nageurs, deux séances par semaine pendant 12 semaines ont limité le déséquilibre des rotateurs de l\'épaule. Sur la douleur, l\'effet semble réel mais les études sont fragiles.', niveau: 'Un essai randomisé et une revue de 14 études', choix: ['rot_ext', 'face_pull', 'reverse_fly'], cible: [12, 15, 2], manque: 'pas fait', mieux: '' },
   { id: 'unejambe', titre: 'Travaille une jambe à la fois', nom: 'Une jambe à la fois', but: 4, poids: 5, preuve: 'pratique', src: [], fort: x => x.mvt === 'unilateral' && x.kg > 0 && !x.explo, leger: x => x.uni && x.bas,
     pourquoi: 'Courir, c\'est sauter d\'une jambe sur l\'autre. Ce travail montre aussi les écarts entre les deux côtés.', choix: ['bulgare', 'fente', 'fente_arr', 'rdl_1j', 'step_up', 'hip_thrust_1j'], cible: [6, 8, 2], manque: 'pas de travail sur une jambe avec charge', mieux: 'au poids du corps seulement' },
-  { id: 'ischios', titre: 'Cible tes ischio-jambiers', nom: 'Ischio-jambiers', but: 4, poids: 5, preuve: 'pratique', src: [], fort: x => x.p.includes('ischio') && x.genre === 'force' && (x.kg > 0 || x.cle === 'nordic') && !x.explo, leger: x => x.p.includes('ischio') || x.s.includes('ischio'),
+  { id: 'ischios', titre: 'Cible tes ischio-jambiers', nom: 'Ischio-jambiers', but: 4, poids: 5, preuve: 'pratique', src: [], fort: x => x.p.includes('ischio') && x.genre === 'force' && (x.kg > 0 || ISCHIO_SEUL.test(x.cle)) && !x.explo, leger: x => x.p.includes('ischio') || x.s.includes('ischio'),
     pourquoi: 'Ils freinent la jambe à chaque foulée rapide. Un exercice hanche et un exercice genou se complètent.', choix: ['rdl', 'leg_curl', 'rdl_1j', 'nordic'], cible: [6, 8, 3], manque: 'pas travaillés directement', mieux: 'aidés par d\'autres exercices, pas travaillés directement' },
   { id: 'poussee', titre: 'Garde un développé par semaine', nom: 'Poussée', but: 3, poids: 3, preuve: 'pratique', src: [], fort: x => ['pousse_h', 'pousse_v'].includes(x.mvt) && x.partie !== 'prep' && x.kg > 0, leger: x => ['pousse_h', 'pousse_v'].includes(x.mvt),
     pourquoi: 'Une séance par semaine suffit à garder l\'acquis quand la charge reste haute.', choix: ['dc', 'di_h', 'dm_h', 'landmine', 'chest_press'], cible: [5, 8, 3], manque: 'aucun développé', mieux: 'au poids du corps seulement' },
   { id: 'tronc', titre: 'Remets du gainage', nom: 'Tronc', but: 4, poids: 3, preuve: 'pratique', src: [], fort: x => x.mvt === 'tronc' && x.partie !== 'prep', leger: x => x.mvt === 'tronc',
     pourquoi: 'Il transmet la force entre le haut et le bas, dans l\'eau comme en course.', choix: ['abwheel', 'pallof', 'planche_lat', 'planche'], cible: [8, 12, 2], manque: 'pas fait', mieux: 'à l\'échauffement seulement' },
-  { id: 'hanche', titre: 'Travaille tes adducteurs', nom: 'Adducteurs et abducteurs', but: 3, poids: 4, preuve: 'pratique', src: [], fort: x => x.mvt === 'hanche', leger: x => x.p.includes('adducteur') || x.s.includes('adducteur'),
+  { id: 'hanche', titre: 'Travaille tes adducteurs', nom: 'Adducteurs et abducteurs', but: 3, poids: 4, preuve: 'pratique', src: [], fort: x => x.mvt === 'hanche' && (x.p.includes('adducteur') || x.p.includes('abducteur')), leger: x => x.p.includes('adducteur') || x.s.includes('adducteur'),
     pourquoi: 'Ils tiennent le bassin quand une seule jambe porte.', choix: ['copenhague', 'adducteur', 'abducteur'], cible: [8, 12, 2], manque: 'pas travaillés directement', mieux: 'aidés par d\'autres exercices, pas travaillés directement' }
 ];
 
 /* Les limites écrites dans le plan (« squats sans charge seulement », « pas de flexion chargée ») passent avant toute proposition.
    Renvoie les phrases telles quelles, et la zone du corps dont elles parlent. */
-const ZONES = { genou: 'genou', dos: 'dos', hanche: 'hanche', epaule: 'épaule', cheville: 'cheville', ischio: 'ischio-jambiers' };
+const ZONES = { genou: 'genou', dos: 'dos', hanche: 'hanche', epaule: 'épaule', cheville: 'cheville', ischio: 'ischio-jambiers', coude: 'coude' };
 function consignes(textes) {
-  const l = [], z = {}, parle = [['genou', /genou|rotul|quadriceps|fentes?|flexion/], ['epaule', /epaule|coiffe/], ['dos', /\bdos\b|lombaire/], ['cheville', /cheville|mollets?|achille|tendon/], ['hanche', /hanche|adducteur|psoas/], ['ischio', /ischio/]];
+  const l = [], z = {}, parle = [['genou', /genou|rotul|quadriceps|fentes?|flexion/], ['coude', /coude|triceps|epicondyl/], ['epaule', /epaule|coiffe/], ['dos', /\bdos\b|lombaire/], ['cheville', /cheville|mollets?|achille|tendon/], ['hanche', /hanche|adducteur|psoas/], ['ischio', /ischio/]];
   for (const t of textes) for (const f of String(t || '').split(/[.!]+(?=\s|$)|\n+/)) {
     const p = X.plat(f); if (!/\b(seulement|uniquement|pas de|pas d|sans charge|aucune?|evite\w*|interdit\w*|douce?|douleur|menage\w*|protege\w*|attention)\b/.test(p)) continue;
     const c = parle.find(([, r]) => r.test(p)); if (!c) continue; if (!l.includes(f.trim())) l.push(f.trim()); z[c[0]] = (z[c[0]] || 0) + 1;
@@ -66,7 +70,7 @@ function consignes(textes) {
 }
 
 function creer(L, o) {
-  const auj = o.auj, zone = o.zone || '', memo = {}, une = (k, f) => k in memo ? memo[k] : (memo[k] = f());
+  const auj = o.auj, zones0 = [].concat(o.zone || []).filter(Boolean), memo = {}, une = (k, f) => k in memo ? memo[k] : (memo[k] = f());
   const vues = L.filter(s => s.date <= auj), avec = vues.filter(s => s.exos.some(valable));
   const rirs = avec.flatMap(s => s.exos).filter(x => x.rir != null).map(x => x.rir), reserve = rirs.length >= 3 ? mediane(rirs) : 2;
 
@@ -90,8 +94,7 @@ function creer(L, o) {
   const resume = s => une('s' + s.id, () => {
     const c = { bas: 0, haut: 0, tronc: 0, explo: 0 }, l = s.exos.filter(x => valable(x) && x.partie !== 'prep'); let vol = 0;
     for (const x of l) { const W = travail(x); c[categorie(x)] += W.length; vol += somme(W, y => (y.kg || 0) * (y.r || 0)); }
-    const n = c.bas + c.haut + c.tronc + c.explo, BH = {}; for (const x of l) { const e = E[x.cle], k = estBas(e) ? 'bas' : estHaut(e) ? 'haut' : 'tronc'; BH[k] = (BH[k] || 0) + travail(x).length; }
-    const t = (BH.bas || 0) + (BH.haut || 0) || 1, focus = !n ? null : (BH.bas || 0) / t >= 0.7 ? 'bas' : (BH.haut || 0) / t >= 0.7 ? 'haut' : 'mixte';
+    const n = c.bas + c.haut + c.tronc + c.explo, focus = n ? foyer(l) : null;
     return { n, cat: c, vol, focus, exos: l, oublis: s.oublis || [], prep: s.exos.filter(x => valable(x) && x.partie === 'prep'), douteux: l.filter(x => x.doute).length };
   });
 
@@ -121,7 +124,7 @@ function creer(L, o) {
   const principaux = () => une('main', () => exos().filter(x => !x.e.m && x.e.genre === 'force' && x.mesure === 'charge' && x.pleins.filter(p => p.rm && ecartJours(p.date, auj) <= 182).length >= 3).slice(0, 6));
 
   /* ───── Repères sur 28 jours ───── */
-  const interdit = cle => zone && E[cle].z.includes(zone);
+  const interdit = cle => zones0.some(z => E[cle].z.includes(z));
   const piliers = () => une('p', () => PILIERS.map(P => {
     const vu = f => { const d = new Set(); let der = null, n = 0; for (const p of tous) { if (!P.tout && p.partie === 'prep') continue; if (!f({ ...p, s: p.s2 })) continue; if (!der || p.date > der) der = p.date; if (p.date >= depuis(28)) { d.add(p.id); n += p.n; } } return { n: d.size, series: n, der, jours: der ? ecartJours(der, auj) : null }; };
     const F = vu(P.fort), G = vu(P.leger), etat = F.n >= P.but ? 'ok' : F.n >= P.but / 2 ? 'juste' : 'manque';
@@ -151,7 +154,7 @@ function creer(L, o) {
     const d = l[l.length - 1], j = ecartJours(d.date, auj), pas = pasDe(cle), rir = d.rir ?? null, proche = d.r >= r0 - 1 && d.r <= r1 + 2;
     if (j > 42) return { ...base, kg: arrondi(d.kg * 0.85, pas), avant: d, pourquoi: 'reprise' };
     if (proche) { const monte = d.r >= r1 || (rir != null && rir >= 3 && d.r >= r0) || (rir == null && d.r >= (r0 + r1) / 2); return { ...base, kg: monte ? Math.max(d.kg + pas <= d.kg * 1.1 ? arrondi(d.kg + pas, pas / 2) : d.kg, d.kg) : d.kg, avant: d, pourquoi: monte && d.kg + pas <= d.kg * 1.1 ? 'monte' : 'reps' }; }
-    const ref = x.rm ? x.rm[0] : null; if (ref) return { ...base, kg: arrondi(ref * pct(r1 + 1, x.T) / 100, pas, e.m), avant: d, pourquoi: 'estime' };
+    const ref = x.rm ? x.rm[0] : null; if (ref) return { ...base, kg: Math.max(arrondi(ref * pct(r1 + 1, x.T) / 100, pas, e.m), Math.round(Math.min(...l.slice(-3).map(p => p.kg)) * (r1 > d.r + 4 ? 1.2 : 1.6)) / 2), avant: d, pourquoi: 'estime' };
     return { ...base, kg: d.kg, avant: d, pourquoi: 'pareil' };
   }
 
@@ -175,8 +178,25 @@ function creer(L, o) {
   /* ───── Records récents et phrase du haut de page ───── */
   const records = (n = 28) => une('r' + n, () => principaux().concat(exos().filter(x => x.e.genre === 'force' && x.mesure === 'charge' && !principaux().includes(x))).map(x => { const l = Object.entries(x.rec).filter(([, v]) => ecartJours(v.date, auj) < n && x.l.some(p => p.date < v.date && p.kg)); if (!l.length) return null; const [r, v] = l.reduce((a, b) => b[1].kg > a[1].kg || (b[1].kg === a[1].kg && +b[0] > +a[0]) ? b : a); const av = Math.max(0, ...x.l.filter(p => p.date < v.date).flatMap(p => p.tous).filter(y => y.kg && y.r >= +r).map(y => y.kg)); return av && v.kg > av ? { cle: x.cle, nom: x.nom, kg: v.kg, r: v.r, date: v.date, avant: av, duo: x.der.duo || x.e.h } : null; }).filter(Boolean).slice(0, 4));
 
-  return { auj, zone, seances: vues, avec, sans: vues.length - avec.length, reserve, reserveNotee: rirs.length, resume, semaines, exo, exos, principaux, piliers, priorites, delaisses, muscles, equilibre, zones, proposer, prochaine, focusDe, focusConseille, texte, kgTexte, records, milieu, ecart: j => ecartJours(j, auj) };
+  return { auj, menager: zones0, seances: vues, avec, sans: vues.length - avec.length, reserve, reserveNotee: rirs.length, resume, semaines, exo, exos, principaux, piliers, priorites, delaisses, muscles, equilibre, zones, proposer, prochaine, focusDe, focusConseille, texte, kgTexte, records, milieu, ecart: j => ecartJours(j, auj) };
 }
 
-racine.Muscu = { creer, consignes, ZONES, pct, repsPour, table, TABLES, PILIERS, categorie, travail, explosif, valable, lundi, ecartJours };
+/* ───────── Une séance, écrite ───────── */
+/* Comme il l'écrit dans Strava, et comme strava.js la relit. exos : [{ cle, partie, duo, rir, sets }]. */
+const TITRES = { prep: 'Activation', explo: 'Explosivité', force: 'Force', acc: 'Accessoires', prev: 'Prévention' }, nf = v => String(Math.round(v * 100) / 100).replace('.', ',');
+const grouper = sets => { const g = []; for (const s of sets) { const d = g[g.length - 1]; if (d && d.r === (s.r || null) && d.kg === (s.kg || null) && d.s === (s.s || null)) d.n++; else g.push({ n: 1, r: s.r || null, kg: s.kg || null, s: s.s || null }); } return g; };
+function ligneDe(x) {
+  const e = E[x.cle], duo = x.duo ?? e.h, long = ['mob', 'cardio'].includes(e.genre), G = grouper(x.sets).filter(g => g.r || g.s); if (!G.length) return '• ' + e.nom;
+  return '• ' + e.nom + ' : ' + G.map(g => long && g.s && g.s % 60 === 0 && g.n === 1 ? g.s / 60 + ' min' : g.n + ' × ' + (g.s && !g.r ? g.s + ' s' : g.r) + (e.u ? ' / côté' : '') + (g.kg ? ' @ ' + (duo ? '2 × ' + nf(g.kg / 2) : nf(g.kg)) + ' kg' : '')).join(', ') + (x.rir != null ? ', RIR ' + nf(x.rir) : '');
+}
+const ecrire = exos => { const L = Object.keys(TITRES).map(p => [p, exos.filter(x => (TITRES[x.partie] ? x.partie : 'force') === p)]).filter(([, l]) => l.length); return L.map(([p, l], i) => (i + 1) + '. ' + TITRES[p] + '\n' + l.map(ligneDe).join('\n')).join('\n\n'); };
+/* « Séance #12 — Haut du corps » : la suite de ses numéros, s'il en a. noms : du plus récent au plus ancien. */
+function nommer(noms, focus) {
+  const f = { bas: 'Bas du corps', haut: 'Haut du corps', mixte: 'Mixte' }[focus] || '', N = noms.slice(0, 12).map(n => /#\s*(\d{1,4})|(\d{1,4})\s*#/.exec(String(n || ''))).filter(Boolean).map(m => +(m[1] || m[2]));
+  return N.length >= 2 ? 'Séance #' + (Math.max(...N) + 1) + (f ? ' — ' + f : '') : f ? 'Muscu, ' + f.toLowerCase() : 'Muscu';
+}
+/* Où ranger un exercice qu'on ajoute : la partie de la dernière fois, sinon selon ce qu'il est. */
+const partieDe = e => ['mob', 'cardio'].includes(e.genre) ? 'prep' : ['saut', 'puissance'].includes(e.genre) ? 'explo' : e.mvt === 'tronc' || e.mvt === 'hanche' || e.p.includes('coiffe') ? 'prev' : e.m || e.genre === 'iso' ? 'acc' : 'force';
+
+racine.Muscu = { foyer, ecrire, ligneDe, grouper, nommer, partieDe, TITRES, creer, consignes, ZONES, pct, repsPour, table, TABLES, PILIERS, categorie, travail, explosif, valable, lundi, ecartJours };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

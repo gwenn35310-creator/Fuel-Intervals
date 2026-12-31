@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="f3a4b8ef">
+<meta name="version" content="1e3f9b75">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' https://intervals.icu https://www.strava.com https://world.openfoodfacts.org https://api.groq.com https://openrouter.ai https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Fuel Intervals</title>
 <meta name="description" content="Tes repas et ta muscu, reliés à Intervals.icu. Parle ou prends en photo : l'appli dit si tu manges assez avant, pendant et après l'entraînement.">
@@ -104,17 +104,17 @@
     <div class="dire"><h1 id="m-titre">Je lis tes séances de muscu</h1><p id="m-texte"></p><div class="rang" id="m-actions"></div></div>
     <div id="m-reperes" hidden></div>
   </div></div></div>
+  <div class="cloture" id="m-fin" hidden><div class="cadre" id="m-prochaine"></div></div>
   <div class="cadre corps lire" id="m-corps" hidden>
     <div id="m-avis"></div>
-    <div class="deux">
-      <section><h2>À travailler</h2><div id="m-pistes"></div></section>
+    <section><h2>À travailler</h2><div id="m-pistes"></div></section>
+    <details class="volet" id="m-plus"><summary><b>Voir le détail</b></summary>
       <section><h2>Laissé de côté</h2><div id="m-laisse"></div></section>
-    </div>
-    <section><h2>Tes mouvements principaux</h2><div class="mvts" id="m-mvts"></div></section>
-    <section><h2>Tes 12 dernières semaines</h2><p class="doux">Séries de travail, sans l'échauffement ni les montées en charge. Touche une semaine pour le détail.</p><div id="m-semaines"></div><div id="m-semaine-d" aria-live="polite"></div></section>
-    <section><h2>Muscle par muscle</h2><p class="doux">Une série compte pour 1 sur le muscle visé, pour une demie sur ceux qui aident. Les sauts et l'explosif sont comptés à part.</p><div id="m-carte"></div></section>
+      <section><h2>Tes mouvements principaux</h2><div class="mvts" id="m-mvts"></div></section>
+      <section><h2>Tes 12 dernières semaines</h2><p class="doux">Séries de travail, sans l'échauffement ni les montées en charge. Touche une semaine pour le détail.</p><div id="m-semaines"></div><div id="m-semaine-d" aria-live="polite"></div></section>
+      <section><h2>Muscle par muscle</h2><p class="doux">Une série compte pour 1 sur le muscle visé, pour une demie sur ceux qui aident. Les sauts et l'explosif sont comptés à part.</p><div id="m-carte"></div></section>
+    </details>
   </div>
-  <div class="cloture" id="m-fin" hidden><div class="cadre" id="m-prochaine"></div></div>
 </section>
 
 <!-- ───────── Muscu : séances ───────── -->
@@ -160,7 +160,7 @@
       <div class="champ"><label for="p-ftp">FTP vélo, en watts</label><input id="p-ftp" data-r="ftp" inputmode="numeric" autocomplete="off" placeholder="Estimée si vide"><em>Utile pour les séances prévues en pourcentage. Celles en watts s'en passent.</em></div>
     </div></details>
     <details class="volet"><summary><h2>Muscu</h2></summary><div class="champs" style="margin-top:16px">
-      <div class="champ"><label for="p-zone">Zone à ménager</label><select id="p-zone" data-r="zone"><option value="">Selon les consignes de mon plan</option><option value="aucune">Aucune</option><option value="genou">Genou</option><option value="hanche">Hanche</option><option value="dos">Dos</option><option value="epaule">Épaule</option><option value="cheville">Cheville, tendon d'Achille</option><option value="ischio">Ischio-jambiers</option></select><em>Les exercices qui chargent cette zone sortent des propositions. Ton coach et ton kiné passent avant.</em></div>
+      <div class="champ"><label for="p-zone">Zone à ménager</label><select id="p-zone" data-r="zone"><option value="">Selon les consignes de mon plan</option><option value="aucune">Aucune</option><option value="genou">Genou</option><option value="hanche">Hanche</option><option value="dos">Dos</option><option value="epaule">Épaule</option><option value="coude">Coude</option><option value="cheville">Cheville, tendon d'Achille</option><option value="ischio">Ischio-jambiers</option></select><em>Les exercices qui la chargent sortent des propositions, en plus de la zone dont ton plan parle. Ton coach et ton kiné passent avant.</em></div>
     </div></details>
     <details class="volet"><summary><h2>Tes horaires</h2></summary><div class="champs" style="margin-top:16px">
       <div class="champ"><label for="p-lever">Réveil</label><input type="time" id="p-lever" data-h="lever"></div>
@@ -414,17 +414,23 @@
 
 <!-- ───────── Corriger une séance de muscu ───────── -->
 <dialog id="d-muscu" aria-labelledby="dm-titre">
-  <div class="d-tete"><h2 id="dm-titre">Tes séries</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="d-tete"><h2 id="dm-titre">Ta séance</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="d-corps">
-    <div class="decrire">
-      <label for="dm-texte">Dis ou colle ta séance</label>
-      <textarea id="dm-texte" rows="3" placeholder="Squat 4 fois 5 à 100 kilos, puis tirage vertical 3 fois 8 à 60, et gainage 3 fois 45 secondes"></textarea>
-      <p class="info" id="dm-info" role="status"></p>
+    <div class="champ hors-recherche"><label for="dm-nom">Nom</label><input id="dm-nom" autocomplete="off" maxlength="80"></div>
+    <div id="dm-corps" class="lignes-m hors-recherche"></div>
+    <div class="champ"><label for="dm-cherche" id="dm-cherche-l">Ajouter un exercice</label><div class="avec-fin"><input type="search" id="dm-cherche" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="squat, tirage, gainage…"><button class="btn fin dans-recherche" type="button" data-a="m-c-fini">Annuler</button></div></div>
+    <ul class="resultats" id="dm-trouves" hidden></ul>
+    <div id="dm-usuels" class="hors-recherche"></div>
+    <div id="dm-depart" class="hors-recherche"></div>
+    <details class="volet hors-recherche" id="dm-dire"><summary><b>Dire ou coller ma séance</b></summary><div class="decrire">
+      <label class="muet" for="dm-texte">Ta séance, en mots</label>
+      <textarea id="dm-texte" rows="4" placeholder="Squat 4 fois 5 à 100 kilos, puis tirage vertical 3 fois 8 à 60, et gainage 3 fois 45 secondes"></textarea>
       <div class="rang"><button class="btn jaune" type="button" id="dm-micro" data-a="m-micro" hidden><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3.2a2.9 2.9 0 0 0-2.9 2.9v5.2a2.9 2.9 0 0 0 5.8 0V6.1A2.9 2.9 0 0 0 12 3.2zM6.3 11.2a5.7 5.7 0 0 0 11.4 0M12 16.9v3.6M9 20.5h6"/></svg><span>Parler</span></button><button class="btn" type="button" id="dm-lire" data-a="m-lire">Remplir la liste</button></div>
-    </div>
-    <div id="dm-corps" class="lignes-m"></div>
+    </div></details>
+    <p class="info hors-recherche" id="dm-info" role="status"></p>
+    <label class="coche hors-recherche" id="dm-envoi-l" hidden><input type="checkbox" id="dm-envoi"><span id="dm-envoi-t"></span></label>
   </div>
-  <div class="d-pied"><button class="btn fin" type="button" id="dm-auto" data-a="m-auto" style="justify-self:start">Reprendre la lecture automatique</button><button class="btn" type="button" data-a="m-enregistrer" style="grid-column:2">Enregistrer</button></div>
+  <div class="d-pied"><button class="btn fin" type="button" id="dm-auto" data-a="m-auto" style="justify-self:start">Effacer mes notes</button><button class="btn" type="button" id="dm-ok" data-a="m-enregistrer" style="grid-column:2">Enregistrer</button></div>
 </dialog>
 
 <input type="file" id="t-camera" accept="image/*" capture="environment" hidden>
@@ -453,14 +459,15 @@
 <dialog id="d-strava" aria-labelledby="ts-titre">
   <div class="d-tete"><h2 id="ts-titre">Relier Strava</h2><button type="button" data-a="fermer" aria-label="Fermer"><svg class="picto" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="d-corps">
-    <p>À faire une seule fois, avec un abonnement Strava. Tes natations restent sur ton téléphone, 7 jours au plus, et ne vont nulle part.</p>
+    <p class="si-ecrire">Fuel n'écrira que le nom et le détail de tes séances de muscu. Touche <b>Autoriser</b>, et laisse toutes les cases cochées chez Strava.</p>
+    <div class="sauf-ecrire"><p>À faire une seule fois, avec un abonnement Strava. Tes natations restent sur ton téléphone, 7 jours au plus, et ne vont nulle part.</p>
     <ol class="etapes-i"><li><b class="num">1</b><span>Ouvre la <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">page des clés de Strava</a> et crée une application. Nom : <b>Fuel perso</b>. Pour le site et le domaine, colle ces deux adresses.</span></li></ol>
     <div class="rang"><button class="btn creux" type="button" data-a="t-strava-site">Copier le site</button><button class="btn creux" type="button" data-a="t-strava-domaine">Copier le domaine</button><button class="btn fin" type="button" id="ts-safari" data-a="t-strava-page" hidden>Ça plante ? Copier la page pour Safari</button></div>
     <ol class="etapes-i"><li><b class="num">2</b><span>Strava te donne un <b>ID client</b> et un <b>secret client</b>. Mets-les ici.</span></li></ol>
     <div class="champ"><label for="ts-id">ID client</label><input id="ts-id" inputmode="numeric" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
     <div class="champ"><label for="ts-secret">Secret client</label><input id="ts-secret" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
     <div class="rang"><button class="btn creux" type="button" data-a="t-strava-coller">Coller le secret</button></div>
-    <ol class="etapes-i"><li><b class="num">3</b><span>Touche <b>Autoriser</b>, et laisse les cases cochées chez Strava.</span></li></ol>
+    <ol class="etapes-i"><li><b class="num">3</b><span>Touche <b>Autoriser</b>, et laisse les cases cochées chez Strava.</span></li></ol></div>
     <p class="info" id="ts-info" role="status"></p>
     <details id="ts-retour"><summary>Ça n'est pas revenu dans Fuel ?</summary><p style="margin-top:12px">Passe par Safari : colle-y cette adresse, et accepte. La page te donne un code à mettre ici.</p><div class="rang" style="margin-top:10px"><button class="btn creux" type="button" data-a="t-strava-adresse">Copier l'adresse</button></div><div class="champ" style="margin-top:12px"><label for="ts-code">Le code affiché sur l'autre page</label><input id="ts-code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div><div class="rang" style="margin-top:10px"><button class="btn creux" type="button" data-a="t-strava-code">Utiliser ce code</button></div></details>
   </div>
@@ -556,6 +563,7 @@
 <script src="vues.js"></script>
 <script src="jour.js"></script>
 <script src="exos.js"></script>
+<script src="exos-base.js"></script>
 <script src="strava.js"></script>
 <script src="muscu-dite.js"></script>
 <script src="muscu.js"></script>

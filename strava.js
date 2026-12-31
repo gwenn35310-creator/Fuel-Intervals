@@ -122,6 +122,18 @@ function lireLigne(l, circuit) {
   return o;
 }
 
+/* Une ligne écrite par Fuel (ecrire, dans muscu.js) : « Squat : 1 x 5 @ 60 kg, 3 x 5 @ 100 kg, RIR 2 ». Le nom est celui de la liste : elle se relit au kilo près. */
+const GROUPE = /^(\d{1,2}) x (\d{1,4})( s)?( \/ c[oô]t[eé])?(?: @ (2 x )?(\d+(?:\.\d+)?) kg)?$/;
+function exacte(l) {
+  const m = /^(.+?) : (.+)$/.exec(l.replace(/\s+/g, ' ').trim()); if (!m) return null; const cle = X.trouver(m[1]); if (!cle || X.simple(E[cle].nom) !== X.simple(m[1])) return null;
+  const o = { nom: m[1], cles: [cle], exact: [], charges: [], duo: false, cote: false, rir: null, sets: null, reps: null, s: null, explosif: false, leger: false };
+  for (const g of m[2].split(/, (?!\d+$)/)) {
+    const r = /^RIR (\d(?:\.\d)?)$/.exec(g), t = /^(\d{1,3}) min$/.exec(g), q = GROUPE.exec(g); if (r) { o.rir = +r[1]; continue; } if (t) { o.exact.push({ r: null, kg: null, s: +t[1] * 60 }); continue; } if (!q) return null;
+    const kg = q[6] ? +q[6] * (q[5] ? 2 : 1) : null; if (q[5]) o.duo = true; if (q[4]) o.cote = true; for (let i = 0; i < +q[1]; i++) o.exact.push({ r: q[3] ? null : +q[2], kg, s: q[3] ? +q[2] : null }); if (kg) o.charges.push(kg);
+  }
+  if (!o.exact.length) return null; const p = o.exact[0]; o.sets = [o.exact.length, o.exact.length]; o.reps = p.r ? [p.r, p.r] : null; o.s = p.s ? [p.s, p.s] : null; return o;
+}
+
 /* ───────── Notes : la séance entière ───────── */
 const PARTIES = [['prep', /^(preparation|activation|echauffement|mobilite|mob |mob$|ta mobilite|reveil)/], ['explo', /^(explosivite|pliometrie|plio|puissance)/], ['force', /^force/], ['acc', /^(accessoires?|renforcement|complements?|finisher|unilateral accessoires?|unilateral$)/], ['prev', /^(prevention|finition|tronc$|gainage$|gainage prevention)/]];
 const NUMERO = /^\s*(?:(?:\d{1,2}[.)]|[A-H]\s*\.?\s*\d?\s*(?:[.):]|-(?=\s))|[-*•.])\s*)+/, CODES = /\s(?=[A-H]\s?\.?\d\s?(?:\.|-|:)\s)/g;
@@ -129,6 +141,7 @@ function lireNotes(texte) {
   const out = []; let partie = null, tours = null, defaut = null, circuit = false, cours = null;
   for (const brut of net(texte).split('\n').flatMap(l => l.split(CODES))) {
     let l = brut.replace(NUMERO, ' ').trim(); const p = plat(l), code = /^\s*[-*•]?\s*[A-H]\s?\.?\d\s?(?:\.|-|:|\))/.test(brut); if (!p) { if (circuit) { circuit = false; tours = null; } cours = cours && cours.sets ? null : cours; continue; }
+    const F = exacte(l); if (F) { cours = null; out.push({ ...F, partie, tours, rang: out.length, bras: false, halt: false }); continue; }
     const rondes = /^(\d{1,2})\s*[*x]\s*$/i.exec(l), dits = /(?:^|\(|puis |\s)(\d)(?:\s*(?:a|à|-)\s*(\d))?\s*tours?\b/i.exec(l);
     if (rondes) { tours = [+rondes[1], +rondes[1]]; circuit = true; cours = null; continue; }
     const P = PARTIES.find(([, r]) => r.test(p));
@@ -247,10 +260,11 @@ function haltere(x, t) {
 const fois2 = x => { for (const s of x.sets) if (s.kg) s.kg *= 2; x.duo = true; };
 
 /* Séance sans séries : les notes seules, quand elles donnent séries, répétitions et charge. */
-function depuisNotes(T) {
+function depuisNotes(T, tout) {
   const out = [];
   for (const t of T) {
-    if (t.partie === 'prep') continue; const cle = t.cles[0] || (/tirage/i.test(t.nom) ? 'low_row' : null); if (!cle || ['mob', 'cardio'].includes(E[cle].genre)) continue;
+    if (t.exact && (tout || t.partie !== 'prep' && !['mob', 'cardio'].includes(E[t.cles[0]].genre))) { const cle = t.cles[0]; out.push({ cle, nom: E[cle].nom, partie: t.partie || 'force', sets: t.exact, rir: t.rir, notes: true, explosif: t.partie === 'explo', leger: false, duo: t.duo }); continue; }
+    if (t.partie === 'prep' && !tout) continue; const cle = t.cles[0] || (/tirage/i.test(t.nom) ? 'low_row' : null); if (!cle || !tout && ['mob', 'cardio'].includes(E[cle].genre)) continue;
     if (t.montee) { out.push({ cle, nom: E[cle].nom, partie: t.partie, sets: t.montee.flatMap(m => Array.from({ length: m.sets }, () => ({ r: m.r, kg: m.kg, s: null }))), rir: t.rir, notes: true, explosif: false, duo: false }); continue; }
     const n = t.sets ? t.sets[0] : t.tours ? t.tours[0] : 1; if (!t.reps && !t.s) continue;
     const C = t.charges.slice().sort((a, b) => a - b), N = Math.max(1, Math.min(12, n)), deux = t.duo || (E[cle].h && t.parCote);
@@ -289,5 +303,7 @@ function seances(activites, series, corrections = {}) {
   return out.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.debut - b.debut);
 }
 
-racine.Strava = { lireActivites, lireSeries, lireNotes, lireLigne, seances, chercher, mediane, LB };
+/* Tous les exercices d'un texte, échauffement compris : une séance prévue ou collée. plan : si des lignes ont la forme exacte, elles seules comptent ; le reste est la consigne. */
+const deTexte = (t, plan) => depuisNotes((T => plan && T.filter(x => x.exact).length > 1 ? T.filter(x => x.exact) : T)(lireNotes(t)), true).filter(x => x.sets.length).map(x => ({ ...x, partie: x.partie || 'force' }));
+racine.Strava = { deTexte, lireActivites, lireSeries, lireNotes, lireLigne, seances, chercher, mediane, LB };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

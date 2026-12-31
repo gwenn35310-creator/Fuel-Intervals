@@ -19,7 +19,7 @@ const alim = D.aliments(), lecteur = D.lecteur(), HA = Habitudes.creer(etat, ali
 
 const demander = () => { sale = true; if (!prevu) { prevu = true; requestAnimationFrame(() => { prevu = false; rendre(); }); } };
 const coros = D.coros(etat, demander), stock = D.stock(etat, demander), strava = D.strava(etat, demander);
-const MA = MuscuApp.creer({ $, etat, ui: () => ui, acces: strava, demander, rendre: () => rendre(), ecrire: (...a) => ecrire(...a), bulle: (...a) => bulle(...a), copier: (...a) => copier(...a), nutrition: () => K, aller: v => { ui.vue = v; rendre(); scrollTo(0, 0); } });
+const MA = MuscuApp.creer({ $, etat, ui: () => ui, acces: strava, demander, rendre: () => rendre(), ecrire: (...a) => ecrire(...a), bulle: (...a) => bulle(...a), copier: (...a) => copier(...a), nutrition: () => K, regler: (k, v) => regler(k, v), aller: v => { ui.vue = v; rendre(); scrollTo(0, 0); } });
 
 function calculer() {
   if (Object.keys(modifs).length) appliquer();
@@ -279,6 +279,7 @@ const A = {
 
 /* ───────── Écouteurs ───────── */
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b && !b.disabled && b.type !== 'checkbox' && A[b.dataset.a]) A[b.dataset.a](b); });
+document.addEventListener('focusin', ev => { const e = ev.target; if (e.closest && e.closest('#dm-corps .cl') && e.select) setTimeout(() => { if (document.activeElement === e) e.select(); }, 0); }); // un nombre touché se remplace en tapant
 document.addEventListener('change', ev => {
   const e = ev.target; if (e.dataset.a === 'complet') return A.complet(e); if (e.dataset.c) return MA.saisir(e.dataset.c, e.value); if (N.changer(e) || PD.changer(e) || NA.changer(e) || RE.changer(e)) return;
   if (e.dataset.r) { let v = e.value; const b = BORNES[e.dataset.r]; if (b) { v = nombre(v); if (v !== '') v = M.borne(v, b[0], b[1]); if (e.dataset.r === 'tolerance' && v === 60) v = 60; } regler(e.dataset.r, v); }
@@ -319,7 +320,7 @@ function partir(garde) {
   D.use('dictation').then(d => { const c = d && D.canaux(d); N.dictee(c && c('repas')); NA.dictee(c && c('nage')); RE.dictee(c && c('recit')); MA.dictee(c && c('muscu')); if (T.dicteeRetours) T.dicteeRetours(c && c('retours')); });
 }
 const ouvrirIA = () => lecteur.ouvrir().then(r => { N.claude(r); NA.claude(r); RE.claude(r); return r; });
-if (T.brancher) T.brancher({ etat, oeil: OE, ui: () => ui, K: () => K, stock, alim, ecrire, bulle, demander, rendre: () => rendre(), fermer: () => fermer(), ouvrirIA, recit: g => RE.ouvrir(g), photos: l => RE.photos(l), relirePhoto: p => RE.relire(p), recitRendre: () => RE.rendre(), noter: g => ouvrir(g), fiche: g => N.fiche.ouvrir(g), actions: A, nu, idNeuf, coros, strava, regler, natation: (s, d) => NA.fabriquer(s, d) });
+if (T.brancher) T.brancher({ etat, oeil: OE, ui: () => ui, K: () => K, stock, alim, ecrire, bulle, demander, rendre: () => rendre(), fermer: () => fermer(), ouvrirIA, recit: g => RE.ouvrir(g), photos: l => RE.photos(l), relirePhoto: p => RE.relire(p), recitRendre: () => RE.rendre(), noter: g => ouvrir(g), fiche: g => N.fiche.ouvrir(g), actions: A, nu, idNeuf, coros, strava, regler, natation: (s, d) => NA.fabriquer(s, d), muscu: () => MA.liens() });
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ v: 1, ui: JSON.parse(JSON.stringify(ui)), fiche: N.fiche.garde(), recit: $('d-recit').open, seance: $('d-nage').open ? { nage: NA.garde() } : $('d-seance').open ? { id: enSeance.id, champs: releve(CHAMPS_SEANCE), ressenti: enSeance.ressenti, sensation: enSeance.sensation } : null }));
 if (hot && hot.ready) hot.ready(partir); else partir((hot && hot.data) || null);

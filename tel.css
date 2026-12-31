@@ -36,3 +36,5 @@ input[type=radio] { width: 26px; height: 26px; min-height: 0; margin: 0; padding
 
 /* Feuilles : au-dessus du clavier, sur iPhone aussi */
 @media (max-width: 719px) { dialog:not(#d-accueil) { margin-bottom: var(--clavier, 0px); max-height: calc(94dvh - env(safe-area-inset-top, 0px) - var(--clavier, 0px)) } }
+
+.si-ecrire { display: none } .ecrire .si-ecrire { display: block } .ecrire .sauf-ecrire { display: none } .sauf-ecrire { display: grid; gap: inherit }
