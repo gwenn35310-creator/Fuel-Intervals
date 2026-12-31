@@ -97,7 +97,7 @@ function lirePlan(p) {
   return { nom, seances: out };
 }
 
-/* Syntaxe Intervals.icu (« - 4m 78-84% Pace », « Main 5x », « - 1km 3:50/km pace ») -> blocs { min, x }
+/* Syntaxe Intervals.icu (« - 4m 78-84% Pace », « Main 5x », « - 1km 4:15/km pace ») -> blocs { min, x }
    x : cible, soit { z }, soit { pct }, soit { w }, soit { s } (secondes au km), soit { libre }. */
 function lireSyntaxe(d) {
   const blocs = []; let rep = 1, pile = [], etapes = 0;

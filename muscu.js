@@ -53,7 +53,7 @@ const PILIERS = [
     pourquoi: 'Ils tiennent le bassin quand une seule jambe porte.', choix: ['copenhague', 'adducteur', 'abducteur'], cible: [8, 12, 2], manque: 'pas travaillés directement', mieux: 'aidés par d\'autres exercices, pas travaillés directement' }
 ];
 
-/* Les limites écrites dans le plan (« fentes au poids du corps seulement », « pas de flexion chargée ») passent avant toute proposition.
+/* Les limites écrites dans le plan (« squats sans charge seulement », « pas de flexion chargée ») passent avant toute proposition.
    Renvoie les phrases telles quelles, et la zone du corps dont elles parlent. */
 const ZONES = { genou: 'genou', dos: 'dos', hanche: 'hanche', epaule: 'épaule', cheville: 'cheville', ischio: 'ischio-jambiers' };
 function consignes(textes) {

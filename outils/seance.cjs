@@ -6,8 +6,8 @@
    node outils/seance.cjs --essai                vérifie seulement qu'Intervals répond
 
    fiche.json, à écrire hors du dépôt, car c'est une vraie séance :
-   { "sport": "natation", "date": "2026-01-31", "debut": "07:15", "min": 60, "m": 3000, "bassin": 50, "nom": "Natation",
-     "series": "200 souple, 5 x 100 au seuil en 1'20, 100 récup", "note": "bonnes sensations", "ressenti": 7, "sensation": 2, "deja": "strava" }
+   { "sport": "natation", "date": "2026-01-31", "debut": "18:00", "min": 50, "m": 2400, "bassin": 50, "nom": "Natation",
+     "series": "300 souple, 6 x 100 au seuil en 1'30, 100 récup", "note": "bonnes sensations", "ressenti": 7, "sensation": 2, "deja": "strava" }
    series : réécrites dans les mots que nage.js comprend. note : ses mots à lui, sans chiffres. ressenti : 1 à 10. sensation : 1 (super) à 5 (mal).
 
    La clé n'est jamais ici. Dans l'environnement « Fuel Intervals », le réseau l'ajoute lui-même aux demandes vers intervals.icu. */

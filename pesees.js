@@ -55,10 +55,10 @@ function tendance(l, auj) {
   return { dernier: l[0], moyenne: rond(m, 1), mois: avant == null ? null : rond(m - avant, 1), sec: n >= 2 && ref && l[0].kg < ref * 0.99 ? rond(ref - l[0].kg, 1) : 0, n: l.length };
 }
 
-/* ───────── À la voix : « 72,5 ce matin, et 71,5 en rentrant du tapis » ───────── */
+/* ───────── À la voix : « 68,5 ce matin, et 67,4 en rentrant du vélo » ───────── */
 const NK = /(?:^|[^\d.,])(\d{2,3})(?:(?:[.,]| virgule )(\d{1,2}))?(?![\d.,]*\d)( ?(?:kg|kilos?|kilogrammes?)\b(?: (?:et )?(demie?|\d{1,3}|une?|deux|trois|quatre|cinq|six|sept|huit|neuf)\b(?! ?(?:g|gr|grammes?|ml|cl|min|mn|km|x|fois|h|kg|kilos?|,\d)\b))?| et (demie?)\b)?(?! ?(?:g|gr|grammes?|ml|cl|l|litres?|min|mn|minutes?|km|bornes?|m|metres?|h|heures?|x|fois|%|w|watts?|bpm|ans|kcal|calories|euros?)\b)(?! ?(?:sur|\/) ?\d)/g;
 const PESER = /\b(?:pese[esr]?|pesee?s?|peser|pesais|pesait|poids|balance)\b/, SUIS = /\b(?:je (?:suis|fais|faisais|pese|pesais)|j'etais|j'fais|je faisais) (?:descendue? |montee? |tombee? )?(?:a |encore a )?$/;
-const QUANDS = [['matin', /\b(?:hier|ce|le|au) matin\b|\bau reveil\b|\bau lever\b|\ben me levant\b|\ba jeun\b/g], ['avant', /\bavant\b|\bau depart\b|\ben partant\b/g], ['apres', /\bapres(?! midi)\b|\ben rentrant\b|\bde retour\b|\ben revenant\b|\bau retour\b|\ba l'arrivee\b|\ben sortant\b|\ba la fin\b|\bderriere\b/g]];
+const QUANDS = [['matin', /\b(?:hier|ce|le|au) matin\b|\b(?:hier )?(?:au reveil|au lever|en me levant|a jeun)\b/g], ['avant', /\bavant\b|\bau depart\b|\ben partant\b/g], ['apres', /\bapres(?! midi)\b|\ben rentrant\b|\bde retour\b|\ben revenant\b|\bau retour\b|\ba l'arrivee\b|\ben sortant\b|\ba la fin\b|\bderriere\b/g]];
 const SPORT = [['course', /\b(?:cour(?:se|u|ir)|footing|tapis|piste|jogging|trail|run)\b/], ['velo', /\b(?:velo|roule|home[ -]?trainer|ht|vtt|gravel)\b/], ['natation', /\b(?:nage|natation|piscine|bassin)\b/], ['muscu', /\b(?:muscu(?:lation)?|renfo|salle)\b/], ['elliptique', /\belliptique\b/]], CHAUD = /\b(?:a la chaleur|sous (?:la )?chaleur|chaleur|heat|au chaud|en chaud|sauna|canicule)\b/;
 const PERTE = /\bperdu (?:environ |presque |a peu pres |genre |quasi )?(?:(une?|\d+(?:[.,]\d+)?)(?: ?(?:kilos?|kg))(?: (?:et )?(demie?|\d{1,3}|une?|deux|trois|quatre|cinq|six|sept|huit|neuf)\b(?! ?(?:g|gr|ml|min|km)\b))?|(\d{3,4}) ?(?:g|gr|grammes?)\b)/, REGIME = /\b(?:depuis|en (?:une?|deux|trois|quatre|\d+|quelques) (?:semaines?|mois|jours?|ans?)|cette semaine|ce mois|cet ete|cet hiver)\b/;
 const BU = /(?:\b(?:et |en |j'ai |j'avais |avec )*)\bbu(?:vant)? (?:environ |a peu pres )?(\d+(?:[.,]\d+)?) ?(ml|millilitres?|cl|centilitres?|l|litres?)\b(?: (?:d'eau|de boisson))?(?: (?:pendant|durant|entre(?: les deux| temps)?|a l'entrainement|sur la seance))(?: (?:la |ma |l')(?:seance|sortie))?(?! (?:le |la |l'|ma |mon )?(?:repas|journee|matinee|dejeuner|diner|velo|course|natation|muscu))/;
@@ -74,7 +74,7 @@ function lire(p, o = {}) {
   const l = [], bouts = [], perdu = PERTE.exec(p), pese = PESER.test(p), lever = LEVER.test(p), proche = (x, t) => !!o.poids && Math.abs(x.kg / o.poids - 1) <= t, moments = QUANDS.flatMap(([k, re]) => [...p.matchAll(re)].map(m => ({ k, i: m.index, j: m.index + m[0].length, hier: /^hier/.test(m[0]) }))).sort((a, b) => a.i - b.i);
   const tous = [...p.matchAll(NK)].map(m => { const i = m.index + (/^\d/.test(m[0]) ? 0 : 1); return { i, j: m.index + m[0].length, kg: +m[1] + (m[2] ? +('0.' + m[2]) : 0) + reste(m[4] || m[5]), net: !!m[2] || !!m[3], unite: !!m[3], je: SUIS.test(p.slice(0, i)) }; }).filter(x => x.kg >= 30 && x.kg <= 200 && (!o.poids || proche(x, 0.12)));
   const sujet = pese || tous.some(x => x.net && x.je), clause = i => { const a = Math.max(...['.', ';', '\n', ', '].map(c => p.lastIndexOf(c, i - 1))) + 1, b = p.slice(i).search(/[;\n]|,(?!\d)|\.(?!\d)/); return [a, b < 0 ? p.length : i + b]; };
-  /* Sans verbe pour le dire, un nombre à virgule proche de son poids, à côté d'un moment : « ce matin 72,5 ». Pas une charge, ni un aliment. */
+  /* Sans verbe pour le dire, un nombre à virgule proche de son poids, à côté d'un moment : « ce matin 68,5 ». Pas une charge, ni un aliment. */
   const N = tous.filter(x => sujet ? x.net || pese && o.poids : x.net && proche(x, 0.08) && !lever && !/^ ?(?:de |d')/.test(p.slice(x.j)) && (([a, b]) => moments.some(q => q.i >= a && q.j <= b))(clause(x.i)));
   if (N.length) {
     const pris = new Set(), choisis = [], debut = i => Math.max(0, Math.max(...['.', ';', '\n'].map(c => p.lastIndexOf(c, i - 1))) + 1);
@@ -85,7 +85,7 @@ function lire(p, o = {}) {
       l.push({ quand: q ? q.k : 'matin', kg: rond(x.kg, 2), jour: hier ? -1 : 0, sport: sportDit(q ? p.slice(q.i, q.i > x.j ? b : x.i) : '') || sportDit(autour), chaleur: !!q && q.k !== 'matin' && CHAUD.test(p.slice(a, b)) });
       const dits = [PESER, /\b(?:je|j')\s?(?:me |suis|fais|faisais|etais|pese|pesais|ai pu)/].map(re => { const m = re.exec(p.slice(a, x.i)); return m ? a + m.index : x.i; }), g0 = Math.min(x.i, ...dits, q && q.i < x.i ? q.i : x.i), gauche0 = FILE.exec(p.slice(a, g0))[0].length, dedans = /[a-z0-9]$/.test(p.slice(0, g0 - gauche0)) && BUPENDANT.exec(p.slice(g0 - gauche0, g0)), gauche = gauche0 - (dedans ? dedans[0].length : 0), suite = p.slice(x.j, Math.min(b, virgule)); bouts.push([g0 - gauche, SEULS.test(suite) ? Math.min(b, virgule) : q && q.i > x.j ? q.j : x.j]); if (q && q.i > virgule && SEULS.test(p.slice(virgule, b))) bouts.push([virgule, b]);
     });
-    /* Un seul poids pour les deux : « 71,2 avant et après ». */
+    /* Un seul poids pour les deux : « 67,2 avant et après ». */
     if (N.length === 1 && choisis[0] && choisis[0].k !== 'matin') {
       const x = N[0], q = choisis[0], paires = moments.filter(A => A.k === 'avant').flatMap(A => moments.filter(Z => Z.k === 'apres' && Z.i > A.j && (Z.j <= x.i || A.i >= x.j) && RELIES.test(p.slice(A.j, Z.i))).map(Z => [A, Z])), seule = moments.some(w => w.k !== 'matin' && w.i >= x.j && w.i - x.j < 12 && !paires.some(y => y.includes(w))); // « 71,5 en rentrant » : celui-là, et pas l'autre
       if (!seule && paires.some(y => y.includes(q))) { const y = l[0]; l.length = 0; l.push({ ...y, quand: 'avant' }, { ...y, quand: 'apres' }); } }

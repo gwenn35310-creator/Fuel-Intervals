@@ -1,17 +1,17 @@
 # Phrases dictées sur les séances, inventées. Une par ligne : la journée | la phrase | ce qu'il faut comprendre.
-# Journées : deux (A 37 min, B 35 min de course), trois (A, B, C de course), fin (A 60, B 12 min de course), duo (Vélo puis Course), tri (Natation, Vélo, Course), salle (Muscu, Course), une (B de course).
+# Journées : deux (A 42 min, B 33 min de course), trois (A, B, C de course), fin (A 60, B 12 min de course), duo (Vélo puis Course), tri (Natation, Vélo, Course), salle (Muscu, Course), une (B de course).
 # Attendu : « A echauffement 2 ; B seance 5 s2 ». Le chiffre est l'effort sur 10. s1 à s5 : les sensations, 1 pour les meilleures. Rien : aucune séance n'est concernée.
 # série 1
-deux | du coup les 37 minutes c'était ma chauffe et le tapis c'était la séance | A echauffement ; B seance
+deux | du coup les 42 minutes c'était ma chauffe et le tapis c'était la séance | A echauffement ; B seance
 deux | le premier footing c'était juste l'échauffement ressenti 3 | A echauffement 3 ; B seance
 deux | premier footing échauffement deuxième footing séance | A echauffement ; B seance
 deux | échauffement 2 séance 6 | A echauffement 2 ; B seance 6
 deux | chauffe 2 sur 10 et la séance était dure 8 sur 10 mauvaises sensations | A echauffement 2 ; B seance 8 s5
-deux | j'ai fait 37 minutes d'échauffement puis 35 minutes de séance | A echauffement ; B seance
+deux | j'ai fait 42 minutes d'échauffement puis 33 minutes de séance | A echauffement ; B seance
 deux | chauffe à part ce midi RPE 2 séance RPE 7 | A echauffement 2 ; B seance 7
 trois | la chauffe c'était 1 sur 10 la séance c'était 9 sur 10 et le retour au calme 2 sur 10 | A echauffement 1 ; B seance 9 ; C retour 2
 trois | échauffement 3 sur 10 la course 10 sur 10 retour au calme 2 sur 10 | A echauffement 3 ; B seance 10 ; C retour 2
-deux | j'ai couru avec les jeunes en échauffement 2 sur 10 | A echauffement 2 ; B seance
+deux | j'ai couru avec les élèves en échauffement 2 sur 10 | A echauffement 2 ; B seance
 deux | 2 sur 10 à l'échauffement et 5 sur 10 à la séance avec de bonnes jambes | A echauffement 2 ; B seance 5 s2
 fin | la séance 6 sur 10 puis petit décrassage 2 sur 10 | A seance 6 ; B retour 2
 fin | 12 minutes de retour au calme après la séance | A seance ; B retour
@@ -33,7 +33,7 @@ une | mauvaises sensations aujourd'hui sur la course | B s5
 une | effort 6 sensations bonnes | B 6 s2
 une | je me suis senti bien 4 sur 10 | B 4 s2
 # série 2
-deux | alors aujourd'hui j'ai fait ma chauffe avec les petits 37 minutes facile 2 sur 10 et ensuite la séance sur le tapis 5 sur 10 j'avais de bonnes sensations | A echauffement 2 ; B seance 5 s2
+deux | alors aujourd'hui j'ai fait ma chauffe avec le groupe 42 minutes facile 2 sur 10 et ensuite la séance sur le tapis 5 sur 10 j'avais de bonnes sensations | A echauffement 2 ; B seance 5 s2
 deux | échauffement à part, 2 sur 10. séance, 7 sur 10. jambes un peu lourdes. | A echauffement 2 ; B seance 7 s4
 deux | le footing c'était mon échauffement et la séance je mets 6 | A echauffement ; B seance 6
 deux | rpe 3 pour la chauffe et rpe 8 pour la séance | A echauffement 3 ; B seance 8
@@ -57,14 +57,14 @@ salle | sensations excellentes au footing | C s1
 une | effort 4 sur 10, des sensations ni bonnes ni mauvaises | B 4 s3
 une | séance 5 fois 1000 ressenti 8 | B 8
 deux | échauffement puis 6 fois 1000 en 3 10 ressenti 8 sur 10 pour la séance | A echauffement ; B seance 8
-deux | la chauffe 37 minutes à 6 au kilo et la séance en 4 28, 5 sur 10 la séance | A echauffement ; B seance 5
+deux | la chauffe 42 minutes à 6 au kilo et la séance en 4 10, 5 sur 10 la séance | A echauffement ; B seance 5
 # série 3
 deux | du coup là j'ai fait deux courses la première c'était pour m'échauffer 2 sur 10 et la deuxième la séance 6 sur 10 | A echauffement 2 ; B seance 6
 deux | ma chauffe tranquille 1 sur 10 ma séance bien dure 9 sur 10 avec des jambes lourdes à la fin | A echauffement 1 ; B seance 9 s4
 deux | j'ai séparé la chauffe et la séance la chauffe 2 la séance 7 | A echauffement 2 ; B seance 7
-deux | footing avec les jeunes 2 sur 10 c'était l'échauffement | A echauffement 2 ; B seance
+deux | footing avec les élèves 2 sur 10 c'était l'échauffement | A echauffement 2 ; B seance
 deux | 7 sur 10 la séance 2 sur 10 l'échauffement | A echauffement 2 ; B seance 7
-deux | la séance de tapis c'était 5 sur 10 et la partie dehors avec les jeunes c'était l'échauffement 2 sur 10 | A echauffement 2 ; B seance 5
+deux | la séance de tapis c'était 5 sur 10 et la partie dehors avec les élèves c'était l'échauffement 2 sur 10 | A echauffement 2 ; B seance 5
 deux | ressenti de la chauffe 2 ressenti de la séance 6 sensations bonnes | A echauffement 2 ; B seance 6 s2
 deux | échauffement facile séance difficile | A echauffement 2 ; B seance 5
 trois | le cross 9 sur 10 mauvaises jambes, échauffement 2 sur 10, retour au calme 3 sur 10 | A echauffement 2 ; B seance 9 s5 ; C retour 3
@@ -85,7 +85,7 @@ une | pendant la séance j'ai pris 2 gels et c'était 8 sur 10 | B 8
 deux | petit déj 80 g d'avoine, chauffe 2 sur 10 séance 5 sur 10, midi riz et œufs | A echauffement 2 ; B seance 5
 une | mes jambes étaient lourdes sur la séance mais 6 sur 10 | B 6 s4
 # série 4
-deux | alors ce matin 35 minutes avec le groupe c'était cool ça c'était l'échauffement et après j'ai enchaîné la séance sur tapis 6 sur 10 | A echauffement ; B seance 6
+deux | alors ce matin 40 minutes avec le groupe c'était cool ça c'était l'échauffement et après j'ai enchaîné la séance sur tapis 6 sur 10 | A echauffement ; B seance 6
 deux | ressenti 2 pour l'échauffement ressenti 5 pour la séance et des bonnes sensations sur la séance | A echauffement 2 ; B seance 5 s2
 deux | la séance je dirais 7 la chauffe 3 | A echauffement 3 ; B seance 7
 deux | séance de seuil 8 sur 10 échauffement 2 sur 10 sensations pas ouf sur la séance | A echauffement 2 ; B seance 8 s4

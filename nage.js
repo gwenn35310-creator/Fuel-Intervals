@@ -263,10 +263,11 @@ function raconter(texte) {
   let q = p.slice(i, j), brut = t.slice(i, j), debut = null, min = null; const oter = m => { const a = m.index, b = a + m[0].length; q = q.slice(0, a) + ' '.repeat(b - a) + q.slice(b); brut = brut.slice(0, a) + ' '.repeat(b - a) + brut.slice(b); }, h = (a, b) => +a < 24 ? +a * 60 + (+b || 0) : null;
   let m = DEA.exec(q); if (m && h(m[3], m[4]) > h(m[1], m[2])) { debut = h(m[1], m[2]); min = h(m[3], m[4]) - debut; oter(m); } if (min == null && (m = PENDANT.exec(q))) { min = duree(m); oter(m); } if (min == null && (m = DE_NAGE.exec(q))) { min = duree([0, m[1], m[2], m[3], m[4], m[5]]); oter(m); } if (debut == null && (m = A_LHEURE.exec(q))) { debut = h(m[1], m[2]); oter(m); } if (debut == null && (m = /\b(?:ce |a |le )?midi\b/.exec(q))) { debut = 735; oter(m); }
   let note = null; if ((m = /\b(?:ressenti|rpe|effort)(?: (?:de|a|:))? ?(10|[1-9])\b(?: ?(?:sur|\/) ?10)?|\b(10|[1-9]) ?(?:sur|\/) ?10\b/.exec(q))) { note = +(m[1] || m[2]); oter(m); }
+  const dites = racine.Roles && racine.Roles.sentir ? racine.Roles.sentir(q) : null; if (dites) oter({ index: dites.i, 0: q.slice(dites.i, dites.j) });
   brut = brut.replace(/(\d+) ?km ?(\d{1,3})(?!\d| ?(?:x|fois|m\b|min|h))/gi, '$1,$2 km'); // « 2 km 5 »
   const r = lire(brut.replace(/^[\s,:.]*(?:(?:et|puis|ce matin|cet apr[eè]s-midi|ce soir|aujourd'hui|hier|j'ai|on a|je suis all[ée]e? (?:à la|a la)?|s[ée]ance de|fait|une|de la|ma|la)\s+)*(?:bien |encore )?(?:nag[ée]|nager|natation|piscine|nat)\b[\s,:]*/i, '')); if (!r && !min) return null;
   let liste = r ? r.series : null, metre = r ? r.m : null; if (liste && liste.length > 1 && !liste[0].sous && liste[0].n === 1 && !liste[0].zone && !(liste[0].mat || []).length) { const reste = metres(liste.slice(1)), un = liste[0].m; if (un >= 500 && reste >= 0.35 * un && reste <= 1.1 * un && (reste >= 0.6 * un || /^\D*\d+ ?(?:m|metres?)? ?(?::|dont|avec)/.test(bas(brut.trim())))) { metre = un; liste = liste.slice(1); } } // « 3 000 m : 400 souple, 10 x 100… » : le total, puis le détail
-  return { i, j, debut, min: min > 0 && min <= 300 ? min : null, m: metre, series: liste, texte: liste ? dire(liste).join('\n') : '', note };
+  return { i, j, debut, min: min > 0 && min <= 300 ? min : null, m: metre, series: liste, texte: liste ? dire(liste).join('\n') : '', note, ...(dites ? { sensation: dites.v } : {}) };
 }
 /* Combien de temps prend cette natation, à l'allure de l'athlète et avec ses repos : à 5 minutes près. */
 const tempsProbable = (liste, seuil) => Math.max(10, Math.round(derouler(liste, { seuil }).s / 300) * 5);

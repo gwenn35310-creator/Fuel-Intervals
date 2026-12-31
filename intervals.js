@@ -64,6 +64,9 @@ function lirePlan(l) {
   }
   return { cal, plan: { nom: 'Ton calendrier', seances } };
 }
+/* Un mot pour l'appli, déposé dans le calendrier : une note nommée « Pour Fuel ». Claude s'en sert pour remplir la journée quand l'athlète la lui raconte. Elle est effacée une fois enregistrée. */
+const enTexte = t => String(t || '').replace(/<br\s*\/?>|<\/(?:p|div|li)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&#39;|&apos;/g, '\'').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim().slice(0, 4000);
+const lireMots = l => l.filter(e => e.category === 'NOTE' && e.id != null && /^pour fuel\b/i.test(String(e.name || '').trim()) && local(e.start_date_local)).map(e => ({ id: String(e.id), date: local(e.start_date_local).date, texte: enTexte(e.description) })).filter(m => m.texte);
 const AGE = (n, auj) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(n || '')); if (!m) return null; const a = +auj.slice(0, 4) - +m[1] - (auj.slice(5, 10) < m[2] + '-' + m[3] ? 1 : 0); return a >= 10 && a <= 100 ? a : null; };
 function lireAthlete(a, auj) {
   const h = nb(a.height), taille = !h ? null : h < 3 ? h * 100 : h < 9 ? h * 30.48 : h >= 100 && h <= 230 ? h : null, R = (Array.isArray(a.sportSettings) ? a.sportSettings : []).filter(x => x && Array.isArray(x.types)), pour = t => R.find(x => x.types.includes(t)) || {}, run = pour('Run'), nage = pour('Swim'), velo = pour('Ride');
@@ -88,9 +91,9 @@ const CHAMPS_A = 'id,start_date_local,type,name,description,moving_time,elapsed_
 const LECTURES = {
   athlete: [() => '/athlete/0', null, 12 * H], bien: [j => '/athlete/0/wellness?oldest=' + C.decaler(j, -365) + '&newest=' + j, 'id,weight,steps,sleepSecs,vo2max', 3 * H],
   recentes: [j => '/athlete/0/activities?oldest=' + C.decaler(j, -10) + '&newest=' + C.decaler(j, 1), CHAMPS_A, 4 * MIN], anciennes: [j => '/athlete/0/activities?oldest=' + C.decaler(j, -190) + '&newest=' + C.decaler(j, -11) + 'T23:59:59', CHAMPS_A, 5 * 24 * H],
-  calendrier: [j => '/athlete/0/events?oldest=' + C.decaler(j, -7) + '&newest=' + C.decaler(j, 8), 'id,category,type,name,description,start_date_local,moving_time,distance,time_target,distance_target,icu_training_load', 10 * MIN]
+  calendrier: [j => '/athlete/0/events?oldest=' + C.decaler(j, -7) + '&newest=' + C.decaler(j, 8), 'id,category,type,name,description,start_date_local,moving_time,distance,time_target,distance_target,icu_training_load', 2 * MIN]
 };
-let etat = null, maj = () => {}, brut = {}, importees = null, ignorees = new Set(), enCours = null, stubs = [];
+let etat = null, maj = () => {}, brut = {}, importees = null, ignorees = new Set(), enCours = null, stubs = [], motsLus = new Set(), attentes = new Map();
 
 /* Tout ce qui est connu, remis en ordre : Intervals d'abord, puis ce qui a été repris de la version Claude. */
 function assembler() {
@@ -102,7 +105,7 @@ function assembler() {
   etat.muettes = stubs.filter(m => m.date >= coupe && !lues.has(m.id) && !ignorees.has(m.id) && !tout.some(a => a.date === m.date && a.min > 0 && m.debut >= a.debut - 25 && m.debut <= a.debut + Math.max(25, a.min * 0.6)));
   const Z = etat.strava, im = (importees && importees.muscu) || [], M = vues.concat(reste).filter(a => a.sport === 'muscu' && a.icu && !im.some(x => x.id === a.strava)); Z.series = { ...((importees && importees.series) || {}) };
   Z.muscu = M.map(a => { if (a.force) { const l = lireForce(a.force); if (l.length) Z.series[a.strava] = l; } return { id: a.strava, type: 'WeightTraining', sport: 'muscu', genre: 'Muscu', nom: a.titre || 'Muscu', texte: a.texte, date: a.date, debut: a.debut, sec: a.sec, min: a.min, ecoule: a.ecoule, km: null, kcal: a.kcal, effort: a.ressenti ?? null }; }).concat(im).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.debut - a.debut); Z.total = Z.muscu.length; Z.version++;
-  if (brut.calendrier) { const p = lirePlan(brut.calendrier.v); etat.calendrier = p.cal; etat.plan = p.plan; }
+  if (brut.calendrier) { const p = lirePlan(brut.calendrier.v); etat.calendrier = p.cal; etat.plan = p.plan; } etat.mots = brut.calendrier ? lireMots(brut.calendrier.v).filter(m => !motsLus.has(m.id)) : [];
   const b = brut.bien ? lireBien(brut.bien.v) : { poids: [], sante: {} }, a = brut.athlete ? lireAthlete(brut.athlete.v, j) : { profil: {}, forme: {}, qui: null }; etat.poids = b.poids; etat.sante = b.sante; etat.profilCoros = { ...((importees && importees.profil) || {}), ...a.profil }; etat.forme = { ...((importees && importees.forme) || {}), ...a.forme, ...(b.vo2max ? { vo2max: b.vo2max } : {}) }; if (a.qui) qui = a.qui;
   for (const n in brut) etat.lus[n] = brut[n].t; Z.lus = { ...(brut.recentes || im.length ? { muscu: brut.recentes ? brut.recentes.t : importees.t } : {}), ...(Z.lus.recentes ? { recentes: Z.lus.recentes } : {}) }; Z.etat = etat.coros = cle || imp.length ? 'ouvert' : 'absent'; if (!brut.recentes && imp.length) etat.lus.recentes = importees.t;
 }
@@ -117,7 +120,7 @@ async function lireUn(n) {
 function relire(force) {
   if (!cle) return Promise.resolve(false); if (enCours) return enCours;
   const l = Object.keys(LECTURES).filter(n => !brut[n] || brut[n].j !== etat.auj && n !== 'anciennes' && n !== 'athlete' || Date.now() - brut[n].t > (force && n !== 'anciennes' ? 0 : LECTURES[n][2])); if (!l.length) return Promise.resolve(true);
-  return enCours = (async () => { const p = l.filter(n => n === 'recentes' || n === 'calendrier'), r = await Promise.all((p.length ? p : l).map(lireUn)); assembler(); maj(); const s = p.length ? l.filter(n => !p.includes(n)) : []; if (s.length && !(etat.erreurs.recentes && etat.erreurs.recentes.code === 'cle_refusee')) { r.push(...await Promise.all(s.map(lireUn))); assembler(); } maj(); return r.every(Boolean); })().finally(() => { enCours = null; });
+  return enCours = (async () => { const p = l.filter(n => n === 'recentes' || n === 'calendrier'), r = await Promise.all((p.length ? p : l).map(lireUn)); assembler(); maj(); const s = p.length ? l.filter(n => !p.includes(n)) : []; if (s.length && !(etat.erreurs.recentes && etat.erreurs.recentes.code === 'cle_refusee')) { r.push(...await Promise.all(s.map(lireUn))); assembler(); } maj(); balayer(); return r.every(Boolean); })().finally(() => { enCours = null; });
 }
 
 /* ───────── Clé ───────── */
@@ -142,12 +145,17 @@ async function deposer(fichier, nomFichier, titre) {
   const f = new FormData(); f.append('file', new Blob([fichier], { type: 'application/octet-stream' }), nomFichier); const r = await appel('/athlete/0/activities?name=' + encodeURIComponent(titre) + '&device_name=' + encodeURIComponent('Fuel Intervals'), { methode: 'POST', corps: f, delai: 60000 }), l = r && Array.isArray(r.activities) ? r.activities : []; return (l[0] && l[0].id) || (r && r.id) || null;
 }
 
+/* Un mot lu : caché tout de suite, effacé du calendrier un peu après, le temps d'un « Annuler ». Rend de quoi le ramener. Sans réseau, il s'effacera à la relecture suivante. */
+const garderLus = () => S.ecrire('divers', 'mots-lus', [...motsLus].slice(-100)).catch(() => {}), effacerMot = id => appel('/athlete/0/events/' + encodeURIComponent(id), { methode: 'DELETE' }).catch(() => {});
+function motLu(id, delai = 11000) { motsLus.add(id); garderLus(); assembler(); maj(); clearTimeout(attentes.get(id)); attentes.set(id, setTimeout(() => { attentes.delete(id); effacerMot(id); }, delai)); return async () => { clearTimeout(attentes.get(id)); attentes.delete(id); motsLus.delete(id); await garderLus(); assembler(); maj(); }; }
+const balayer = () => { if (brut.calendrier && Date.now() - brut.calendrier.t < 6e4) for (const m of lireMots(brut.calendrier.v)) if (motsLus.has(m.id) && !attentes.has(m.id)) effacerMot(m.id); };
+
 /* ───────── À la place de Coros et de Strava ───────── */
 D.coros = (e, m) => {
   etat = e; maj = m; etat.muettes = [];
   return {
     async ouvrir() {
-      try { const k = await S.lire('divers', 'cle-intervals'); cle = (k && k.cle) || null; importees = await S.lire('divers', 'importees') || null; ignorees = new Set(await S.lire('divers', 'ignorees') || []); if (cle) for (const n in LECTURES) { const r = await S.lire('divers', 'intervals-' + n); if (r && r.v) brut[n] = r; } } catch { /* sans réserve, on lit tout */ }
+      try { const k = await S.lire('divers', 'cle-intervals'); cle = (k && k.cle) || null; importees = await S.lire('divers', 'importees') || null; ignorees = new Set(await S.lire('divers', 'ignorees') || []); motsLus = new Set(await S.lire('divers', 'mots-lus') || []); if (cle) for (const n in LECTURES) { const r = await S.lire('divers', 'intervals-' + n); if (r && r.v) brut[n] = r; } } catch { /* sans réserve, on lit tout */ }
       etat.intervals = !!cle; try { assembler(); } catch { brut = {}; } maj(); relire(); return cle ? true : null;
     },
     relire: () => relire(true), changerJour: () => { assembler(); relire(); }, refus: () => etat.erreurs.recentes && etat.erreurs.recentes.code === 'cle_refusee' ? { code: 'cle_refusee', texte: TEXTES.cle_refusee } : null, intervals: async () => !!cle,
@@ -157,7 +165,7 @@ D.coros = (e, m) => {
 D.strava = () => ({ ouvrir() {}, relire: () => relire(true), changerJour() {}, refus: () => null });
 Object.assign(SRC, { montre: 'Intervals', muscu: 'Intervals', appli: 'Fuel Intervals', mobile: true, dicter: 'Parler', arreter: 'J\'ai fini',
   lien: id => /^\d+$/.test(id) ? '<a class="btn fin" href="https://www.strava.com/activities/' + id + '" target="_blank" rel="noopener">Voir dans Strava</a>' : /^i\d+$/.test(id) ? '<a class="btn fin" href="https://intervals.icu/activities/' + id + '" target="_blank" rel="noopener">Voir dans Intervals</a>' : '' });
-racine.Intervals = { essayer, relier, delier, relire, totaux, poids, relireTotaux, relireRessentis, activite, deposer, panne, TEXTES, lireActivites, lirePlan, lireAthlete, lireBien, lireForce, commun, relie: () => !!cle, stubs: () => stubs, ranger: () => { try { assembler(); } catch { /* rien de lu encore */ } }, laCle: () => cle || '', qui: () => qui, frais: () => (brut.recentes && brut.recentes.t) || 0,
+racine.Intervals = { motLu, lireMots, essayer, relier, delier, relire, totaux, poids, relireTotaux, relireRessentis, activite, deposer, panne, TEXTES, lireActivites, lirePlan, lireAthlete, lireBien, lireForce, commun, relie: () => !!cle, stubs: () => stubs, ranger: () => { try { assembler(); } catch { /* rien de lu encore */ } }, laCle: () => cle || '', qui: () => qui, frais: () => (brut.recentes && brut.recentes.t) || 0,
   async reprendre(x) { importees = x; if (x) await S.ecrire('divers', 'importees', x); else await S.effacer('divers', 'importees'); assembler(); maj(); }, importees: () => importees,
   async ignorer(id) { ignorees.add(id); await S.ecrire('divers', 'ignorees', [...ignorees].slice(-200)); assembler(); maj(); } };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

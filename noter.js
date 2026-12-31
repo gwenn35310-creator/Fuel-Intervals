@@ -135,7 +135,7 @@ function creer(o) {
   const leRepas = J => { const c = creneauDuMoment(), y = J.creneaux.find(x => x.id === c); return y && y.note && etat.now - y.h > 45 ? repasVers(J, etat.now) : c; };
   const enCours = J => J.seances.find(s => s.heureSure && s.statut === 'prevue' && s.debut <= etat.now && s.fin > etat.now);
   const repasVers = (J, t) => { const c = J.creneaux.filter(x => !x.note && x.etat !== 'saute' && Math.abs(x.h - t) <= 90).sort((a, y) => Math.abs(a.h - t) - Math.abs(y.h - t))[0]; return c ? c.id : 'collation'; };
-  /* « avant ta course de 18 h 35 » : comment ce qui est noté à cette heure-là comptera. */
+  /* « avant ta course de 18 h 40 » : comment ce qui est noté à cette heure-là comptera. */
   function ou(J, t) {
     const nom = s => ({ course: 'ta course', velo: 'ton vélo', natation: 'ta natation', muscu: 'ta muscu', elliptique: 'ton elliptique' })[s.sport] || 'ta séance', l = [];
     for (const m of J.moments) { const d = m.l[0], f = m.l[m.l.length - 1]; if (t >= f.fin - 5 && t <= f.fin + 180) l[0] = 'après ' + nom(f); if (t < d.debut && t >= d.debut - 240 && !l[1]) l[1] = 'avant ' + nom(d) + ' de ' + heure(d.debut); }

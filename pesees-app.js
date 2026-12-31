@@ -3,7 +3,7 @@
 'use strict';
 const P = racine.Pesees, V = racine.Vues, M = racine.Moteur, C = racine.Coros, Pr = racine.Preuves, { esc } = racine.Graphes, { heure } = racine.Calcul;
 const nombre = v => { const x = parseFloat(String(v || '').replace(',', '.')); return isFinite(x) && x > 0 ? x : null; }, ecrit = x => x > 0 ? String(x).replace('.', ',') : '';
-/* « 725 » tapé sans virgule : 72,5. poids : le sien, pour choisir. */
+/* « 685 » tapé sans virgule : 68,5. poids : le sien, pour choisir. */
 const kilos = (v, poids) => { let x = nombre(v); if (x && x > 250 && x < 2500 && (!poids || Math.abs(x / 10 / poids - 1) < 0.2)) x = x / 10; return x && x >= 30 && x <= 250 ? Math.round(x * 100) / 100 : null; };
 
 /* Une de ses boissons qui a du sel : au moins 400 mg de sodium par litre. */
@@ -50,7 +50,7 @@ function creer(o) {
   /* La pesée, avec ce qu'elle mesure : la prédiction de la même séance, sans correction, sert de repère. */
   function complete(s, pesee, chaleur, b) { if (!pesee) return null; const q = o.K().q, m = b && s.a && s.min > 0 ? P.mesure(b, s, M.eauHeure(s.a.kcal / s.min, { ...q, brut: true, sudation: null }, { ...s, chaleur }).sueur) : null, { avant, apres, bu, perte } = pesee; return { ...(avant ? { avant } : {}), ...(apres ? { apres } : {}), ...(bu ? { bu } : {}), ...(perte ? { perte } : {}), ...(m ? { ...m, nom: s.nom, sport: s.sport } : {}) }; }
   async function enregistrer() {
-    const r = lire(); if (r.faux.length) { $('dp-info').textContent = 'Je ne comprends pas le poids ' + r.faux[0] + '. Écris-le comme 72,5.'; return; }
+    const r = lire(); if (r.faux.length) { $('dp-info').textContent = 'Je ne comprends pas le poids ' + r.faux[0] + '. Écris-le comme 68,5.'; return; }
     const J = jour(), B = bilansDe(r), D = [], suivre = async f => { const d = await f; if (d) D.push(d); return d; }; let n = 0;
     if ((J.poids || null) !== r.matin) { if (!await suivre(o.noterJour(date, { poids: r.matin }))) return; n++; }
     for (const x of r.l) { const b = B.find(y => y.id === x.s.id), p = complete(x.s, x.pesee, x.chaleur, b); if (JSON.stringify(p) === JSON.stringify(x.s.pesee) && x.chaleur === !!x.s.chaleur) continue; if (!p && !x.s.pesee && x.chaleur === !!x.s.chaleur) continue; if (!await suivre(o.completer(x.s.id, { pesee: p, chaleur: x.chaleur }, date))) return; n++; }

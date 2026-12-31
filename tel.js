@@ -38,6 +38,9 @@ function questionMuette(m) {
   const J = L.K().jour(m.date), prevues = J.ecartees.concat(J.seances.filter(s => s.statut === 'aconfirmer')).filter(s => s.statut !== 'pasfaite').sort((a, b) => (b.sport === 'natation') - (a.sport === 'natation')).slice(0, 3), p = (v, t) => '<button class="puce" type="button" data-a="t-muette" data-id="' + esc(m.id) + '" data-v="' + esc(v) + '">' + esc(t) + '</button>';
   return '<div class="question demande"><p>Strava a envoyé une séance à ' + heure(m.debut) + ', sans me laisser la lire. C\'était quoi ?</p><div class="puces">' + prevues.map(s => p('plan:' + s.id, s.nom)).join('') + [['natation', 'Natation'], ['course', 'Course'], ['velo', 'Vélo'], ['muscu', 'Muscu'], ['autre', 'Autre']].filter(([k]) => !prevues.some(s => s.sport === k)).map(([k, t]) => p(k, t)).join('') + p('', 'Ignorer') + '</div>' + (R.relie() ? btn('t-strava-lire', 'Chercher dans Strava', 'creux') : btn('t-strava', 'Relier Strava pour la lire', 'fin')) + '</div>';
 }
+/* Un mot de Claude en attente (intervals.js) : il prend la place de la phrase du jour. */
+SRC.mot = d => { const l = (L && L.etat.mots) || [], m = l.find(x => x.date === d) || (L && d === L.etat.auj && l[0]); return m ? { titre: 'Claude a noté ta journée' + (m.date === d ? '' : ', ' + jourSeul(m.date)), texte: 'Vérifie, puis enregistre.', boutons: btn('t-mot', 'Voir', 'jaune', 'data-id="' + esc(m.id) + '"') + btn('t-mot-non', 'Ignorer', 'creux', 'data-id="' + esc(m.id) + '"') } : null; };
+SRC.motLu = id => I.motLu(id);
 /* Sur une natation attendue et pas vue : aller la chercher tout de suite. */
 SRC.chercherNage = s => s.sport === 'natation' && R.relie() ? btn('t-strava-lire', 'Chercher dans Strava', 'creux') : '';
 SRC.avis = e => {
@@ -131,7 +134,7 @@ const somme4 = J => (J.note ? [J.mange.k, J.mange.G, J.mange.P, J.mange.L].map(M
    Intervals a un genre pour l'échauffement et le retour au calme : il les affiche en petit et garde la séance prévue pour le vrai morceau. */
 const SOUS = { echauffement: 'WARMUP', retour: 'COOLDOWN' };
 function champsActivite(s) {
-  const a = L.etat.reglagesSeances.find(x => x.id === s.id) || {}, c = {}; if (a.ressenti > 0) c.icu_rpe = a.ressenti; if (a.sensation > 0) c.feel = a.sensation; if (s.pendant.repas.length) c.carbs_ingested = Math.round(s.pendant.mange);
+  const a = L.etat.reglagesSeances.find(x => x.id === s.id) || {}, c = {}, b = s.suit || {}, r = a.ressenti || b.ressenti, f = a.sensation || b.sensation; if (r > 0) c.icu_rpe = r; if (f > 0) c.feel = f; if (s.pendant.repas.length) c.carbs_ingested = Math.round(s.pendant.mange);
   const avant = envois['a' + s.icu] || '', genre = SOUS[a.role] || (/"sub_type":"(?:WARMUP|COOLDOWN)"/.test(avant) || a.role && /^(?:WARMUP|COOLDOWN)$/.test(s.sous || '') ? 'NONE' : ''); if (genre) c.sub_type = genre;
   if (a.role && a.role !== 'apart') { const n = racine.Roles.NOMS[a.role] || (s.prevue ? s.nom : ''), n0 = String(s.nomI || '').trim(); if (n && (!n0 || n0 === n || racine.Roles.banal(n0))) c.name = n; } // un nom que l'athlète a écrit reste
   return c;
@@ -333,6 +336,7 @@ if (racine.visualViewport) { const v = racine.visualViewport, r = () => document
 /* ───────── Actions et branchement ───────── */
 SRC.actions = {
   't-parler': () => { L.fermer(); L.recit({ date: jourRacontable() }); parler(); }, 't-cle': ouvrirCle, 't-acces': () => { $('tl-info').textContent = AVIS_CLE; $('d-acces').showModal(); }, 't-acces-id': () => donner('API_KEY', 'Identifiant copié. Colle-le, puis reviens copier ta clé.'), 't-acces-cle': () => donner(I.laCle(), 'Clé copiée. ' + AVIS_CLE), 't-cle-ok': async () => { const r = await validerCle('tc-cle', 'tc-info', 'tc-ok'); if (r) { $('d-cle').close(); L.bulle(r.nom ? 'Relié au compte de ' + r.nom : 'Intervals est relié'); programmer(8000); } },
+  't-mot': b => { const m = (L.etat.mots || []).find(x => x.id === b.dataset.id); if (m) { L.fermer(); L.recit({ date: m.date, texte: m.texte, mot: m.id }); } }, 't-mot-non': b => { const f = I.motLu(b.dataset.id); L.bulle('Mis de côté', f); },
   't-strava': () => ouvrirStrava(), 't-strava-domaine': () => donner(R.domaine(), 'Copié : colle-le dans « Authorization Callback Domain ».', 'ts-info'), 't-strava-site': () => donner(location.origin, 'Copié : colle-le dans « Website ».', 'ts-info'), 't-strava-coller': () => coller('ts-secret', 'ts-info'), 't-strava-page': () => donner('https://www.strava.com/settings/api', 'Copié : colle-le dans la barre d\'adresse de Safari.', 'ts-info'),
   't-strava-adresse': async () => { const x = await R.partir($('ts-id').value, $('ts-secret').value); if (!x.ok) { $('ts-info').textContent = x.texte; $(x.champ).focus(); return; } donner(x.url, 'Copié : colle-le dans la barre d\'adresse de Safari, puis accepte.', 'ts-info'); },
   't-strava-ok': async () => { const x = await R.partir($('ts-id').value, $('ts-secret').value); if (!x.ok) { $('ts-info').textContent = x.texte; $(x.champ).focus(); return; } $('ts-info').textContent = 'Strava s\'ouvre…'; location.href = x.url; },

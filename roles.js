@@ -29,7 +29,7 @@ function partager(blocs) {
   let z = blocs.length - 1; while (!dur(blocs[z])) z--; return { avant: blocs.slice(0, a), seance: blocs.slice(a, z + 1), apres: blocs.slice(z + 1) };
 }
 
-/* ───────── À la voix : « les 35 minutes, c'était ma chauffe, 2 sur 10, et la séance 5 sur 10, bonnes sensations » ───────── */
+/* ───────── À la voix : « les 20 minutes, c'était ma chauffe, 3 sur 10, et la séance 7 sur 10, bonnes sensations » ───────── */
 const MOT = [['echauffement', "(?:chauffe|echauffements?|(?:m'|s')?echauffe[er]?)"], ['retour', "(?:retour au calme|decrassage|cool ?down|recup(?:eration)? (?:de fin|d'apres|apres)|recup(?:eration)?(?= (?:c'etait |a |: ?)?(?:10|[1-9]) ?(?:\\/|sur) ?10))"], ['seance', "(?:corps de (?:la )?seance|partie (?:dure|principale)|seance)"]], AVANT = "(?:\\b(?:c'etait|c'est|etait|comme|de|pour|en|a|la|le|l'|ma|mon|une?|d'|vraie|grosse|autre|partie|pendant|sur) ?)*";
 const ROLE = MOT.map(([k, r]) => [k, new RegExp(AVANT + '\\b(' + r + ')\\b', 'g')]), NOTE = /\b(?:(?:ressenti|rpe|effort)(?: (?:de|d'|a|pour|sur|etait|c'etait|la|le|l'|ma|mon|seance|chauffe|echauffement))* ?:? ?)?(\d{1,2}) ?(?:\/|sur) ?10\b|\b(?:ressenti|rpe|effort)(?: (?:de|a|d'|la|l'|ma|mon|c'etait|seance|chauffe|echauffement))* ?:? ?(10|[1-9])\b(?![.,]\d)(?! ?(?:g|gr|kg|min|mn|minutes?|km|m|h|heures?|x|fois|bornes?|blocs?|series?)\b)/g;
 /* Les sensations, des négations aux compliments : « pas eu de bonnes sensations » passe avant « bonnes sensations ». 0 : une comparaison, à effacer sans rien noter. */
@@ -85,5 +85,7 @@ function citees(p, i, j, faites) {
   return [...new Set(c.filter(Boolean).map(x => x[1]))].map(k => faites.filter(s => s.sport === k)).filter(l => l.length === 1).map(l => l[0]);
 }
 
-racine.Roles = { SENSATIONS, DITES, NOMS, annexe, banal, titre, groupes, ranger, question, partager, lire };
+/* Les sensations dites dans un bout de phrase, sans séance où les ranger encore : { v, i, j }. */
+function sentir(p) { for (const [v, re] of SENS) { const m = (re instanceof RegExp ? new RegExp(re.source) : new RegExp('\\b' + re + '\\b')).exec(p); if (m && v) return { v, i: m.index, j: m.index + m[0].length }; } return null; }
+racine.Roles = { sentir, SENSATIONS, DITES, NOMS, annexe, banal, titre, groupes, ranger, question, partager, lire };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -60,7 +60,7 @@ function creer(o) {
   }
   function total() {
     const L = lignes(), t = M.total(L), ml = B.volume(L), z = $('pd-sueur'); $('pd-total').textContent = L.length ? [t.G >= 0.5 || !ml ? V.nb(t.G) + '\u00a0g' : '', ml ? B.mesure(ml).replace(' ', '\u00a0') : ''].filter(Boolean).join(' · ') : ''; const eau = [...e.n.values()].reduce((x, y) => x + (y.c.ml || 0) * y.n, 0); $('pd-reste').textContent = L.length ? (eau ? ['Eau ' + B.mesure(eau)] : []).concat([...e.n.values()].filter(x => !x.c.ml).map(x => (x.n > 1 ? x.n + ' × ' : '') + x.c.nom)).join(', ') : 'Touche ce que tu as pris. Deux fois si tu en as pris deux.';
-    if (z) { const { b, faux } = peser(L); z.innerHTML = faux ? '<p>Écris le poids ' + faux + ' comme 72,5.</p>' : b ? PA.resultat(b, { salee: o.pesees().salee(e.date), passe: e.date < etat.auj }) : ''; }
+    if (z) { const { b, faux } = peser(L); z.innerHTML = faux ? '<p>Écris le poids ' + faux + ' comme 68,5.</p>' : b ? PA.resultat(b, { salee: o.pesees().salee(e.date), passe: e.date < etat.auj }) : ''; }
   }
   function toucher(k, d) {
     const c = (e.n.get(k) || {}).c || cartes.get(k); if (!c) return; const n = Math.max(0, Math.min(20, ((e.n.get(k) || {}).n || 0) + d)); n ? e.n.set(k, { c, n }) : e.n.delete(k);
