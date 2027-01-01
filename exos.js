@@ -65,8 +65,8 @@ function nommer(cle, nom, principal) {
   const k = simple(nom); if (!k) return; if (NOMS.has(k)) { if (NOMS.get(k) !== cle) DOUBLES.push(nom + ' : ' + NOMS.get(k) + ' et ' + cle); } else { NOMS.set(k, cle); const m = k.split(' '); if (!PAR_MOT.has(m[0])) PAR_MOT.set(m[0], []); PAR_MOT.get(m[0]).push({ cle, m, l: k.length }); }
   if (!CHERCHE.has(cle)) CHERCHE.set(cle, []); CHERCHE.get(cle).push({ m: plat(nom).split(' ').filter(w => !PETITS.test(w)), principal });
 }
-/* Le coude travaille dès que le triceps pousse, que le biceps tire son poids, ou que le poids part au-dessus de la tête. */
-const COUDE = new Set(['pullover', 'clean', 'clean_h', 'clean_squat', 'kb_clean', 'burpee', 'abwheel', 'arrache', 'arrache_h', 'kb_snatch', 'corde_lisse', 'planche_ballon']), poserCoude = e => { if (!e.z.includes('coude') && !['mob', 'cardio'].includes(e.genre) && (e.p.concat(e.s).includes('triceps') || e.mvt === 'bras' || /^traction|^muscle_up/.test(e.cle) || COUDE.has(e.cle))) e.z.push('coude'); };
+/* Le coude travaille dès que le triceps pousse, que le biceps tire son poids, que le poids part au-dessus de la tête, ou qu'on s'appuie dessus. */
+const COUDE = new Set(['planche', 'planche_lat', 'planche_leve', 'planche_saw', 'planche_lat_dyn', 'planche_lat_rot', 'copenhague', 'copenhague_dyn', 'copenhague_court', 'pullover', 'clean', 'clean_h', 'clean_squat', 'kb_clean', 'burpee', 'abwheel', 'arrache', 'arrache_h', 'kb_snatch', 'corde_lisse', 'planche_ballon']), poserCoude = e => { if (!e.z.includes('coude') && !['mob', 'cardio'].includes(e.genre) && (e.p.concat(e.s).includes('triceps') || e.mvt === 'bras' || /^traction|^muscle_up/.test(e.cle) || COUDE.has(e.cle))) e.z.push('coude'); };
 const mots = t => (t || '').split(' ').filter(Boolean);
 function ajouter(texte) {
   for (const l of texte.split('\n')) {

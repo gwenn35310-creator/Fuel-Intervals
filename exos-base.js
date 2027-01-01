@@ -427,7 +427,7 @@ thruster|Thruster|puissance|puissance|quad fessier epaule|triceps|genou epaule|t
 wall_ball|Wall ball|puissance|puissance|quad fessier epaule|triceps|genou epaule|wall balls;lancer au mur squat
 swing_1b|Kettlebell swing un bras|puissance|puissance|fessier ischio|lombaire abdo|u dos ischio|one arm kettlebell swings;swing un bras;single arm swing
 swing_haut|Swing américain|puissance|puissance|fessier ischio|epaule lombaire|dos epaule ischio|american swing;american kettlebell swing
-mb_rot|Lancer rotatif de médecine-ball|puissance|puissance|abdo|fessier epaule||rotational medicine ball throw;medicine ball rotational throw;lancer lateral medecine ball
+mb_rot|Lancer rotatif de médecine-ball|puissance|puissance|abdo|fessier epaule|u|rotational medicine ball throw;medicine ball rotational throw;lancer lateral medecine ball
 mb_arriere|Lancer arrière de médecine-ball|puissance|puissance|fessier ischio|epaule lombaire|epaule|backward medicine ball throw;overhead back toss
 mb_tete|Lancer de médecine-ball par-dessus la tête|puissance|puissance|dorsal abdo|triceps epaule|epaule|overhead medicine ball throw;touche medecine ball;catch and overhead throw
 devil_press|Devil press|puissance|puissance|fessier ischio epaule|pec triceps|h dos epaule|devils press
